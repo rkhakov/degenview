@@ -64,6 +64,7 @@ mod market_flow;
 mod overlay;
 mod pine;
 mod replay;
+mod screener;
 mod tab_link;
 #[cfg(test)]
 mod test_support;
@@ -300,6 +301,8 @@ pub struct ChartWorkspace {
     watchlist_pane: WatchlistPane,
     /// The market-flow panel: shown or not, its mode and filters. A tab starts without it.
     market_flow: market_flow::MarketFlowPane,
+    /// The screener panel: shown or not and its controls. A tab starts without it.
+    screener: screener::ScreenerPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
     /// Where charts read economic releases; set by the window that draws this tab.
@@ -447,6 +450,7 @@ impl ChartWorkspace {
             quote_coordinator,
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
+            screener: screener::ScreenerPane::default(),
             fundamentals: None,
             calendar: None,
             calendar_panel: None,
@@ -734,6 +738,7 @@ impl ChartWorkspace {
 
         self.show_watchlist_panel(ui, &ctx);
         self.show_calendar_panel(ui);
+        self.show_screener_panel(ui, &ctx);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));
