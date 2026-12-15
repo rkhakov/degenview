@@ -244,7 +244,11 @@ impl ChartWorkspace {
         self.quote_coordinator.set_sidebar_focus(self.id, None);
     }
 
-    fn apply_watchlist_actions(&mut self, actions: Vec<WatchlistAction>, ctx: &egui::Context) {
+    pub(super) fn apply_watchlist_actions(
+        &mut self,
+        actions: Vec<WatchlistAction>,
+        ctx: &egui::Context,
+    ) {
         let mut opens: Vec<(bool, WatchlistInstrument)> = Vec::new();
         {
             let mut store = lock(&self.watchlist);

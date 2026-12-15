@@ -29128,3 +29128,11 @@ msgstr "Brak rynków powyżej tego wolumenu"
 #: src/ui/screener/mod.rs
 msgid "Lower the minimum volume to see more."
 msgstr "Zmniejsz minimalny wolumen, aby zobaczyć więcej."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "Pokaż skaner"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "Ukryj skaner"

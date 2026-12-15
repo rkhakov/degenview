@@ -26620,3 +26620,11 @@ msgstr "इस वॉल्यूम से ऊपर कोई मार्क�
 #: src/ui/screener/mod.rs
 msgid "Lower the minimum volume to see more."
 msgstr "और देखने के लिए न्यूनतम वॉल्यूम घटाएँ।"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "स्क्रीनर दिखाएँ"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "स्क्रीनर छिपाएँ"

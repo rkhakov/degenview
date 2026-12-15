@@ -85,6 +85,7 @@ impl ChartWorkspace {
                 .as_ref()
                 .and_then(|doji| doji.lock().ok())
                 .is_some_and(|doji| doji.is_open()),
+            screener_visible: self.screener.is_visible(),
             object_tree_visible: self.object_tree_open(),
             can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
@@ -157,6 +158,7 @@ impl ChartWorkspace {
                         doji.toggle();
                     }
                 }
+                ToolbarAction::ToggleScreener => self.screener.toggle(),
                 ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {

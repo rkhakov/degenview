@@ -1,9 +1,10 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
 //! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
 //! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu, the
-//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
-//! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
-//! chart settings act on the focused chart.
+//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine
+//! Studio, and the Market Flow, object tree, Screener and watchlist toggles. The replay bar under
+//! it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and chart
+//! settings act on the focused chart.
 
 use crate::i18n::tr;
 use crate::model::{ChartSyncSettings, ChartType};
@@ -46,6 +47,7 @@ pub struct ToolbarInput<'a> {
     pub market_flow_visible: bool,
     /// Doji's window is open.
     pub doji_visible: bool,
+    pub screener_visible: bool,
     pub object_tree_visible: bool,
     /// There is a chart to list the objects of (or a tree to close).
     pub can_list_objects: bool,
@@ -118,6 +120,7 @@ pub enum ToolbarAction {
     ToggleWatchlist,
     ToggleMarketFlow,
     ToggleDoji,
+    ToggleScreener,
     ToggleObjectTree,
     OpenPortfolio,
     OpenPineStudio,
@@ -410,6 +413,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Market Flow")
     };
+    let screener_tip = if input.screener_visible {
+        tr!("Hide Screener")
+    } else {
+        tr!("Show Screener")
+    };
     // The bar drops its right run from the front: the grid menu, the only way to the link
     // switches, stands behind the layout name so a narrow window keeps it.
     vec![
@@ -452,6 +460,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .active(input.object_tree_visible)
                 .enabled(input.can_list_objects)
                 .on_click(ToolbarAction::ToggleObjectTree),
+        ),
+        Item::Button(
+            Button::new("screener", screener_tip)
+                .icon(Icon::Filter)
+                .active(input.screener_visible)
+                .on_click(ToolbarAction::ToggleScreener),
         ),
         Item::Button(
             Button::new("watchlist", watchlist_tip)
@@ -732,6 +746,7 @@ mod tests {
             watchlist_visible: true,
             market_flow_visible: false,
             doji_visible: false,
+            screener_visible: false,
             object_tree_visible: false,
             can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
@@ -1260,6 +1275,35 @@ mod tests {
                     .collect();
             });
             assert!(menus.contains(&Menu::Grid), "gone at {width}");
+        }
+    }
+
+    /// The screener's button stands just before the watchlist's and toggles the panel.
+    #[test]
+    fn the_screener_button_comes_before_the_watchlist_and_toggles_the_panel() {
+        let layouts = Vec::new();
+        let input = input(&layouts, true);
+        let actions: Vec<Option<ToolbarAction>> = right_items(&input)
+            .into_iter()
+            .filter_map(|item| match item {
+                Item::Button(button) => Some(button.action),
+                Item::Separator => None,
+            })
+            .collect();
+        let watchlist = actions
+            .iter()
+            .position(|action| *action == Some(ToolbarAction::ToggleWatchlist))
+            .expect("the watchlist button");
+        assert_eq!(
+            actions.get(watchlist.wrapping_sub(1)),
+            Some(&Some(ToolbarAction::ToggleScreener)),
+            "the screener button stands right before the watchlist's"
+        );
+        for width in [1400.0, 960.0] {
+            assert_eq!(
+                click_on(&input, width, ToolbarAction::ToggleScreener),
+                vec![ToolbarAction::ToggleScreener]
+            );
         }
     }
 
