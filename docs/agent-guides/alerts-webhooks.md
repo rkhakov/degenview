@@ -9,6 +9,9 @@
   at once (`AlertHost::update_health`): the app reads it to tell whether the agent is alive. The
   app's own rides along with the next real change; rewriting the whole snapshot each second on the
   app's thread cost 20 to 100 ms on Windows and made the charts stutter once a second.
+- What the next run judges crossings from is saved when it changes, not with each quote: an alert
+  fired, re-armed, or its price on the other side of the target (`PriceAlert::crossing_mark`). A
+  quit, crash or hand-over to the agent then loses only the exact last price, never a crossing.
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - **The agent outlives an update.** It is a separate login-item process: replacing the bundle
