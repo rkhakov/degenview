@@ -530,6 +530,7 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
             .iter()
             .map(|&(column, _, right)| (column, right, egui::Align2::RIGHT_CENTER)),
     );
+    let before = state.sort;
     let mut clicked = None;
     for (column, x, align) in titles {
         let response = column_title(ui, state, rect, column, x, align);
@@ -539,6 +540,9 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
             }
             _ => response,
         };
+        if column == Column::Change {
+            change_menu(ui, &response, state);
+        }
         if response.clicked() {
             clicked = Some(column);
         }
@@ -548,13 +552,31 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
         rect.bottom() - 0.5,
         Stroke::new(1.0, theme::separator()),
     );
-    match clicked {
-        Some(column) => {
-            state.sort = state.sort.clicked(column);
-            true
-        }
-        None => false,
+    if let Some(column) = clicked {
+        state.sort = state.sort.clicked(column);
     }
+    state.sort != before
+}
+
+/// The change header's right-click menu: the four orders, the current one checked. A choice sets
+/// the order and closes the menu.
+fn change_menu(ui: &Ui, response: &egui::Response, state: &mut ScreenerState) {
+    let rows = ChangeSort::ALL.map(|mode| (change_sort_name(mode), None));
+    kit::fitted_context_menu(ui, response, &rows, |ui| {
+        for mode in ChangeSort::ALL {
+            let row = kit::menu_row(
+                ui,
+                kit::MenuRow {
+                    checked: state.sort == Sort::Change(mode),
+                    ..kit::MenuRow::new(change_sort_name(mode))
+                },
+            );
+            if row.clicked() {
+                state.sort = Sort::Change(mode);
+                ui.close();
+            }
+        }
+    });
 }
 
 /// One column's title in the header `rect`, with the sort's mark where the rows are sorted by
