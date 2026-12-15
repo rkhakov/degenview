@@ -443,3 +443,17 @@ fn no_lookups_under_the_rolling_basis() {
     assert_eq!(reference_step(&state, &*lookup, NOON).wait, IDLE);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn a_clock_set_back_does_not_stall_the_feed() {
+    let hour = 3_600_000;
+    let state = Mutex::new(State::new(want(Market::Perpetual)));
+    // A ban is read at NOON: 2 minutes.
+    assert_eq!(poll_step(&state, NOON, |_| Err(blocked())).as_secs(), 120);
+
+    // The clock is then set back a day. The wait is never longer than the longest step.
+    let wait = poll_step(&state, NOON - 24 * hour, |_| {
+        Ok(vec![ticker("BTCUSDT.P", 1e9)])
+    });
+    assert!(wait <= Duration::from_secs(30 * 60), "waited {wait:?}");
+}
