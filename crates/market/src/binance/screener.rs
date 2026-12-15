@@ -3,7 +3,7 @@
 
 use super::{Binance, endpoints};
 use crate::error::ProviderError;
-use crate::ports::http::Request;
+use crate::ports::http::{Request, Retry};
 use crate::venue::screener::ScreenerTicker;
 use crate::venue::ticker::{json, number};
 use degenview_market_core::exchange::Market;
@@ -21,9 +21,9 @@ impl Binance {
         let pairs = self
             .catalog(market)
             .get(|| self.download_pairs(endpoints))?;
-        let body = self
-            .http
-            .fetch(listing, &Request::get(endpoints.ticker_url))?;
+        // The caller owns backoff: a refused round is not asked again here.
+        let request = Request::get(endpoints.ticker_url).retry(Retry::Never);
+        let body = self.http.fetch(listing, &request)?;
         let value = json(listing, &body)?;
         let tickers = value
             .as_array()
@@ -37,7 +37,8 @@ impl Binance {
             .filter(|pair| pair.traditional.is_none() && is_dollar_quote(market, &pair.quote))
             .filter_map(|pair| {
                 let ticker = listed.get(pair.symbol.as_str())?;
-                let last = number(ticker.get("lastPrice")).filter(|last| *last > 0.0)?;
+                let last = number(ticker.get("lastPrice"))
+                    .filter(|last| last.is_finite() && *last > 0.0)?;
                 let open_24h = number(ticker.get("openPrice")).filter(|open| open.is_finite())?;
                 let quote_volume =
                     number(ticker.get("quoteVolume")).filter(|v| v.is_finite() && *v >= 0.0)?;
@@ -68,6 +69,7 @@ mod tests {
     use super::*;
     use crate::error::ErrorKind;
     use crate::ports::fakes::Rig;
+    use crate::ports::http::Retry;
 
     const SPOT_INFO: &str = r#"{"symbols":[
         {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},
@@ -169,7 +171,8 @@ mod tests {
                 {"symbol":"BUSDT","status":"TRADING","baseAsset":"B","quoteAsset":"USDT"},
                 {"symbol":"CUSDT","status":"TRADING","baseAsset":"C","quoteAsset":"USDT"},
                 {"symbol":"DUSDT","status":"TRADING","baseAsset":"D","quoteAsset":"USDT"},
-                {"symbol":"EUSDT","status":"TRADING","baseAsset":"E","quoteAsset":"USDT"}]}"#,
+                {"symbol":"EUSDT","status":"TRADING","baseAsset":"E","quoteAsset":"USDT"},
+                {"symbol":"FUSDT","status":"TRADING","baseAsset":"F","quoteAsset":"USDT"}]}"#,
         );
         rig.http.on(
             "api/v3/ticker/24hr",
@@ -178,7 +181,8 @@ mod tests {
                 {"symbol":"BUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5"},
                 {"symbol":"CUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"abc","count":1},
                 {"symbol":"DUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":3},
-                {"symbol":"EUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":2}]"#,
+                {"symbol":"EUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":2},
+                {"symbol":"FUSDT","lastPrice":"inf","openPrice":"1","quoteVolume":"5","count":2}]"#,
         );
         let mut symbols: Vec<String> = tickers(&rig, Market::Spot)
             .expect("tickers")
@@ -187,6 +191,24 @@ mod tests {
             .collect();
         symbols.sort();
         assert_eq!(symbols, ["DUSDT", "EUSDT"]);
+    }
+
+    #[test]
+    fn a_refused_round_is_not_retried_here() {
+        let rig = Rig::new();
+        rig.http.on("api/v3/exchangeInfo", SPOT_INFO);
+        rig.http.on_raw("api/v3/ticker/24hr", 429, "", &[]);
+        let failure = tickers(&rig, Market::Spot).expect_err("refused");
+        assert!(failure.is_rate_limited(), "{failure:?}");
+        let asked: Vec<_> = rig
+            .http
+            .sent()
+            .into_iter()
+            .filter(|sent| sent.url.contains("ticker"))
+            .collect();
+        assert_eq!(asked.len(), 1);
+        // The transport retries what is not `Never`: the caller owns backoff.
+        assert_eq!(asked[0].retry, Retry::Never);
     }
 
     #[test]
