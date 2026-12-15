@@ -247,6 +247,7 @@ msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
 #: src/ui/portfolio/statistics/hero.rs
+#: src/ui/screener/mod.rs
 msgid "24h"
 msgstr ""
 
@@ -1026,6 +1027,7 @@ msgstr ""
 msgid "Add another copy"
 msgstr ""
 
+#: src/ui/screener/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add as New Chart"
 msgstr ""
@@ -1150,6 +1152,7 @@ msgid "Add to Watches"
 msgstr ""
 
 #: src/ui/chart/card/header_buttons.rs
+#: src/ui/screener/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add to Watchlist"
 msgstr ""
@@ -3706,6 +3709,7 @@ msgid "Chg"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Chg%"
 msgstr ""
 
@@ -4144,6 +4148,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Close position"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -5206,6 +5214,7 @@ msgstr ""
 msgid "Create Price Alert"
 msgstr ""
 
+#: src/ui/screener/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Create Price Alert…"
 msgstr ""
@@ -7542,6 +7551,10 @@ msgstr ""
 msgid "Falling columns."
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr ""
+
 #: src/ui/chart/settings/indicators.rs
 msgid "Falling volume"
 msgstr ""
@@ -8281,6 +8294,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/screener/mod.rs
 msgid "Futures"
 msgstr ""
 
@@ -8743,6 +8757,12 @@ msgstr ""
 
 #: src/ui/kit/field.rs
 msgid "Hide {title}"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
+"0 for all."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -10657,6 +10677,7 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Loading…"
 msgstr ""
 
@@ -10819,6 +10840,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Lower line"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -11010,6 +11035,10 @@ msgstr ""
 msgid ""
 "Markets on the chart's scale are drawn from where the chart starts, so their "
 "prices only line up as a change. Read them on a relative axis:"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tabs.rs
@@ -11204,6 +11233,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Midline averages and a projected cloud that frames the trend."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
 msgstr ""
 
 #: src/model/paper/ticket.rs
@@ -11434,6 +11467,14 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Move, collapse, maximize and remove, on each script pane."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -12150,6 +12191,10 @@ msgstr ""
 msgid ""
 "No market matches “{query}”. Searched: {searched}. Try a topic like "
 "Bitcoin or the Fed."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
@@ -13234,6 +13279,7 @@ msgstr ""
 msgid "Open in Focused Chart"
 msgstr ""
 
+#: src/ui/screener/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
 msgstr ""
@@ -14421,6 +14467,7 @@ msgstr ""
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/import_preview.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/tables.rs
 msgid "Price"
@@ -16090,6 +16137,10 @@ msgstr ""
 msgid "Rising columns."
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr ""
+
 #: src/ui/chart/settings/indicators.rs
 msgid "Rising volume"
 msgstr ""
@@ -16497,6 +16548,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Schiff pitchfork"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
@@ -17771,6 +17826,7 @@ msgid "Splits not loaded"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/screener/mod.rs
 msgid "Spot"
 msgstr ""
 
@@ -18318,6 +18374,7 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/paper/tables.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/detail.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/watchlist/rows.rs
@@ -20896,6 +20953,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/paper/tables.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Trades"
 msgstr ""
@@ -21262,6 +21320,10 @@ msgstr ""
 msgid "US stocks and ETFs"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr ""
+
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr ""
@@ -21443,6 +21505,7 @@ msgid "Update “{name}”?"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Updated {time}"
 msgstr ""
 
@@ -21905,6 +21968,7 @@ msgid "Visual order"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Vol"
 msgstr ""
 
@@ -23933,6 +23997,7 @@ msgid "{count} live"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
+#: src/ui/screener/mod.rs
 #: src/ui/tradingview/words.rs
 msgid "{count} market"
 msgid_plural "{count} markets"
