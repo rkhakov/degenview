@@ -400,6 +400,25 @@ fn yes() -> bool {
 }
 
 impl PriceAlert {
+    /// What a later run must find to judge the next quote as this one would: whether the alert is
+    /// armed, and which side of the target the last price was on. The price itself may be stale
+    /// once saved; only the side decides a crossing. It changes when the price crosses the
+    /// target, not with every quote, so it is cheap to keep saved.
+    pub fn crossing_mark(&self) -> (bool, Option<bool>) {
+        let side = self
+            .condition
+            .target()
+            .zip(self.previous_value)
+            .map(|(target, previous)| {
+                if self.condition.crosses_above() {
+                    previous < target
+                } else {
+                    previous > target
+                }
+            });
+        (self.armed, side)
+    }
+
     pub fn new(asset: AlertAsset, condition: AlertCondition, now_ms: i64) -> Self {
         Self {
             id: new_id(),

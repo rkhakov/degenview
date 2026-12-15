@@ -14,7 +14,7 @@ use crate::model::alert::notification::{
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::alert::{
     AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertRuntimeOwner,
-    AlertTriggerEvent, FxRates, MarketQuote, PriceUnit,
+    AlertTriggerEvent, FxRates, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
@@ -277,6 +277,7 @@ impl AlertHost {
         rates: &FxRates,
         now_ms: i64,
     ) -> Vec<AlertTriggerEvent> {
+        let marks = self.crossing_marks();
         let mut events = Vec::new();
         for asset in self.engine.active_assets() {
             let source = asset.source();
@@ -321,10 +322,22 @@ impl AlertHost {
                 events.extend(self.engine.process(&market, None, Some(unit)));
             }
         }
-        if !events.is_empty() {
+        // What fired, and an alert re-armed or its price gone to the other side of the target, has
+        // to outlive a quit, a crash or a hand-over to the agent: the next run judges crossings
+        // from it. Plain quotes on the same side are not worth a write each.
+        if !events.is_empty() || self.crossing_marks() != marks {
             self.dirty = true;
         }
         events
+    }
+
+    fn crossing_marks(&self) -> Vec<(bool, Option<bool>)> {
+        self.engine
+            .snapshot()
+            .alerts
+            .iter()
+            .map(PriceAlert::crossing_mark)
+            .collect()
     }
 
     /// Delivers the in-app/macOS notification for every trigger that is owed one, then records the
@@ -684,6 +697,56 @@ mod tests {
         book.apply(std::collections::HashMap::from([(key, quote)]));
         let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
         assert_eq!(events.len(), 1);
+    }
+
+    /// A repeating alert fired, the price went back under it, and the app closed before anything
+    /// else was saved: the next run must still know it is armed, or the next crossing is missed.
+    #[test]
+    fn a_price_back_across_the_target_is_kept_for_the_next_run() {
+        use crate::model::alert::{AlertAsset, AlertCondition, AlertFrequency, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let instrument = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let key = instrument.key();
+        let mut alert = PriceAlert::new(
+            AlertAsset::new(instrument, "BTCUSDT", "BTCUSDT"),
+            AlertCondition::CrossesAbove { target: 100.0 },
+            now_ms,
+        );
+        alert.frequency = AlertFrequency::EveryTime;
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(90.0),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let quote_at = |host: &mut AlertHost, price: f64, at: i64| {
+            let book = WatchlistQuoteBook::default();
+            let quote = WatchlistQuote {
+                last: Some(price),
+                timestamp_ms: Some(at),
+                ..WatchlistQuote::default()
+            };
+            book.apply(std::collections::HashMap::from([(key.clone(), quote)]));
+            let events = host.evaluate_from_book_with_rates(&book, &Default::default(), at);
+            host.save_if_dirty(&store);
+            events.len()
+        };
+
+        let mut host = AlertHost::load(&store, now_ms);
+        host.drain_commands(&store, now_ms);
+        assert_eq!(quote_at(&mut host, 110.0, now_ms + 1_000), 1, "fires");
+        assert_eq!(quote_at(&mut host, 95.0, now_ms + 2_000), 0, "back under");
+
+        // The next run, from what was saved.
+        let mut next = AlertHost::load(&store, now_ms + 3_000);
+        assert_eq!(quote_at(&mut next, 105.0, now_ms + 3_000), 1, "fires again");
     }
 
     /// Yahoo's futures are 10 minutes late, its currency pairs are not.
