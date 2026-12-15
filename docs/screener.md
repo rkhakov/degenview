@@ -3,8 +3,8 @@
 A docked panel on the right of a tab (toolbar button, next to the Market Flow and watchlist
 toggles) that lists every crypto dollar pair of one Binance market, **perpetuals** or **spot**,
 with its price, daily change, trades and volume of the last 24 hours. It asks Binance only while a
-panel is drawn. Nothing is stored: a tab starts with the panel closed and its choices at their
-defaults.
+panel is drawn. A tab starts with the panel closed and its choices at their defaults; only the
+hidden columns are stored (below).
 
 - **Rows**: crypto only. Perpetuals have `contractType == "PERPETUAL"` and are quoted in USDT or
   USDC; `TRADIFI_PERPETUAL` (stock and metal perpetuals) never appears here, though it stays in the
@@ -19,6 +19,12 @@ defaults.
   moved most (`|↓|`, the default), moved least, biggest gain first, biggest loss first.
 - **Volume floor**: default $50M, typed as `50M`, `1.5k`, `$2B` or a plain number. Empty and `0`
   mean no floor; junk is shown while typed and the last valid floor stays in force.
+- **Columns**: the gear at the right of the controls opens a menu with a checked row for Price,
+  Chg%, Trades and Volume (the ticker always shows). A hidden column is neither drawn nor counted in
+  the panel's minimum width; sorting by it goes on. The set is one app setting,
+  `screener.hiddenColumns` (`store::screener`, local to this computer), shared by every tab: the
+  tab that changes it shows the change at once, and a panel reads it each time it opens (first
+  shown, shown again, or its tab back in front). An unreadable value shows every column.
 - **Click** a row to open it on the focused chart; its menu has add chart, open in a new tab,
   create alert and add to a watchlist, carried out as the watchlist's own actions.
 

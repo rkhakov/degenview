@@ -5,6 +5,7 @@
 
 use crate::model::watchlist::daily_change::DailyChange;
 use degenview_market_core::screener::ScreenerTicker;
+use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -96,13 +97,20 @@ impl ChangeSort {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A column of the table, left to right. Saved by name among the hidden ones
+/// (`store::screener`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Column {
     Ticker,
     Price,
     Change,
     Trades,
     Volume,
+}
+
+impl Column {
+    /// The columns that can be hidden, in the table's order: all but the ticker.
+    pub const HIDEABLE: [Column; 4] = [Self::Price, Self::Change, Self::Trades, Self::Volume];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
