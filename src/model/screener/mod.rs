@@ -77,6 +77,14 @@ pub enum ChangeSort {
 }
 
 impl ChangeSort {
+    /// Every order, in the order a menu lists them (the order a click steps through).
+    pub const ALL: [ChangeSort; 4] = [
+        Self::MovedMost,
+        Self::MovedLeast,
+        Self::RiseFirst,
+        Self::FallFirst,
+    ];
+
     pub fn next(self) -> Self {
         match self {
             Self::MovedMost => Self::MovedLeast,
