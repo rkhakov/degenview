@@ -9,7 +9,8 @@ defaults.
 - **Rows**: crypto only. Perpetuals have `contractType == "PERPETUAL"` and are quoted in USDT or
   USDC; `TRADIFI_PERPETUAL` (stock and metal perpetuals) never appears here, though it stays in the
   symbol picker. Spot pairs are quoted in USDT. A ticker with a `lastPrice` of 0, or with a missing
-  or non-numeric field, is skipped.
+  or non-numeric field, is skipped. Pairs whose base is itself a dollar stablecoin (USDC, USD1,
+  FDUSD, …) are left out on both markets.
 - **Change**: against the price 24 hours ago (`Rolling24h`) or the previous UTC day's close
   (`UtcDay`). The default follows Settings' daily-change choice
   (`model::watchlist::daily_change::active()`). A pair with no usable basis shows "—", never a
