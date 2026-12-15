@@ -17,6 +17,8 @@ hidden columns are stored (below).
   number made from zero.
 - **Sort**: a click on a header sorts by that column; the change column steps through four orders:
   moved most (`|↓|`, the default), moved least, biggest gain first, biggest loss first.
+  A right click on the Chg% header opens a menu with the four orders (the current one checked);
+  choosing one sets it and closes the menu.
 - **Volume floor**: default $50M, typed as `50M`, `1.5k`, `$2B` or a plain number. Empty and `0`
   mean no floor; junk is shown while typed and the last valid floor stays in force.
 - **Columns**: the gear beside the close button opens a menu with a checked row for Price,

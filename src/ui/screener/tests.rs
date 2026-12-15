@@ -622,3 +622,57 @@ fn narrowest_without(hidden: &[Column]) -> f32 {
     screen.run(Vec::new(), |ui| width = minimum_width(ui, hidden));
     width.ceil()
 }
+
+/// Where the open change menu shows `sort`'s row (the last text of that name painted).
+fn sort_row(rig: &mut Rig, sort: ChangeSort) -> Pos2 {
+    let output = rig.frame_output();
+    let shown = change_sort_name(sort);
+    output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == shown => {
+                Some(text.visual_bounding_rect().center())
+            }
+            _ => None,
+        })
+        .next_back()
+        .expect("the menu lists the order")
+}
+
+#[test]
+fn right_click_on_change_offers_the_four_orders() {
+    let mut rig = Rig::new();
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    let header = rig
+        .screen
+        .ctx
+        .read_response(rig.state.id.with("column").with("Change"))
+        .expect("the change header is drawn");
+    let at = header.rect.center();
+    let button = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    rig.frame(vec![Event::PointerMoved(at)]);
+    rig.frame(vec![button(true)]);
+    rig.frame(vec![button(false)]);
+    rig.frame(Vec::new());
+    let menu = egui::Popup::default_response_id(&header);
+    assert!(egui::Popup::is_id_open(&rig.screen.ctx, menu));
+    for sort in ChangeSort::ALL {
+        sort_row(&mut rig, sort);
+    }
+    let row = sort_row(&mut rig, ChangeSort::FallFirst);
+    rig.click(row);
+    assert_eq!(rig.state.sort, Sort::Change(ChangeSort::FallFirst));
+    rig.frame(Vec::new());
+    assert!(
+        !egui::Popup::is_id_open(&rig.screen.ctx, menu),
+        "a choice closes the menu"
+    );
+}
