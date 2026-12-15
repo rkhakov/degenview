@@ -5,7 +5,8 @@
 //! every keystroke. A `Catalog` keeps the list in memory, mirrors it to the lookup cache so a
 //! relaunch starts warm, and refreshes it after `TTL`. When a refresh fails the previous list is
 //! served and the provider is left alone for `FAILURE_BACKOFF`, so an outage costs a search
-//! nothing and does not turn into a retry per keystroke.
+//! nothing and does not turn into a retry per keystroke. A caller that must see new listings sooner
+//! than `TTL` asks with an age bound of its own ([`Catalog::get_within`]).
 //!
 //! The lookup cache is a port (`ports::cache`) the catalog is built with.
 //!
@@ -49,6 +50,16 @@ struct Loaded<T> {
     recheck_after: Instant,
     /// Why the last download failed, when the list is held in spite of it.
     failed: Option<ProviderError>,
+    /// When memory took the list, and how old it was then.
+    kept_at: Instant,
+    age_when_kept: Duration,
+}
+
+impl<T> Loaded<T> {
+    /// How long ago the list was downloaded.
+    fn age(&self) -> Duration {
+        self.age_when_kept + self.kept_at.elapsed()
+    }
 }
 
 pub struct Catalog<T> {
@@ -84,6 +95,36 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
         download: impl FnOnce() -> Result<Vec<T>, ProviderError>,
     ) -> Result<Arc<Vec<T>>, ProviderError> {
         self.get_for(EVERYONE, download)
+    }
+
+    /// The public list, downloaded again once it is older than `max_age` rather than `TTL`: for
+    /// a caller that must see a new listing within `max_age`. A download that fails serves the
+    /// list held and is not tried again within `FAILURE_BACKOFF`.
+    pub fn get_within(
+        &self,
+        max_age: Duration,
+        download: impl Fn() -> Result<Vec<T>, ProviderError>,
+    ) -> Result<Arc<Vec<T>>, ProviderError> {
+        let items = self.get_for(EVERYONE, &download)?;
+        if !self.outgrown(max_age) {
+            return Ok(items);
+        }
+        let _refreshing = lock(&self.refresh);
+        // Another caller may have brought it up to date while this one waited.
+        if !self.outgrown(max_age) {
+            return Ok(self.held(EVERYONE).map_or(items, |(held, ..)| held));
+        }
+        self.refresh_from(EVERYONE, Some(items), download)
+    }
+
+    /// Whether the public list in memory is older than `max_age` and may be asked for again:
+    /// not within `RECHECK_AFTER` of a download nor `FAILURE_BACKOFF` of a failed one.
+    fn outgrown(&self, max_age: Duration) -> bool {
+        let memory = lock(&self.memory);
+        memory
+            .as_ref()
+            .filter(|loaded| loaded.owner == EVERYONE)
+            .is_some_and(|loaded| loaded.age() > max_age && Instant::now() >= loaded.recheck_after)
     }
 
     /// The public list for a market `listed` accepts. A list without one may be older than the
@@ -134,6 +175,7 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
                     self.keep(
                         owner,
                         &items,
+                        hit.age,
                         TTL.saturating_sub(hit.age),
                         RECHECK_AFTER.saturating_sub(hit.age),
                         None,
@@ -170,7 +212,7 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
             Ok(items) if !items.is_empty() => {
                 self.cache.put(self.namespace, owner, &items);
                 let items = Arc::new(items);
-                self.keep(owner, &items, TTL, RECHECK_AFTER, None);
+                self.keep(owner, &items, Duration::ZERO, TTL, RECHECK_AFTER, None);
                 Ok(items)
             }
             // An empty list is a provider hiccup, not an answer worth a day.
@@ -198,13 +240,24 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
 
     /// Keeps `items` after a failed download and leaves the provider alone for `FAILURE_BACKOFF`.
     fn keep_stale(&self, owner: &str, items: &Arc<Vec<T>>, error: ProviderError) {
-        // A list still within its day stays so: one failed look does not age it.
-        let still_fresh = self.held(owner).map_or(Duration::ZERO, |(_, until, _)| {
-            until.saturating_duration_since(Instant::now())
-        });
+        // A list still within its day stays so: one failed look does not age it. A stale list
+        // memory does not hold came from the lookup cache past its `TTL`.
+        let (still_fresh, age) = {
+            let memory = lock(&self.memory);
+            memory
+                .as_ref()
+                .filter(|loaded| loaded.owner == owner)
+                .map_or((Duration::ZERO, TTL), |loaded| {
+                    (
+                        loaded.fresh_until.saturating_duration_since(Instant::now()),
+                        loaded.age(),
+                    )
+                })
+        };
         self.keep(
             owner,
             items,
+            age,
             still_fresh.max(FAILURE_BACKOFF),
             FAILURE_BACKOFF,
             Some(error),
@@ -239,10 +292,12 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
             .map(|(items, ..)| items)
     }
 
+    /// Holds `items`, downloaded `age` ago, as `owner`'s list.
     fn keep(
         &self,
         owner: &str,
         items: &Arc<Vec<T>>,
+        age: Duration,
         fresh_for: Duration,
         recheck_in: Duration,
         failed: Option<ProviderError>,
@@ -253,6 +308,8 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
             fresh_until: Instant::now() + fresh_for,
             recheck_after: Instant::now() + recheck_in,
             failed,
+            kept_at: Instant::now(),
+            age_when_kept: age,
         });
     }
 }

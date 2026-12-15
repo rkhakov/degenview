@@ -2,7 +2,7 @@
 //! request for the whole exchange.
 
 use super::{Binance, endpoints};
-use crate::error::ProviderError;
+use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Request, Retry};
 use crate::venue::screener::ScreenerTicker;
 use crate::venue::ticker::{json, number};
@@ -10,19 +10,31 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::join_market;
 use degenview_market_core::{DataSource, Listing};
 use serde_json::Value;
+use std::time::Duration;
+
+/// How old the pair list may be: a pair listed since shows within the hour, where the symbol
+/// picker's day would hide it until the next.
+const PAIRS_MAX_AGE: Duration = Duration::from_secs(3_600);
+
+/// What the whole ticker's statuses mean: Binance answers 418 to an address it has banned for
+/// asking on through 429s, and 403 when its firewall's limit was broken. It names no market, so a
+/// 400 says nothing about any.
+const TICKER_STATUSES: Statuses = &[(403, ErrorKind::Blocked), (418, ErrorKind::Blocked)];
 
 impl Binance {
     /// The 24-hour ticker of every crypto pair quoted in a dollar: perpetuals on USDT or USDC
-    /// that are coins (not `TRADIFI_PERPETUAL`), spot pairs on USDT. One request answers all;
-    /// it names no market, so a 400 says nothing about any.
+    /// that are coins (not `TRADIFI_PERPETUAL`), spot pairs on USDT. One request answers all; the
+    /// pair list it is matched against is at most `PAIRS_MAX_AGE` old.
     pub fn screener_tickers(&self, market: Market) -> Result<Vec<ScreenerTicker>, ProviderError> {
         let endpoints = endpoints(market);
         let listing = Listing::new(DataSource::Binance, market);
         let pairs = self
             .catalog(market)
-            .get(|| self.download_pairs(endpoints))?;
+            .get_within(PAIRS_MAX_AGE, || self.download_pairs(endpoints))?;
         // The caller owns backoff: a refused round is not asked again here.
-        let request = Request::get(endpoints.ticker_url).retry(Retry::Never);
+        let request = Request::get(endpoints.ticker_url)
+            .statuses(TICKER_STATUSES)
+            .retry(Retry::Never);
         let body = self.http.fetch(listing, &request)?;
         let value = json(listing, &body)?;
         let tickers = value
@@ -67,9 +79,9 @@ fn is_dollar_quote(market: Market, quote: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::ErrorKind;
     use crate::ports::fakes::Rig;
-    use crate::ports::http::Retry;
+    use crate::ports::http::Error;
+    use std::time::Duration;
 
     const SPOT_INFO: &str = r#"{"symbols":[
         {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},
@@ -219,5 +231,68 @@ mod tests {
             matches!(failure.kind, ErrorKind::Malformed(_)),
             "{failure:?}"
         );
+    }
+
+    fn pair_list_downloads(rig: &Rig) -> usize {
+        rig.http
+            .urls()
+            .into_iter()
+            .filter(|sent| sent.contains("exchangeInfo"))
+            .count()
+    }
+
+    #[test]
+    fn a_pair_list_younger_than_an_hour_is_not_asked_again() {
+        let rig = spot_rig(SPOT_TICKER);
+        rig.http.on("api/v3/ticker/24hr", SPOT_TICKER);
+        rig.http.on("api/v3/ticker/24hr", SPOT_TICKER);
+        let binance = Binance::new(&rig.context());
+        binance.screener_tickers(Market::Spot).expect("tickers");
+        rig.clock.advance(Duration::from_secs(59 * 60));
+        binance.screener_tickers(Market::Spot).expect("tickers");
+        // A relaunch reads the list from the lookup cache, as old as it is.
+        Binance::new(&rig.context())
+            .screener_tickers(Market::Spot)
+            .expect("tickers");
+        assert_eq!(pair_list_downloads(&rig), 1);
+    }
+
+    #[test]
+    fn a_pair_list_older_than_an_hour_is_asked_again() {
+        let rig = spot_rig(SPOT_TICKER);
+        tickers(&rig, Market::Spot).expect("tickers");
+        rig.clock.advance(Duration::from_secs(61 * 60));
+        // Listed since: a pair the old list lacks.
+        rig.http.on(
+            "api/v3/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},
+                {"symbol":"NEWUSDT","status":"TRADING","baseAsset":"NEW","quoteAsset":"USDT"}]}"#,
+        );
+        rig.http.on(
+            "api/v3/ticker/24hr",
+            r#"[
+                {"symbol":"BTCUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"NEWUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":1}]"#,
+        );
+        let mut symbols: Vec<String> = tickers(&rig, Market::Spot)
+            .expect("tickers")
+            .into_iter()
+            .map(|ticker| ticker.symbol)
+            .collect();
+        symbols.sort();
+        assert_eq!(symbols, ["BTCUSDT", "NEWUSDT"]);
+        assert_eq!(pair_list_downloads(&rig), 2);
+    }
+
+    #[test]
+    fn a_ban_reads_as_blocked() {
+        for status in [403, 418] {
+            let rig = Rig::new();
+            rig.http.on("api/v3/exchangeInfo", SPOT_INFO);
+            rig.http.fail("api/v3/ticker/24hr", Error::Status(status));
+            let failure = tickers(&rig, Market::Spot).expect_err("banned");
+            assert_eq!(failure.kind, ErrorKind::Blocked, "{status}");
+        }
     }
 }

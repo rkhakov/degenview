@@ -400,3 +400,90 @@ fn a_download_that_panics_counts_as_a_failed_attempt() {
     }
     assert_eq!(fixture.downloads(), 1 + 1, "the first list, then the panic");
 }
+
+#[test]
+fn an_age_bound_downloads_a_list_older_than_it_again() {
+    let fixture = Fixture::new();
+    let catalog = fixture.launch();
+    let hour = Duration::from_secs(3_600);
+    let within_the_hour = |names: &'static [&'static str]| {
+        catalog
+            .get_within(hour, || {
+                fixture.downloads.fetch_add(1, Ordering::SeqCst);
+                Ok(pairs(names))
+            })
+            .expect("a list")
+    };
+    // Fresh: asked once however often it is read.
+    assert_eq!(*within_the_hour(&["OLD"]), pairs(&["OLD"]));
+    assert_eq!(*within_the_hour(&["NOT ASKED"]), pairs(&["OLD"]));
+    assert_eq!(fixture.downloads(), 1);
+
+    // Held in memory past the hour, though well within its day.
+    {
+        let mut memory = catalog.memory.lock().unwrap();
+        let loaded = memory.as_mut().unwrap();
+        loaded.age_when_kept = hour + Duration::from_secs(1);
+        loaded.recheck_after = Instant::now();
+    }
+    assert_eq!(*within_the_hour(&["OLD", "NEW"]), pairs(&["OLD", "NEW"]));
+    assert_eq!(fixture.downloads(), 2);
+    // A plain read still holds the list its day.
+    catalog
+        .get(fixture.download(Ok(pairs(&["NOT ASKED"]))))
+        .unwrap();
+    assert_eq!(fixture.downloads(), 2);
+}
+
+#[test]
+fn an_age_bound_reads_the_age_of_a_persisted_list() {
+    let fixture = Fixture::new();
+    let catalog = fixture.launch();
+    catalog.get(fixture.download(Ok(pairs(&["OLD"])))).unwrap();
+    let hour = Duration::from_secs(3_600);
+
+    fixture.pass(Duration::from_secs(59 * 60));
+    let relaunched = fixture.launch();
+    let items = relaunched
+        .get_within(hour, || {
+            fixture.downloads.fetch_add(1, Ordering::SeqCst);
+            Ok(pairs(&["NOT ASKED"]))
+        })
+        .unwrap();
+    assert_eq!(*items, pairs(&["OLD"]));
+    assert_eq!(fixture.downloads(), 1, "younger than the bound: not asked");
+
+    fixture.pass(Duration::from_secs(2 * 60));
+    let relaunched = fixture.launch();
+    let items = relaunched
+        .get_within(hour, || {
+            fixture.downloads.fetch_add(1, Ordering::SeqCst);
+            Ok(pairs(&["OLD", "NEW"]))
+        })
+        .unwrap();
+    assert_eq!(*items, pairs(&["OLD", "NEW"]));
+    assert_eq!(fixture.downloads(), 2);
+}
+
+#[test]
+fn an_age_bound_that_cannot_be_met_serves_the_list_and_backs_off() {
+    let fixture = Fixture::new();
+    let catalog = fixture.launch();
+    catalog.get(fixture.download(Ok(pairs(&["OLD"])))).unwrap();
+    fixture.pass(Duration::from_secs(2 * 3_600));
+    let catalog = fixture.launch();
+    for _ in 0..3 {
+        let items = catalog
+            .get_within(Duration::from_secs(3_600), || {
+                fixture.downloads.fetch_add(1, Ordering::SeqCst);
+                Err(ProviderError::refused(DataSource::Bybit, "offline"))
+            })
+            .unwrap();
+        assert_eq!(*items, pairs(&["OLD"]));
+    }
+    assert_eq!(
+        fixture.downloads(),
+        2,
+        "one failed attempt, then the back-off"
+    );
+}
