@@ -138,7 +138,10 @@ the plot and under it, centred, 20 pt (smaller in a tight cell, absent when the 
 the chart has no plot, or the card is a script preview). It is drawn in the primary text ink instead of the muted one when the
 mode is not Regular (a control, so no accent colour). It opens a menu in the shared kit style (`kit::menu_popup`, `menu_scope`,
 `menu_row` with the check and shortcut slots): one row checked, Percent `⌥P` and Logarithmic `⌥L`
-(`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. A pick closes the menu, makes that chart
+(`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. Under a separator, two switches: **Autoscale** (checked while the
+bars in view decide the range; unchecking holds the range on screen so the chart can be dragged up and down, see
+[Chart navigation](chart-navigation.md#gestures)) and **Invert scale**. The button also takes the primary ink
+while autoscale is off. A pick closes the menu, makes that chart
 the focused one and goes to `ChartWorkspace::set_scale_mode`, as do the shortcuts and the price-axis
 right-click menu (which lists the four modes in place of the old log toggle): one path, no state of
 the menu's own.

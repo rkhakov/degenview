@@ -191,6 +191,10 @@ impl Linked {
             let at = from + delta * (step as f32 / 6.0);
             self.frame(vec![egui::Event::PointerMoved(at)]);
         }
+        // Held still a moment before letting go, so no glide carries on after it.
+        for _ in 0..5 {
+            self.frame(Vec::new());
+        }
         self.frame(vec![Self::button(from + delta, false)]);
         self.frame(Vec::new());
     }
@@ -470,9 +474,17 @@ fn charts_of_different_timeframes_show_the_same_calendar_period() {
 
 // MARK: Vertical
 
+/// Turns autoscale off on the first chart, so a drag can move its prices.
+fn hold_prices(linked: &mut Linked) {
+    linked.frame(Vec::new());
+    linked.members[0].card.toggle_autoscale();
+    linked.frame(Vec::new());
+}
+
 #[test]
 fn vertical_dragging_stays_on_its_own_chart() {
     let mut linked = Linked::pair(BOTH);
+    hold_prices(&mut linked);
     linked.drag(linked.in_plot(0), Vec2::new(0.0, 80.0));
     assert!(!linked.vertical_is_default(0));
     assert!(linked.vertical_is_default(1));
@@ -482,6 +494,7 @@ fn vertical_dragging_stays_on_its_own_chart() {
 #[test]
 fn a_diagonal_drag_carries_only_its_horizontal_part() {
     let mut linked = Linked::pair(BOTH);
+    hold_prices(&mut linked);
     linked.drag(linked.in_plot(0), Vec2::new(120.0, 70.0));
     assert!(
         linked.view(1).right_offset > 0.0,
@@ -781,6 +794,10 @@ fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
 
         linked.members[0].card.reset_view_for_user();
         let at = from + Vec2::new(25.0 * steps as f32, 0.0);
+        // Let go of a still pointer: a glide would be navigation of its own, newer than the reset.
+        for _ in 0..5 {
+            linked.frame(Vec::new());
+        }
         linked.frame(vec![Linked::button(at, false)]);
         linked.frames(4);
         assert_eq!(linked.view(0), HorizontalViewport::default(), "{steps}");

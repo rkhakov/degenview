@@ -485,13 +485,24 @@ impl ChartCard {
     pub fn reset_view(&mut self) {
         self.viewport.reset();
         self.gesture = None;
+        self.glide = None;
+        self.newest_bar = None;
+        self.forget_zoom_history();
+    }
+
+    /// Another market or timeframe replaces the bars: back to the newest ones under autoscale,
+    /// keeping the zoom the user set (the bars across the plot, the price axis's stretch).
+    pub fn reset_view_for_new_series(&mut self) {
+        self.viewport.reset_for_new_series();
+        self.gesture = None;
+        self.glide = None;
         self.newest_bar = None;
         self.forget_zoom_history();
     }
 
     /// [`Self::reset_view`] as the user asks for it outside the chart's own draw (the menu row,
     /// the shortcut): linked charts follow it, as they follow the Reset button. A market or
-    /// timeframe change is not the user's navigation and calls `reset_view` itself.
+    /// timeframe change is not the user's navigation and calls `reset_view_for_new_series`.
     pub fn reset_view_for_user(&mut self) {
         self.scroll_from.get_or_insert(self.viewport.horizontal);
         self.reset_view();
@@ -506,10 +517,9 @@ impl ChartCard {
         self.event_hits.clear();
     }
 
-    /// Whether the price axis follows the bars on screen (no range placed by dragging).
-    #[cfg(test)]
+    /// Whether the price axis follows the bars on screen (no range placed by hand).
     pub(crate) fn prices_are_autoscaled(&self) -> bool {
-        self.viewport.vertical.manual.is_none()
+        self.viewport.vertical.is_auto()
     }
 
     /// Places the price range as a drag of the chart would.
@@ -518,6 +528,19 @@ impl ChartCard {
         self.viewport.vertical.manual = Some(crate::model::chart::viewport::PriceRange::new(
             minimum, maximum,
         ));
+    }
+
+    /// Autoscale off, holding the prices on screen so the chart can be dragged up and down; or
+    /// back on, at the stretch the price axis had.
+    pub fn toggle_autoscale(&mut self) {
+        let vertical = &mut self.viewport.vertical;
+        if vertical.is_auto() {
+            if let Some((shown, logarithmic)) = self.shown_prices {
+                vertical.hold(shown, logarithmic);
+            }
+        } else {
+            vertical.manual = None;
+        }
     }
 
     /// Price scale back to autoscale at the natural zoom, leaving the time window where it is.

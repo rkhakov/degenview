@@ -367,6 +367,11 @@ pub struct ChartCard {
     viewport: ChartViewport,
     /// The drag in progress, if one began on this chart.
     gesture: Option<navigation::ActiveGesture>,
+    /// The chart moving on after a pan was let go, and the time of the frame that last moved it.
+    glide: Option<(crate::model::chart::viewport::glide::Glide, f64)>,
+    /// The price range the axis showed last frame and whether it was logarithmic: what turning
+    /// autoscale off holds.
+    shown_prices: Option<(crate::model::chart::viewport::PriceRange, bool)>,
     /// Whether the view reached the oldest bar the chart holds, so older ones are wanted.
     near_oldest: bool,
     /// Open time of the newest bar at the last frame: how many bars arrived since is how far a
@@ -564,6 +569,8 @@ impl Default for ChartCard {
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
             gesture: None,
+            glide: None,
+            shown_prices: None,
             newest_bar: None,
             near_oldest: false,
             sync_baseline: None,

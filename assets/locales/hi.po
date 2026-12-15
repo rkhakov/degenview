@@ -24737,3 +24737,6 @@ msgstr "टिकर सिंबल"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "नया लेआउट"
+
+msgid "Autoscale"
+msgstr "स्वचालित स्केल"

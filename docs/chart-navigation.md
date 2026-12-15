@@ -11,7 +11,7 @@ Nothing else keeps an offset, a bar count or a price range.
 | `horizontal.visible` | Bars across the plot (zoom), 20 to the larger of the bars held and the default 120, so a short series (young pool, coarse timeframe) keeps a deep market's bar width and leaves blank space on the left rather than jumping to fit. Saved as `candle_count`. |
 | `horizontal.right_offset` | Bars scrolled back from the newest, as an `f64`. Negative is empty space past the newest bar. `0` is *follow latest*. |
 | `vertical.zoom` | The price-axis drag's stretch of the *automatic* range about its centre. Saved as `y_zoom`. |
-| `vertical.manual` | A price range the user placed by dragging the chart. While set, autoscale is off. |
+| `vertical.manual` | A price range the user placed: autoscale turned off in the corner menu (`VerticalViewport::hold`, the range on screen), then moved by dragging; or a Zoom In rectangle. While set, autoscale is off. |
 
 `canvas::visible_window(len, visible, right_offset, reserved)` turns it into the bars to draw. The
 offset is continuous, so the first and last bar may be cut by the plot's edge; `Window::lead` is
@@ -48,7 +48,9 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | --- | --- |
 | Drag the plot | Pan. Follows the pointer exactly (`PanGesture`: measured from the press, no rounding, no dead zone, no jump on release). |
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
-| … vertical part | Once the drag strays 4 pt vertically the price range goes with it and autoscale turns off; the distance already travelled counts, so the chart never lags. A drag that stays horizontal leaves autoscale on. |
+| … vertical part | Under autoscale, none: the drag goes through time and the price range follows the bars in view every frame, as on TradingView. With autoscale off the price range follows the pointer from the first point. |
+| Release a pan that was moving | The chart glides on through time and slows down over about half a second (`viewport::glide`: the pointer's speed over its last 60 ms, exponential decay with a 0.15 s time constant, frame-rate independent). A pointer held still 50 ms before the release, or slower than 120 pt/s, gives none. A press on the chart, the wheel, a swipe, a pinch, a navigation button, a reset or another market stops it; so does either end of the history. Never vertical. |
+| Corner menu ▸ Autoscale | Off holds the range on screen so the chart can be dragged up and down; on hands the range back to the bars (at the axis's stretch). |
 | Drag a script pane | Pans through time only: panes share the time window. |
 | Drag the price axis | Stretches the range. Autoscale stays on and `zoom` changes; on a manual range it scales that range about its centre. Never pans sideways. |
 | Drag the time axis | Stretches the bars (`visible`); the newest bar stays put. Dragging right spreads them. |
@@ -196,7 +198,10 @@ indicators are unchanged.
 manual range next to the existing `candle_count` and `y_zoom`. It is chart/layout state, not
 appearance: templates (`ChartAppearance`) neither carry nor reset it, and `LayoutSnapshot` still
 ignores it, so panning does not mark a layout dirty. Tab switches and window resizes keep it (it is
-in bars, not pixels); a symbol or timeframe change resets it as before (`reset_view`).
+in bars, not pixels). A symbol or timeframe change (`ChartCard::reset_view_for_new_series`,
+also the Pine Studio preview's) goes back to the newest bars under autoscale but keeps the zoom the
+user set, `visible` and `zoom`, as TradingView keeps the bar spacing; the placed range is dropped, being
+in the old series' prices. The Reset button and Alt+R reset everything (`reset_view`).
 
 ## Older history
 
@@ -294,9 +299,14 @@ compared.
 
 **Not verified against TradingView.** TradingView's public docs do not state axis-drag direction,
 double-click behavior, right-side whitespace limits, or when autoscale turns off. These are
-inferred: dragging the body vertically turns autoscale off; dragging the price axis keeps it on
-(the app's existing behavior); the time axis stretches with the newest bar fixed; the 4 pt
-vertical lock-in. Check them against the product before calling any of them final.
+inferred: dragging the price axis keeps autoscale on (the app's existing behavior; TradingView turns
+it off there, kept so a stretched scale still follows the bars on a pan); the time axis stretches
+with the newest bar fixed. Check them against the product before calling any of them final.
+
+**Seen in a screen recording of TradingView (desktop app, 2026-12-15),** measured frame by frame:
+under autoscale a drag goes through time only and the price range follows the bars in view; a
+released drag glides on, losing about a fifth of its speed each 30 fps frame (26, 21, 18, 12, 8, 5,
+3, 2, 1 px), which is where the glide's time constant comes from.
 
 ## Not done
 

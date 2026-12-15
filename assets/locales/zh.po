@@ -24428,3 +24428,6 @@ msgstr "代码"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "新建布局"
+
+msgid "Autoscale"
+msgstr "自动缩放"

@@ -203,7 +203,17 @@ impl Rig {
         }
     }
 
+    /// Lets go where the pointer is after holding it still a moment, as one does placing the
+    /// chart: no glide follows.
     fn release(&mut self, at: Pos2) {
+        for _ in 0..5 {
+            self.frame(Vec::new());
+        }
+        self.let_go(at);
+    }
+
+    /// Lets go at once, the pointer still moving: a fling.
+    fn let_go(&mut self, at: Pos2) {
         self.frame(vec![self.button(at, false)]);
         self.frame(Vec::new());
     }
@@ -212,6 +222,13 @@ impl Rig {
         self.press(from);
         self.drag_to(from, from + delta);
         self.release(from + delta);
+    }
+
+    /// Drags by `delta` and lets go while still moving.
+    fn fling(&mut self, from: Pos2, delta: Vec2) {
+        self.press(from);
+        self.drag_to(from, from + delta);
+        self.let_go(from + delta);
     }
 
     fn in_plot(&self) -> Pos2 {
@@ -518,9 +535,43 @@ fn a_drag_has_no_dead_zone_and_no_jump_on_release() {
     );
 }
 
-#[test]
-fn a_vertical_drag_moves_the_prices_and_turns_autoscale_off() {
+/// The chart with autoscale turned off from the corner menu, holding the range on screen.
+fn held_prices() -> Rig {
     let mut rig = Rig::new();
+    rig.card.toggle_autoscale();
+    assert!(!rig.card.viewport.vertical.is_auto());
+    rig.frames(&[]);
+    rig
+}
+
+#[test]
+fn under_autoscale_a_vertical_drag_leaves_the_prices_to_the_bars() {
+    let mut rig = Rig::new();
+    let before = rig.range();
+    rig.drag(rig.in_plot(), Vec2::new(0.0, 60.0));
+    rig.frames(&[]);
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert_eq!(rig.range(), before);
+}
+
+#[test]
+fn turning_autoscale_off_holds_the_prices_and_back_on_returns_them_to_the_bars() {
+    let mut rig = Rig::new();
+    let before = rig.range();
+    rig.card.toggle_autoscale();
+    rig.frames(&[]);
+    assert_eq!(rig.range(), before, "nothing moves when autoscale goes off");
+    rig.drag(rig.in_plot(), Vec2::new(0.0, 60.0));
+    rig.frames(&[]);
+    assert_ne!(rig.range(), before);
+    rig.card.toggle_autoscale();
+    rig.frames(&[]);
+    assert_eq!(rig.range(), before);
+}
+
+#[test]
+fn with_autoscale_off_a_vertical_drag_moves_the_prices() {
+    let mut rig = held_prices();
     let before = rig.range();
     let from = rig.in_plot();
     rig.drag(from, Vec2::new(0.0, 60.0));
@@ -539,7 +590,7 @@ fn a_vertical_drag_moves_the_prices_and_turns_autoscale_off() {
 
 #[test]
 fn on_an_inverted_scale_a_drag_still_carries_the_chart_with_the_pointer() {
-    let mut rig = Rig::new();
+    let mut rig = held_prices();
     rig.card.set_scale_inverted(true);
     rig.frames(&[]);
     let before = rig.range();
@@ -571,11 +622,42 @@ fn a_horizontal_drag_leaves_autoscale_on() {
 
 #[test]
 fn a_diagonal_drag_moves_both_ways() {
-    let mut rig = Rig::new();
+    let mut rig = held_prices();
     let from = rig.in_plot();
     rig.drag(from, Vec2::new(-60.0, -50.0));
     assert!(rig.offset() < 0.0);
     assert!(!rig.card.viewport.vertical.is_auto());
+}
+
+#[test]
+fn a_fling_glides_on_slower_each_frame_and_stops() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.fling(from, Vec2::new(120.0, 0.0));
+    let mut last = rig.offset();
+    let mut moved = Vec::new();
+    for _ in 0..90 {
+        rig.frame(Vec::new());
+        moved.push(rig.offset() - last);
+        last = rig.offset();
+    }
+    assert!(moved[0] > 0.0, "it glides on the way it went: {moved:?}");
+    assert!(moved.windows(2).all(|pair| pair[1] <= pair[0]), "{moved:?}");
+    assert_eq!(*moved.last().unwrap(), 0.0, "and stops");
+    assert!(rig.card.viewport.vertical.is_auto());
+}
+
+#[test]
+fn a_press_catches_a_gliding_chart() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.fling(from, Vec2::new(120.0, 0.0));
+    rig.press(from);
+    let caught = rig.offset();
+    for _ in 0..10 {
+        rig.frame(Vec::new());
+    }
+    assert_eq!(rig.offset(), caught);
 }
 
 #[test]

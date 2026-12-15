@@ -27311,3 +27311,6 @@ msgstr "Obszar"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Zminimalizuj"
+
+msgid "Autoscale"
+msgstr "Autoskalowanie"

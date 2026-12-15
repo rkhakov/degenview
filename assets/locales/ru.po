@@ -26384,3 +26384,6 @@ msgstr "Тикер"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "Новый макет"
+
+msgid "Autoscale"
+msgstr "Автомасштаб"

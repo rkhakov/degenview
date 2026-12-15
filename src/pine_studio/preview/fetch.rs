@@ -141,10 +141,7 @@ impl PreviewState {
     /// market's prices and would leave the new one off screen. The candle count and price zoom
     /// are the person's saved choices, so they stay.
     fn show_newest_bars(&mut self) {
-        let (candles, zoom) = (self.card.visible_candles(), self.card.y_zoom());
-        self.card.reset_view();
-        self.card.set_visible_candles(candles);
-        self.card.set_y_zoom(zoom);
+        self.card.reset_view_for_new_series();
     }
 
     /// The last close and the change across the candles on screen. The warm-up candles off the

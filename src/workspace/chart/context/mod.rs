@@ -1092,6 +1092,12 @@ impl ChartWorkspace {
                         self.set_scale_inverted(chart_id, !chart.scale_inverted);
                     }
                 }
+                // Where the chart's prices are is its own view, not a setting of the layout.
+                ScalePick::ToggleAutoscale => {
+                    if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
+                        chart.chart.toggle_autoscale();
+                    }
+                }
             }
             self.focused = Some(chart_id);
         }

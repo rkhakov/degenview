@@ -347,6 +347,12 @@ impl ChartCard {
         } else {
             self.hold = Default::default();
         }
+        self.shown_prices = view.as_ref().map(|view| {
+            (
+                PriceRange::new(view.scale.minimum, view.scale.maximum),
+                view.scale.logarithmic,
+            )
+        });
         let navigation = navigation::Navigation {
             regions,
             shown: view

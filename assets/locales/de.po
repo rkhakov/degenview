@@ -24707,3 +24707,6 @@ msgstr "Tickersymbol"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "Neues Layout"
+
+msgid "Autoscale"
+msgstr "Automatische Skalierung"

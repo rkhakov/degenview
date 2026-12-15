@@ -270,6 +270,7 @@ impl Overlays for LiveOverlays<'_> {
             let state = scale_menu::ScaleButton {
                 mode: scale.mode,
                 inverted: scale.inverted,
+                autoscale: self.card.prices_are_autoscaled(),
                 logarithmic_drawn: scale.logarithmic,
             };
             if let Some(pick) =

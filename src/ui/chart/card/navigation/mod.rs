@@ -11,6 +11,7 @@ mod wheel;
 use std::sync::Arc;
 
 use super::ChartCard;
+use crate::model::chart::viewport::glide::PointerTrail;
 use crate::model::chart::viewport::{
     BarAxis, BarWidths, ChartViewport, HorizontalViewport, MIN_VISIBLE, PanGesture, PriceRange,
     VerticalViewport,
@@ -70,7 +71,12 @@ impl Regions {
 /// What a press that became a drag is doing.
 pub(super) enum Kind {
     /// Dragging the chart; `vertical` is false in a pane, which has no price scale to move.
-    Pan { drag: PanGesture, vertical: bool },
+    /// `trail` is where the pointer went, for the glide a release starts.
+    Pan {
+        drag: PanGesture,
+        vertical: bool,
+        trail: PointerTrail,
+    },
     /// Dragging the price axis.
     PriceAxis { origin: VerticalViewport },
     /// Dragging the time axis.
@@ -145,8 +151,16 @@ impl ChartCard {
 
         // A drag that lost its button (focus left the window, the pointer was released outside
         // it) must not stay half-alive.
-        if self.gesture.is_some() && !ui.input(|input| input.pointer.primary_down()) {
+        // A release this frame is not lost: it ends the drag below and may start a glide.
+        if self.gesture.is_some()
+            && !response.drag_stopped_by(primary)
+            && !ui.input(|input| input.pointer.primary_down())
+        {
             self.gesture = None;
+        }
+        // A press on the chart catches a gliding chart, as a hand would.
+        if response.is_pointer_button_down_on() {
+            self.glide = None;
         }
 
         // A row of the legend takes presses from the plot, not the wheel.
@@ -174,15 +188,47 @@ impl ChartCard {
         if response.dragged_by(primary)
             && let Some(total) = response.total_drag_delta()
         {
-            self.update_gesture(nav, (total.x, total.y));
+            let now = ui.input(|input| input.time);
+            self.update_gesture(nav, (total.x, total.y), now);
         }
         if response.drag_stopped_by(primary) {
-            self.gesture = None;
+            let now = ui.input(|input| input.time);
+            self.glide = match self.gesture.take() {
+                Some(ActiveGesture {
+                    kind: Kind::Pan { trail, .. },
+                    cancelled: false,
+                    ..
+                }) => trail.release(now).map(|glide| (glide, now)),
+                _ => None,
+            };
         }
+        self.glide_on(ui, nav);
 
         self.viewport.horizontal.clamp(nav.bar_axis());
         self.set_cursor(ui, nav);
         escaped
+    }
+
+    /// Moves a gliding chart on by the time since the last frame, and asks for the next frame
+    /// while it moves. It stops where the history ends, as a drag would.
+    fn glide_on(&mut self, ui: &egui::Ui, nav: &Navigation<'_>) {
+        let Some((mut glide, last)) = self.glide.take() else {
+            return;
+        };
+        let now = ui.input(|input| input.time);
+        let Some(dx) = glide.step(now - last) else {
+            return;
+        };
+        let horizontal = &mut self.viewport.horizontal;
+        let before = horizontal.right_offset;
+        horizontal.pan(before, dx, nav.slot_width.max(1.0), nav.bar_axis());
+        horizontal.clamp(nav.bar_axis());
+        // A step too small to move the chart is not an end; one the limits ate is.
+        let stopped = horizontal.right_offset == before && dx.abs() >= 0.5;
+        if !stopped {
+            self.glide = Some((glide, now));
+            ui.ctx().request_repaint();
+        }
     }
 
     /// TradingView's rule (Lightweight Charts' `shiftVisibleRangeOnNewBar`): a bar that arrives
@@ -229,6 +275,9 @@ impl ChartCard {
                 wheel::pinch(input),
             )
         });
+        if scroll != egui::Vec2::ZERO || !wheel.is_empty() || pinch != 1.0 {
+            self.glide = None;
+        }
         let pointer = nav
             .response
             .hover_pos()
@@ -321,6 +370,7 @@ impl ChartCard {
                 Kind::Pan {
                     drag: PanGesture::begin(&self.viewport, shown),
                     vertical: region == Region::Plot && nav.shown.is_some(),
+                    trail: PointerTrail::default(),
                 }
             }
             Region::PriceAxis if nav.shown.is_some() => Kind::PriceAxis {
@@ -338,12 +388,17 @@ impl ChartCard {
         });
     }
 
-    fn update_gesture(&mut self, nav: &Navigation<'_>, (dx, dy): (f32, f32)) {
+    fn update_gesture(&mut self, nav: &Navigation<'_>, (dx, dy): (f32, f32), now: f64) {
         let Some(active) = self.gesture.as_mut().filter(|active| !active.cancelled) else {
             return;
         };
         match &mut active.kind {
-            Kind::Pan { drag, vertical } => {
+            Kind::Pan {
+                drag,
+                vertical,
+                trail,
+            } => {
+                trail.record(now, dx);
                 // Dragged content follows the pointer: on an inverted scale a drag down shows
                 // lower prices, not higher.
                 let dy = match (*vertical, nav.inverted) {
@@ -452,6 +507,7 @@ impl ChartCard {
         let offset = self.viewport.horizontal.right_offset;
         let step = (visible / 5).max(1) as f64;
         let maximum = self.viewport.horizontal.offset_limits(axis).1;
+        self.glide = None;
         match action {
             NavAction::ZoomIn => self.set_zoom(
                 (visible as f32 * 0.8).round() as usize,
