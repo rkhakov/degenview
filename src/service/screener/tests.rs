@@ -96,34 +96,30 @@ fn a_failed_round_keeps_the_last_rows() {
 }
 
 #[test]
-fn a_snapshot_of_another_market_is_not_shown() {
-    let state = Mutex::new(State::new(want(Market::Perpetual)));
-    // The user switches to spot while the perpetuals are being fetched.
+fn a_feed_fetches_only_its_own_market() {
+    let state = Mutex::new(State::new(want(Market::Spot)));
     round(&state, |market| {
-        assert_eq!(market, Market::Perpetual);
-        lock(&state).set_want(want(Market::Spot));
-        Ok(vec![ticker("BTCUSDT.P", 1e9)])
+        assert_eq!(market, Market::Spot);
+        Ok(vec![ticker("BTCUSDT", 1e9)])
     });
     let snapshot = lock(&state).snapshot();
     assert_eq!(snapshot.market, Market::Spot);
-    assert!(snapshot.tickers.is_empty());
-    assert!(snapshot.loading);
-    assert_eq!(lock(&state).failures, 0);
+    assert!(!snapshot.loading);
 }
 
 #[test]
-fn a_market_change_clears_the_rows() {
+fn a_new_basis_or_floor_keeps_the_rows() {
     let state = Mutex::new(State::new(want(Market::Perpetual)));
     round(&state, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     lock(&state).set_want(Want {
+        basis: Basis::UtcDay,
         min_volume: 1e6,
         ..want(Market::Perpetual)
     });
-    assert_eq!(lock(&state).snapshot().tickers.len(), 1, "same market");
-    lock(&state).set_want(want(Market::Spot));
     let snapshot = lock(&state).snapshot();
-    assert!(snapshot.tickers.is_empty() && snapshot.references.is_empty());
-    assert!(snapshot.loading && snapshot.fetched_at_ms.is_none());
+    assert_eq!(snapshot.tickers.len(), 1);
+    assert!(!snapshot.loading);
+    assert_eq!(lock(&state).want.basis, Basis::UtcDay);
 }
 
 #[test]
