@@ -5,6 +5,10 @@
 - `AlertHost` owns in-app price alerts: loads persistence, drains `alert_command`, exposes the
   evaluated snapshot. The embedded login-item alert agent (`host/alert/runtime.rs`) runs the same
   host while the app is closed; exactly one process owns evaluation (a file lock).
+- The runtime's health changes every second (heartbeat, quote times). Only the agent's is written
+  at once (`AlertHost::update_health`): the app reads it to tell whether the agent is alive. The
+  app's own rides along with the next real change; rewriting the whole snapshot each second on the
+  app's thread cost 20 to 100 ms on Windows and made the charts stutter once a second.
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - **The agent outlives an update.** It is a separate login-item process: replacing the bundle
