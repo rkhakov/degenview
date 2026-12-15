@@ -24932,7 +24932,6 @@ msgstr "Los datos de acciones de EE. UU. vienen de Alpaca. Basta con una cuenta 
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} no aceptó el inicio de sesión guardado."
 
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Inicia sesión en kraken.com y abre los ajustes de API de tu cuenta (Settings y luego API)."
@@ -26474,3 +26473,6 @@ msgstr "Sin niveles de comisión"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Solo EE. UU."
+
+msgid "Autoscale"
+msgstr "Escala automática"

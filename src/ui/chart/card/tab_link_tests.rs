@@ -216,6 +216,10 @@ impl Tabs {
                 from + delta * (step as f32 / 6.0),
             )]);
         }
+        // Held still a moment before letting go, so no glide carries on after it.
+        for _ in 0..5 {
+            self.frame(Vec::new());
+        }
         self.frame(vec![Self::button(from + delta, false)]);
         self.frames(4);
     }

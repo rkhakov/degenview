@@ -2557,6 +2557,10 @@ msgstr ""
 msgid "Autosave, on"
 msgstr ""
 
+#: src/ui/chart/scale_menu.rs
+msgid "Autoscale"
+msgstr ""
+
 #: src/trading/paper/stats.rs
 #: src/ui/broker/panel.rs
 #: src/ui/chart/settings/scripts/mod.rs

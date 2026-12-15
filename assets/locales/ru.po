@@ -26634,7 +26634,6 @@ msgstr "Данные по акциям США поступают от Alpaca. Д
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} не принял сохранённый вход."
 
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "Войдите на kraken.com и откройте настройки API вашего аккаунта (Settings, затем API)."
@@ -27009,7 +27008,6 @@ msgstr "Живые цены с вашего счёта MetaTrader 5 через �
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "Выберите, откуда берутся данные."
-
 
 #: src/model/mcp/mod.rs
 msgid "A broadcast address cannot be listened on"
@@ -27553,7 +27551,6 @@ msgstr "Делать снимки графиков"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "Включение встроенных индикаторов на графике и настройка их периода."
-
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
@@ -28183,3 +28180,6 @@ msgstr "Без уровней комиссий"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "Только США"
+
+msgid "Autoscale"
+msgstr "Автомасштаб"

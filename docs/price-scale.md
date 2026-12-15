@@ -151,14 +151,14 @@ chooses what the *automatic* range fits, so a double-click on the axis (`Vertica
 which resolves through the same `view_with`) follows it too. Pane scales (indicators in their own pane)
 have a scale of their own and never see it.
 
-**Auto** is checked while the axis fits the data: no pinned range and no stretch
-(`VerticalViewport::is_default`, `ChartCard::prices_fit_screen`). Unchecking it (`toggle_price_autoscale`)
-pins the range as drawn (`ViewGeometry::minimum`/`maximum`), which is what a vertical pan does, so the
-chart stops following the bars; checking it again is the reset (`reset_price_scale`: autoscale at the
-natural stretch, the time window stays). It replaces the old "Reset price scale" row, which was the
-same action. TradingView also unchecks Auto when the axis is dragged to stretch it; here that drag
-keeps following the data (`zoom`), and the row reads unchecked while a stretch is on, so one click puts
-it back. Verified on tradingview.com: the three rows and their order; that Auto stays off while the
+**Auto** is the [corner button](#the-corner-button)'s Autoscale switch: checked while the bars in view
+decide the range, so while no range is pinned (`ChartCard::prices_are_autoscaled`). Unchecking it
+(`toggle_price_autoscale`) pins the range as drawn (`ViewGeometry::minimum`/`maximum`), so the chart
+stops following the bars and can be dragged up and down; checking it again is the reset
+(`reset_price_scale`: autoscale at the natural stretch, the time window stays). It replaces the old
+"Reset price scale" row, which was the same action. A stretch kept from another market leaves it
+checked: the range still follows the bars, and a drag of the chart still goes through time only.
+Verified on tradingview.com: the three rows and their order; that Auto stays off while the
 chart is scrolled and that double-clicking the axis turns it on again and leaves Scale price chart only
 as it was; that Scale price chart only changes the range at once and is saved with the layout. **Not
 compared:** Auto and Scale price chart only under Percent and Indexed (TradingView greys Auto out there;
@@ -171,7 +171,10 @@ the plot and under it, centred, 20 pt (smaller in a tight cell, absent when the 
 the chart has no plot, or the card is a script preview). It is drawn in the primary text ink instead of the muted one when the
 mode is not Regular (a control, so no accent colour). It opens a menu in the shared kit style (`kit::menu_popup`, `menu_scope`,
 `menu_row` with the check and shortcut slots): one row checked, Percent `⌥P` and Logarithmic `⌥L`
-(`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. A pick closes the menu, makes that chart
+(`Alt+P` / `Alt+L` elsewhere) in the muted shortcut slot. Under a separator, two switches: **Autoscale** (checked while the
+bars in view decide the range; unchecking holds the range on screen so the chart can be dragged up and down, see
+[Chart navigation](chart-navigation.md#gestures)) and **Invert scale**. The button also takes the primary ink
+while autoscale is off. A pick closes the menu, makes that chart
 the focused one and goes to `ChartWorkspace::set_scale_mode`, as do the shortcuts and the price-axis
 right-click menu (which lists the four modes in place of the old log toggle): one path, no state of
 the menu's own.

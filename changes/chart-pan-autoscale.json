@@ -1,0 +1,28 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Dragging a chart keeps the candles fitted to the screen, and the chart glides on smoothly when you let go. Turn Autoscale off in the price scale menu to move the chart up and down.",
+      "de": "Beim Ziehen eines Charts bleiben die Kerzen an den Bildschirm angepasst, und der Chart gleitet nach dem Loslassen sanft weiter. Schalte die automatische Skalierung im Menü der Preisskala aus, um den Chart nach oben und unten zu verschieben.",
+      "es": "Al arrastrar un gráfico, las velas siguen ajustadas a la pantalla y el gráfico se desliza suavemente al soltarlo. Desactiva la escala automática en el menú de la escala de precios para moverlo arriba y abajo.",
+      "ru": "При перетаскивании графика свечи всегда вписываются в экран, а после отпускания график плавно докатывается. Чтобы двигать график вверх и вниз, выключите автомасштаб в меню шкалы цены.",
+      "zh": "拖动图表时，K 线始终适配屏幕，松手后图表会平滑地继续滑动。在价格刻度菜单中关闭自动缩放，即可上下移动图表。",
+      "hi": "चार्ट खींचने पर कैंडल स्क्रीन में फ़िट रहती हैं, और छोड़ने पर चार्ट धीरे-धीरे आगे सरकता है। चार्ट को ऊपर-नीचे ले जाने के लिए प्राइस स्केल मेनू में स्वचालित स्केल बंद करें।",
+      "pl": "Podczas przeciągania wykresu świece pozostają dopasowane do ekranu, a po puszczeniu wykres płynnie sunie dalej. Aby przesuwać wykres w górę i w dół, wyłącz autoskalowanie w menu skali cen."
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Switching to another symbol or timeframe keeps the zoom you set.",
+      "de": "Beim Wechsel zu einem anderen Symbol oder Zeitrahmen bleibt der eingestellte Zoom erhalten.",
+      "es": "Al cambiar a otro símbolo o temporalidad se mantiene el zoom que ajustaste.",
+      "ru": "При переключении на другой символ или таймфрейм масштаб графика сохраняется.",
+      "zh": "切换到其他品种或周期时，会保留你设置的缩放比例。",
+      "hi": "दूसरे सिंबल या टाइमफ़्रेम पर जाने पर आपका सेट किया हुआ ज़ूम बना रहता है।",
+      "pl": "Po przełączeniu na inny symbol lub interwał zachowuje się ustawione powiększenie."
+    }
+  }
+]

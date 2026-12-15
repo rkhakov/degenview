@@ -19,13 +19,16 @@ use crate::i18n::tr;
 use crate::model::chart::price_format::places_for_step;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// What a chart's scale menus ask for: one of the modes, or the scale turned over. The two are
-/// separate settings and combine, so a menu says which it means.
+/// What a chart's scale menus ask for: one of the modes, the scale turned over, or autoscale
+/// switched. They are separate settings and combine, so a menu says which it means.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScalePick {
     Mode(PriceScaleMode),
     /// Flip the scale so prices grow downward, or flip it back.
     ToggleInverted,
+    /// Let the bars in view decide the price range, or hold the range on screen so the chart can
+    /// be dragged up and down.
+    ToggleAutoscale,
 }
 
 /// A chart's price-scale mode. Exactly one is active, so the combinations that would contradict

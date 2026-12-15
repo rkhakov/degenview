@@ -25028,7 +25028,6 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
@@ -26570,3 +26569,6 @@ msgstr "बिना फ़ीस टियर के"
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
 msgstr "केवल अमेरिका"
+
+msgid "Autoscale"
+msgstr "स्वचालित स्केल"
