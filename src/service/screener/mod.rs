@@ -3,11 +3,13 @@
 //! against the UTC day.
 //!
 //! Two threads on one [`Stream`] share a [`State`]: the poll worker asks for the tickers every
-//! [`backoff`] (5 s, longer after failures) and the reference worker fills the day's references at
-//! most a few a second, and backs off as the poll does when a lookup fails or while the poll
-//! fails. Both end when the viewer's [`Lease`] lapses, so nothing is asked for while
-//! every screener panel is closed. A feed serves one market; the viewer says what else it wants
-//! ([`Want`]) through the state, and the threads read it before each request.
+//! [`backoff`] (5 s, longer after failures, longest after a rate limit or a ban) and the reference
+//! worker fills the day's references at most four a second, and backs off as the poll does when a
+//! lookup fails, and rests while the poll fails. Both end when the viewer's [`Lease`] lapses, so
+//! nothing is asked for while every screener panel is closed. The backoff outlives them: it is
+//! kept in the `State` as the time before which nothing is asked, so a feed started again (a
+//! panel reopened) waits out what is left of it. A feed serves one market; the viewer says what
+//! else it wants ([`Want`]) through the state, and the threads read it before each request.
 
 use crate::clock::now_ms;
 use crate::model::screener::{Basis, Reference};
@@ -16,7 +18,8 @@ use crate::service::glance_klines;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::http;
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
@@ -28,19 +31,37 @@ use std::time::Duration;
 
 /// The wait between two polls that went well.
 const POLL_EVERY: Duration = Duration::from_secs(5);
-/// The waits after one, two, three and four or more failed polls in a row.
+/// The waits after one, two, three and four or more failures in a row.
 const BACKOFF: [Duration; 4] = [
     Duration::from_secs(30),
     Duration::from_secs(60),
     Duration::from_secs(120),
     Duration::from_secs(300),
 ];
-/// The wait between two reference lookups: at most five a second.
-const LOOKUP_EVERY: Duration = Duration::from_millis(200);
+/// The waits when the last failure was a rate limit or a ban ([`is_ban`]): Binance bans an
+/// address that asks on through 429s for minutes, then days, so the feed stays away longer.
+/// `Retry-After` is not read; this ladder stands in for it.
+const BAN_BACKOFF: [Duration; 4] = [
+    Duration::from_secs(2 * 60),
+    Duration::from_secs(5 * 60),
+    Duration::from_secs(15 * 60),
+    Duration::from_secs(30 * 60),
+];
+/// The wait between two reference lookups: at most four a second, which is also all the
+/// worker's pause can do, as it sleeps in 250 ms slices.
+const LOOKUP_EVERY: Duration = Duration::from_millis(250);
 /// The reference worker's wait when it has nothing to look up.
 const IDLE: Duration = Duration::from_secs(1);
-/// How long a pair whose candles gave no reference waits before it is asked again.
+/// How long a pair whose candles gave no reference, or whose lookup failed on its own account,
+/// waits before it is asked again.
 const NOT_FOUND_AGAIN_AFTER: Duration = Duration::from_secs(10 * 60);
+/// How long into the UTC day a pair without a reference is asked again soon: Binance's clock and
+/// ours differ by a little, and the closed day's candle may not be there yet.
+const DAY_TURN: Duration = Duration::from_secs(10 * 60);
+/// How long such a pair waits.
+const NOT_FOUND_AT_DAY_TURN_AGAIN_AFTER: Duration = Duration::from_secs(60);
+/// A UTC day, in milliseconds.
+const DAY_MS: i64 = 86_400_000;
 
 /// What a request for one market's tickers is: Binance's in the app, a fake in tests.
 pub type Fetch = Arc<dyn Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError> + Send + Sync>;
@@ -67,11 +88,56 @@ pub fn binance() -> Fetch {
     })
 }
 
-/// The wait after `failures` failed polls in a row: the poll interval when none failed.
-pub fn backoff(failures: u32) -> Duration {
+/// The wait after `failures` failed polls in a row, on the longer ladder when the last was a
+/// rate limit or a ban: the poll interval when none failed.
+pub fn backoff(failures: u32, banned: bool) -> Duration {
+    let ladder = if banned { &BAN_BACKOFF } else { &BACKOFF };
     match failures {
         0 => POLL_EVERY,
-        n => BACKOFF[(n as usize - 1).min(BACKOFF.len() - 1)],
+        n => ladder[(n as usize - 1).min(ladder.len() - 1)],
+    }
+}
+
+/// Whether `error` says Binance wants fewer requests from this address: a 429, or a ban (418, or
+/// 403 from its firewall). The whole ticker reads both bans as `Blocked`; the candles a reference
+/// is looked up in give them no meaning, so they come as the bare status.
+fn is_ban(error: &ProviderError) -> bool {
+    error.is_rate_limited()
+        || matches!(
+            error.kind,
+            ErrorKind::Blocked | ErrorKind::Transport(http::Error::Status(403 | 418))
+        )
+}
+
+/// The failures in a row of one kind of request, and the time before which it is not made again.
+#[derive(Debug, Default)]
+struct Backoff {
+    failures: u32,
+    /// Nothing is asked before then (ms since the epoch); kept across restarts of the feed.
+    not_before_ms: i64,
+}
+
+impl Backoff {
+    /// Counts a failure at `now_ms` and answers the wait it calls for.
+    fn failed(&mut self, error: &ProviderError, now_ms: i64) -> Duration {
+        self.failures = self.failures.saturating_add(1);
+        let wait = backoff(self.failures, is_ban(error));
+        self.wait(now_ms, wait);
+        wait
+    }
+
+    fn succeeded(&mut self) {
+        self.failures = 0;
+    }
+
+    fn wait(&mut self, now_ms: i64, wait: Duration) {
+        self.not_before_ms = now_ms + wait.as_millis() as i64;
+    }
+
+    /// What is left of the wait at `now_ms`, if any.
+    fn remaining(&self, now_ms: i64) -> Option<Duration> {
+        (now_ms < self.not_before_ms)
+            .then(|| Duration::from_millis((self.not_before_ms - now_ms) as u64))
     }
 }
 
@@ -125,11 +191,11 @@ pub struct Want {
 pub struct State {
     want: Want,
     snapshot: Snapshot,
-    /// Failed polls in a row.
-    failures: u32,
-    /// Failed reference lookups in a row.
-    lookup_failures: u32,
-    /// Pairs whose candles gave no reference, and from when they may be asked again (ms).
+    /// The polls' failures in a row and when the next may be made.
+    poll: Backoff,
+    /// The reference lookups' failures in a row and when the next may be made.
+    lookups: Backoff,
+    /// Pairs that gave no reference, and from when they may be asked again (ms).
     not_before: HashMap<String, i64>,
     /// The UTC day the references and `not_before` are of.
     day: i64,
@@ -147,8 +213,8 @@ impl State {
                 error: None,
                 loading: true,
             },
-            failures: 0,
-            lookup_failures: 0,
+            poll: Backoff::default(),
+            lookups: Backoff::default(),
             not_before: HashMap::new(),
             day: 0,
         }
@@ -168,28 +234,46 @@ impl State {
     }
 }
 
-/// One poll: fetches the feed's market's tickers without holding the state. A failure keeps the
-/// rows shown and counts towards the backoff.
+/// One step of the poll worker at `now_ms`: a [`round`] unless the last one's wait is not over
+/// (a feed started again inside it). Answers how long to wait before the next step.
+pub(super) fn poll_step(
+    state: &Mutex<State>,
+    now_ms: i64,
+    fetch: impl Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError>,
+) -> Duration {
+    if let Some(left) = lock(state).poll.remaining(now_ms) {
+        return left;
+    }
+    round(state, now_ms, fetch)
+}
+
+/// One poll at `now_ms`: fetches the feed's market's tickers without holding the state. A failure
+/// keeps the rows shown and counts towards the backoff. Answers the wait [`backoff`] says, which
+/// the state keeps.
 pub(super) fn round(
     state: &Mutex<State>,
+    now_ms: i64,
     fetch: impl Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError>,
-) {
+) -> Duration {
     let market = lock(state).want.market;
     let answer = fetch(market);
     let mut state = lock(state);
+    state.snapshot.loading = false;
     match answer {
         Ok(tickers) => {
             state.snapshot.tickers = Arc::new(tickers);
-            state.snapshot.fetched_at_ms = Some(now_ms());
+            state.snapshot.fetched_at_ms = Some(now_ms);
             state.snapshot.error = None;
-            state.failures = 0;
+            state.poll.succeeded();
+            state.poll.wait(now_ms, POLL_EVERY);
+            POLL_EVERY
         }
         Err(error) => {
+            let wait = state.poll.failed(&error, now_ms);
             state.snapshot.error = Some(error);
-            state.failures = state.failures.saturating_add(1);
+            wait
         }
     }
-    state.snapshot.loading = false;
 }
 
 /// The running threads; dropping it ends them.
@@ -220,16 +304,15 @@ impl ScreenerFeed {
     }
 }
 
-/// The poll worker: a round, then the wait [`backoff`] says.
+/// The poll worker: [`poll_step`] after step, pausing what each says.
 fn poll(
     worker: &Worker,
     state: &Mutex<State>,
     fetch: &(dyn Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError> + Send + Sync),
 ) {
     while worker.is_wanted() {
-        round(state, fetch);
+        let wait = poll_step(state, now_ms(), fetch);
         worker.wake();
-        let wait = backoff(lock(state).failures);
         if !worker.pause(wait) {
             return;
         }
@@ -260,9 +343,12 @@ pub(super) struct Step {
 }
 
 /// One step of the reference worker at `now_ms`: drops what belongs to another UTC day, then,
-/// while the change is measured against the UTC day and the poll is not failing, looks up the
-/// busiest pair that lacks today's reference, holding no lock while it asks. A failed lookup
-/// backs off on the poll's ladder; a pair whose candles gave no reference rests ten minutes.
+/// while the change is measured against the UTC day, the poll is not failing and the lookups'
+/// backoff is over, looks up the busiest pair that lacks today's reference, holding no lock while
+/// it asks. A lookup refused for the network's sake (a transport failure, a rate limit, a ban)
+/// backs off on the poll's ladders. A pair that gave no reference, or whose lookup failed on its
+/// own account (a malformed answer, a refusal), rests ten minutes and the next is asked; a pair
+/// without one in the first minutes of the UTC day rests a minute.
 pub(super) fn reference_step(
     state: &Mutex<State>,
     lookup: impl Fn(&str, i64) -> Result<Option<f64>, ProviderError>,
@@ -282,9 +368,15 @@ pub(super) fn reference_step(
             }
         }
         state.not_before.retain(|_, until| *until > now_ms);
-        if state.want.basis != Basis::UtcDay || state.failures > 0 {
+        if state.want.basis != Basis::UtcDay || state.poll.failures > 0 {
             return Step {
                 wait: IDLE,
+                changed,
+            };
+        }
+        if let Some(left) = state.lookups.remaining(now_ms) {
+            return Step {
+                wait: left,
                 changed,
             };
         }
@@ -308,24 +400,34 @@ pub(super) fn reference_step(
     let answer = lookup(&symbol, now_ms);
     let mut state = lock(state);
     let wait = match answer {
-        Ok(found) => {
-            state.lookup_failures = 0;
-            match found {
-                Some(price) => {
-                    Arc::make_mut(&mut state.snapshot.references)
-                        .insert(symbol, Reference { day: today, price });
-                    changed = true;
-                }
-                None => {
-                    let until = now_ms + NOT_FOUND_AGAIN_AFTER.as_millis() as i64;
-                    state.not_before.insert(symbol, until);
-                }
-            }
+        Ok(Some(price)) => {
+            state.lookups.succeeded();
+            Arc::make_mut(&mut state.snapshot.references)
+                .insert(symbol, Reference { day: today, price });
+            changed = true;
             LOOKUP_EVERY
         }
+        Ok(None) => {
+            state.lookups.succeeded();
+            let into_the_day = Duration::from_millis(now_ms.rem_euclid(DAY_MS) as u64);
+            let rest = if into_the_day < DAY_TURN {
+                NOT_FOUND_AT_DAY_TURN_AGAIN_AFTER
+            } else {
+                NOT_FOUND_AGAIN_AFTER
+            };
+            state
+                .not_before
+                .insert(symbol, now_ms + rest.as_millis() as i64);
+            LOOKUP_EVERY
+        }
+        Err(error) if is_ban(&error) || matches!(error.kind, ErrorKind::Transport(_)) => {
+            state.lookups.failed(&error, now_ms)
+        }
+        // The pair's own trouble: the others are not held up by it.
         Err(_) => {
-            state.lookup_failures = state.lookup_failures.saturating_add(1);
-            backoff(state.lookup_failures)
+            let until = now_ms + NOT_FOUND_AGAIN_AFTER.as_millis() as i64;
+            state.not_before.insert(symbol, until);
+            LOOKUP_EVERY
         }
     };
     Step { wait, changed }
