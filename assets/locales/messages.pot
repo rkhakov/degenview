@@ -28250,6 +28250,11 @@ msgctxt "screener column, number of trades"
 msgid "Trades"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr ""
+
 #: src/ui/pine/settings_popover.rs
 msgctxt "script inputs"
 msgid "Auto apply"

@@ -15,13 +15,16 @@ use degenview_market_core::market::bucket::Grid;
 use eframe::egui;
 use std::sync::Arc;
 
-/// What a tab holds of the panel. A tab always starts with it closed, and nothing of it is saved.
+/// What a tab holds of the panel. A tab always starts with it closed, and nothing of it is saved
+/// but the hidden columns, an app setting every tab shares.
 #[derive(Default)]
 pub(super) struct ScreenerPane {
     visible: bool,
     /// Made when the panel first shows, on the daily change chosen in Settings.
     state: Option<ScreenerState>,
     host: Option<ScreenerHost>,
+    /// The frame of its window the panel was last drawn in (`Context::cumulative_frame_nr`).
+    drawn_in: Option<u64>,
 }
 
 impl ScreenerPane {
@@ -56,6 +59,13 @@ impl ChartWorkspace {
         let state = pane.state.get_or_insert_with(|| {
             ScreenerState::new(Basis::from_daily_change(daily_change::active())).with_id(id)
         });
+        // A panel that opens (first shown, shown again, or its tab back in front) takes the
+        // columns another tab may have hidden or shown since.
+        let frame = ctx.cumulative_frame_nr();
+        if opens(pane.drawn_in, frame) {
+            state.hidden = lock(&self.store).screener_hidden_columns();
+        }
+        pane.drawn_in = Some(frame);
         let snapshot = host.watch(
             ctx,
             Want {
@@ -65,7 +75,7 @@ impl ChartWorkspace {
             },
         );
         let today = day_of(Grid::Utc, crate::clock::now_ms());
-        let minimum = screener::minimum_width(ui);
+        let minimum = screener::minimum_width(ui, &state.hidden);
         let mut actions = Vec::new();
         egui::Panel::right(id)
             .resizable(true)
@@ -98,8 +108,31 @@ impl ChartWorkspace {
                 ScreenerAction::AddToList { list, item } => {
                     watchlist_actions.push(WatchlistAction::AddToList { list, item });
                 }
+                // The panel already shows the new set; the other tabs read it when theirs opens.
+                ScreenerAction::SetHiddenColumns(hidden) => {
+                    let _ = lock(&self.store).set_screener_hidden_columns(&hidden);
+                }
             }
         }
         self.apply_watchlist_actions(watchlist_actions, ctx);
+    }
+}
+
+/// Whether a panel drawn now, in its window's frame `frame`, was not on screen in the frame before
+/// (or ever, when `drawn_in` is `None`).
+fn opens(drawn_in: Option<u64>, frame: u64) -> bool {
+    drawn_in.is_none_or(|last| last + 1 < frame)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::opens;
+
+    #[test]
+    fn a_panel_opens_when_it_was_not_drawn_the_frame_before() {
+        assert!(opens(None, 7), "first shown");
+        assert!(opens(Some(3), 7), "shown again, or its tab back in front");
+        assert!(!opens(Some(6), 7), "drawn every frame");
+        assert!(!opens(Some(7), 7), "drawn twice in one frame");
     }
 }
