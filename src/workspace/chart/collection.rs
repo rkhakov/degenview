@@ -556,7 +556,7 @@ impl ChartWorkspace {
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             let timeframe = chart.timeframe_in(shared);
-            chart.chart.reset_view();
+            chart.chart.reset_view_for_new_series();
             chart.chart.abort_drawing();
             chart.fetch(timeframe, ctx);
         }
@@ -933,6 +933,24 @@ mod tests {
         });
         let mut output = ctx.run_ui(input, |ui| workspace.handle_keyboard(ui));
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn another_market_keeps_the_zoom_and_drops_the_placed_prices() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let chart = &mut workspace.charts[0].chart;
+        chart.set_visible_candles(300);
+        chart.set_y_zoom(2.0);
+        chart.place_prices_for_test(90_000.0, 100_000.0);
+
+        let chart_id = workspace.charts[0].id;
+        workspace.reload_market(chart_id, &ctx);
+        let chart = &workspace.charts[0].chart;
+        assert_eq!(chart.visible_candles(), 300);
+        assert_eq!(chart.y_zoom(), 2.0);
+        assert!(chart.prices_are_autoscaled());
     }
 
     #[test]

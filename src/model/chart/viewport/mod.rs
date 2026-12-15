@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod axis;
 pub mod bar_widths;
 pub mod ease;
+pub mod glide;
 pub use axis::BarAxis;
 pub use bar_widths::BarWidths;
 
@@ -132,11 +133,13 @@ impl Default for VerticalViewport {
 }
 
 impl VerticalViewport {
+    /// Whether the bars in view decide the range (no range placed by hand).
     pub fn is_auto(&self) -> bool {
         self.manual.is_none()
     }
 
     /// Whether nothing differs from a freshly opened chart.
+    #[cfg(test)]
     pub fn is_default(&self) -> bool {
         self.is_auto() && self.zoom == 1.0
     }
@@ -160,7 +163,7 @@ impl VerticalViewport {
 
     /// Takes the chart by the body and moves it `dy` points down the plot of `height`: prices and
     /// overlays follow the pointer. `origin` is the range shown when the drag began, so a drag is
-    /// always measured from its start and never accumulates. Autoscale goes off.
+    /// always measured from its start and never accumulates. The range stays placed by hand.
     pub fn pan(&mut self, origin: PriceRange, dy: f32, height: f32, logarithmic: bool) {
         if height <= 0.0 {
             return;
@@ -330,11 +333,6 @@ impl HorizontalViewport {
     }
 }
 
-/// How far a drag must stray vertically before it takes the price range with it, so a drag meant
-/// to scroll through time does not switch autoscale off by hand jitter. The distance already
-/// travelled counts once it does: the chart never lags the pointer.
-pub const VERTICAL_ENGAGE: f32 = 4.0;
-
 /// One drag of the chart body, from the press to the release. Everything is measured from where
 /// the drag began, so the chart stays under the pointer and no event is counted twice.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -342,7 +340,6 @@ pub struct PanGesture {
     offset: f64,
     shown: PriceRange,
     vertical: VerticalViewport,
-    engaged: bool,
 }
 
 impl PanGesture {
@@ -352,7 +349,6 @@ impl PanGesture {
             offset: view.horizontal.right_offset,
             shown,
             vertical: view.vertical,
-            engaged: false,
         }
     }
 
@@ -375,8 +371,9 @@ impl PanGesture {
         logarithmic: bool,
     ) {
         view.horizontal.pan(self.offset, dx, slot_width, axis);
-        self.engaged |= dy.abs() >= VERTICAL_ENGAGE;
-        if self.engaged {
+        // Under autoscale the bars in view decide the prices, as on TradingView: the drag goes
+        // through time only. A range the user placed moves with the pointer from the first point.
+        if self.vertical.manual.is_some() {
             view.vertical = self.vertical;
             view.vertical.pan(self.shown, dy, plot_height, logarithmic);
         }
@@ -394,6 +391,22 @@ impl ChartViewport {
     /// Back to the newest bars at the natural scale.
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// Another market or timeframe is coming in: back to its newest bars under autoscale, keeping
+    /// the zoom the user chose (the bars across the plot and the price axis's stretch), as
+    /// TradingView does. A placed price range is dropped: it was in the old series' prices.
+    pub fn reset_for_new_series(&mut self) {
+        *self = Self {
+            horizontal: HorizontalViewport {
+                visible: self.horizontal.visible,
+                ..HorizontalViewport::default()
+            },
+            vertical: VerticalViewport {
+                zoom: self.vertical.zoom,
+                manual: None,
+            },
+        };
     }
 
     /// The state a layout keeps beyond the bar count and the axis stretch it already has.

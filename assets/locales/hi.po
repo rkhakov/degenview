@@ -25076,8 +25076,6 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
-
-
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
 msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
@@ -27057,3 +27055,6 @@ msgstr "वेब ब्राउज़र में Bitpanda में सा�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "Fusion टैब पर जाएँ। Bitpanda Public API की कुंजी यहाँ काम नहीं करती।"
+
+msgid "Autoscale"
+msgstr "स्वचालित स्केल"
