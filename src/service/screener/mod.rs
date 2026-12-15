@@ -4,7 +4,8 @@
 //!
 //! Two threads on one [`Stream`] share a [`State`]: the poll worker asks for the tickers every
 //! [`backoff`] (5 s, longer after failures) and the reference worker fills the day's references at
-//! most a few a second. Both end when the viewer's [`Lease`] lapses, so nothing is asked for while
+//! most a few a second, and backs off as the poll does when a lookup fails or while the poll
+//! fails. Both end when the viewer's [`Lease`] lapses, so nothing is asked for while
 //! every screener panel is closed. A feed serves one market; the viewer says what else it wants
 //! ([`Want`]) through the state, and the threads read it before each request.
 
@@ -38,9 +39,24 @@ const BACKOFF: [Duration; 4] = [
 const LOOKUP_EVERY: Duration = Duration::from_millis(200);
 /// The reference worker's wait when it has nothing to look up.
 const IDLE: Duration = Duration::from_secs(1);
+/// How long a pair whose candles gave no reference waits before it is asked again.
+const NOT_FOUND_AGAIN_AFTER: Duration = Duration::from_secs(10 * 60);
 
 /// What a request for one market's tickers is: Binance's in the app, a fake in tests.
 pub type Fetch = Arc<dyn Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError> + Send + Sync>;
+
+/// What a lookup of one pair's reference is: the previous UTC day's close of `symbol` as of
+/// `now_ms`, `None` when its candles give none. Binance's candles in the app, a fake in tests.
+pub type Lookup = Arc<dyn Fn(&str, i64) -> Result<Option<f64>, ProviderError> + Send + Sync>;
+
+/// The previous UTC day's close from Binance's daily candles, through the app's venues.
+pub fn binance_reference() -> Lookup {
+    Arc::new(|symbol, now_ms| {
+        let (timeframe, count) = reference_candles(Grid::Utc, now_ms);
+        let candles = glance_klines(DataSource::Binance, symbol, timeframe, count as u32)?;
+        Ok(day_reference(Grid::Utc, &candles, now_ms))
+    })
+}
 
 /// Binance's whole 24-hour ticker, through the app's venues.
 pub fn binance() -> Fetch {
@@ -111,6 +127,12 @@ pub struct State {
     snapshot: Snapshot,
     /// Failed polls in a row.
     failures: u32,
+    /// Failed reference lookups in a row.
+    lookup_failures: u32,
+    /// Pairs whose candles gave no reference, and from when they may be asked again (ms).
+    not_before: HashMap<String, i64>,
+    /// The UTC day the references and `not_before` are of.
+    day: i64,
 }
 
 impl State {
@@ -126,6 +148,9 @@ impl State {
                 loading: true,
             },
             failures: 0,
+            lookup_failures: 0,
+            not_before: HashMap::new(),
+            day: 0,
         }
     }
 
@@ -174,11 +199,17 @@ pub struct ScreenerFeed {
 
 impl ScreenerFeed {
     /// Starts the poll and the reference workers on `state`, while `lease` is held.
-    pub fn start(state: Arc<Mutex<State>>, lease: Lease, repaint: Notify, fetch: Fetch) -> Self {
+    pub fn start(
+        state: Arc<Mutex<State>>,
+        lease: Lease,
+        repaint: Notify,
+        fetch: Fetch,
+        lookup: Lookup,
+    ) -> Self {
         let stream = Stream::new(lease, repaint);
         let polled = Arc::clone(&state);
         stream.spawn(move |worker| poll(worker, &polled, &*fetch));
-        stream.spawn(move |worker| fill_references(worker, &state));
+        stream.spawn(move |worker| fill_references(worker, &state, &*lookup));
         Self { stream }
     }
 
@@ -205,67 +236,99 @@ fn poll(
     }
 }
 
-/// The reference worker: while the change is measured against the UTC day, looks up the previous
-/// day's close of each pair that lacks one for today, busiest first, one at a time.
-fn fill_references(worker: &Worker, state: &Mutex<State>) {
-    let mut refused = 0;
+/// The reference worker: [`reference_step`] after step, pausing what each says.
+fn fill_references(worker: &Worker, state: &Mutex<State>, lookup: &LookupFn) {
     while worker.is_wanted() {
-        let today = day_of(Grid::Utc, now_ms());
-        let (want, due) = {
-            let mut state = lock(state);
+        let step = reference_step(state, lookup, now_ms());
+        if step.changed {
+            worker.wake();
+        }
+        if !worker.pause(step.wait) {
+            return;
+        }
+    }
+}
+
+type LookupFn = dyn Fn(&str, i64) -> Result<Option<f64>, ProviderError> + Send + Sync;
+
+/// What one reference step did: how long to wait before the next, and whether the references
+/// changed.
+#[derive(Debug)]
+pub(super) struct Step {
+    pub wait: Duration,
+    pub changed: bool,
+}
+
+/// One step of the reference worker at `now_ms`: drops what belongs to another UTC day, then,
+/// while the change is measured against the UTC day and the poll is not failing, looks up the
+/// busiest pair that lacks today's reference, holding no lock while it asks. A failed lookup
+/// backs off on the poll's ladder; a pair whose candles gave no reference rests ten minutes.
+pub(super) fn reference_step(
+    state: &Mutex<State>,
+    lookup: impl Fn(&str, i64) -> Result<Option<f64>, ProviderError>,
+    now_ms: i64,
+) -> Step {
+    let today = day_of(Grid::Utc, now_ms);
+    let (symbol, mut changed) = {
+        let mut state = lock(state);
+        let mut changed = false;
+        if state.day != today {
+            state.day = today;
+            state.not_before.clear();
             let references = &mut state.snapshot.references;
             if references.values().any(|reference| reference.day != today) {
                 Arc::make_mut(references).retain(|_, reference| reference.day == today);
+                changed = true;
             }
-            let want = state.want;
-            let due = match want.basis {
-                Basis::UtcDay => references_due(
-                    &state.snapshot.tickers,
-                    &state.snapshot.references,
-                    want.min_volume,
-                    today,
-                ),
-                Basis::Rolling24h => Vec::new(),
+        }
+        state.not_before.retain(|_, until| *until > now_ms);
+        if state.want.basis != Basis::UtcDay || state.failures > 0 {
+            return Step {
+                wait: IDLE,
+                changed,
             };
-            (want, due)
+        }
+        let due = references_due(
+            &state.snapshot.tickers,
+            &state.snapshot.references,
+            state.want.min_volume,
+            today,
+        );
+        let symbol = due
+            .into_iter()
+            .find(|symbol| !state.not_before.contains_key(symbol));
+        let Some(symbol) = symbol else {
+            return Step {
+                wait: IDLE,
+                changed,
+            };
         };
-        if due.is_empty() {
-            if !worker.pause(IDLE) {
-                return;
-            }
-            continue;
-        }
-        for symbol in due {
-            if lock(state).want != want {
-                break;
-            }
-            let now = now_ms();
-            let (timeframe, count) = reference_candles(Grid::Utc, now);
-            match glance_klines(DataSource::Binance, &symbol, timeframe, count as u32) {
-                Ok(candles) => {
-                    refused = 0;
-                    if let Some(price) = day_reference(Grid::Utc, &candles, now) {
-                        let day = day_of(Grid::Utc, now);
-                        Arc::make_mut(&mut lock(state).snapshot.references)
-                            .insert(symbol, Reference { day, price });
-                        worker.wake();
-                    }
+        (symbol, changed)
+    };
+    let answer = lookup(&symbol, now_ms);
+    let mut state = lock(state);
+    let wait = match answer {
+        Ok(found) => {
+            state.lookup_failures = 0;
+            match found {
+                Some(price) => {
+                    Arc::make_mut(&mut state.snapshot.references)
+                        .insert(symbol, Reference { day: today, price });
+                    changed = true;
                 }
-                Err(error) if error.is_rate_limited() => {
-                    refused += 1;
-                    if !worker.pause(backoff(refused)) {
-                        return;
-                    }
-                    break;
+                None => {
+                    let until = now_ms + NOT_FOUND_AGAIN_AFTER.as_millis() as i64;
+                    state.not_before.insert(symbol, until);
                 }
-                // Stays due: tried again on the next pass.
-                Err(_) => {}
             }
-            if !worker.pause(LOOKUP_EVERY) {
-                return;
-            }
+            LOOKUP_EVERY
         }
-    }
+        Err(_) => {
+            state.lookup_failures = state.lookup_failures.saturating_add(1);
+            backoff(state.lookup_failures)
+        }
+    };
+    Step { wait, changed }
 }
 
 #[cfg(test)]
