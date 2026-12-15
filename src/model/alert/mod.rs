@@ -19,6 +19,7 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::OwnReading;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::cmp::Ordering;
 
 pub type AlertId = u64;
 
@@ -534,6 +535,20 @@ fn yes() -> bool {
 }
 
 impl PriceAlert {
+    /// What a later run must find to judge the next quote as this one would: whether the alert is
+    /// armed, and which side of the target the last price was on, or that it stood on it. The
+    /// price itself may be stale once saved; only the side decides a crossing, whichever way the
+    /// condition watches. It changes when the price crosses the target, not with every quote, so
+    /// it is cheap to keep saved.
+    pub fn crossing_mark(&self) -> (bool, Option<Ordering>) {
+        let side = self
+            .condition
+            .target()
+            .zip(self.previous_value)
+            .and_then(|(target, previous)| previous.partial_cmp(&target));
+        (self.armed, side)
+    }
+
     pub fn new(asset: AlertAsset, condition: AlertCondition, now_ms: i64) -> Self {
         Self {
             id: new_id(),
