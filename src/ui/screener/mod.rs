@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::i18n::{tr, tr_n};
+use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::screener::{
     Basis, ChangeSort, Column, Row, Sort, arrange, keep_order, parse_volume,
 };
@@ -437,7 +437,7 @@ fn title(column: Column) -> &'static str {
         Column::Ticker => tr!("Symbol"),
         Column::Price => tr!("Price"),
         Column::Change => tr!("Chg%"),
-        Column::Trades => tr!("Trades"),
+        Column::Trades => tr_c!("screener column, number of trades", "Trades"),
         Column::Volume => tr!("Vol"),
     }
 }
