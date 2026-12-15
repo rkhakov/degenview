@@ -134,9 +134,9 @@ pub fn show(
 ) -> Vec<ScreenerAction> {
     let mut actions = Vec::new();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-    title_row(ui, &mut actions);
+    title_row(ui, state, &mut actions);
     // A changed control reorders at once, even under the pointer.
-    let mut changed = controls(ui, state, &mut actions);
+    let mut changed = controls(ui, state);
     kit::panel_divider(ui);
 
     let columns = Columns::measure(ui, &state.hidden);
@@ -222,8 +222,8 @@ pub fn show(
     actions
 }
 
-/// The panel's name and its close button.
-fn title_row(ui: &mut Ui, actions: &mut Vec<ScreenerAction>) {
+/// The panel's name, the columns' gear and the close button.
+fn title_row(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAction>) {
     ui.allocate_ui_with_layout(
         vec2(ui.available_width(), HEADER_HEIGHT),
         Layout::left_to_right(Align::Center),
@@ -248,15 +248,15 @@ fn title_row(ui: &mut Ui, actions: &mut Vec<ScreenerAction>) {
                 {
                     actions.push(ScreenerAction::Close);
                 }
+                columns_button(ui, state, actions);
             });
         },
     );
 }
 
 /// The market, the change's basis and the volume floor, flowing onto a second row where the
-/// panel is too narrow for them side by side, and the columns' gear at the right. Returns whether
-/// one that orders or filters the rows changed.
-fn controls(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAction>) -> bool {
+/// panel is too narrow for them side by side. Returns whether one of them changed.
+fn controls(ui: &mut Ui, state: &mut ScreenerState) -> bool {
     let mut changed = false;
     egui::Frame::NONE
         .inner_margin(egui::Margin {
@@ -287,7 +287,6 @@ fn controls(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAc
                     state.basis = basis;
                 }
                 changed |= volume_floor(ui, state);
-                columns_button(ui, state, actions);
             });
         });
     changed
@@ -366,57 +365,47 @@ fn volume_floor(ui: &mut Ui, state: &mut ScreenerState) -> bool {
     changed
 }
 
-/// The gear at the right end of the controls, and its menu: a checked row per column that can be
-/// hidden. A click shows or hides the column at once and leaves the menu open for the next one.
+/// The gear beside the close button, and its menu: a checked row per column that can be hidden.
+/// A click shows or hides the column at once and leaves the menu open for the next one.
 fn columns_button(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAction>) {
-    const SIZE: f32 = 26.0;
-    // Pushed to the row's right end; onto a row of its own, at its right, where none is left.
-    let room = ui.available_size_before_wrap().x;
-    let width = if room >= SIZE {
-        room
-    } else {
-        ui.max_rect().width()
-    };
-    ui.allocate_ui_with_layout(
-        vec2(width, outline::HEIGHT),
-        Layout::right_to_left(Align::Center),
-        |ui| {
-            let response = icons::button_with_id(
-                ui,
-                columns_button_id(state.id),
-                Icon::Gear,
-                SIZE,
-                theme::text_secondary(),
-                tr_c!("screener columns", "Columns"),
-            );
-            let labels = Column::HIDEABLE.map(title);
-            kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_END, &labels, |ui| {
-                for column in Column::HIDEABLE {
-                    let shown = !state.hidden.contains(&column);
-                    let row = kit::menu_row(
-                        ui,
-                        kit::MenuRow {
-                            checked: shown,
-                            ..kit::MenuRow::new(title(column))
-                        },
-                    );
-                    if row.clicked() {
-                        state.hidden = Column::HIDEABLE
-                            .into_iter()
-                            .filter(|&other| {
-                                if other == column {
-                                    shown
-                                } else {
-                                    state.hidden.contains(&other)
-                                }
-                            })
-                            .collect();
-                        actions.push(ScreenerAction::SetHiddenColumns(state.hidden.clone()));
-                    }
-                }
-            });
-        },
+    let response = icons::button_with_id(
+        ui,
+        columns_button_id(state.id),
+        Icon::Gear,
+        26.0,
+        theme::text_secondary(),
+        tr_c!("screener columns", "Columns"),
     );
+    let popup = kit::menu_popup(&response)
+        .align(egui::RectAlign::BOTTOM_END)
+        .gap(4.0);
+    kit::show_popup(&response, popup, |ui| {
+        kit::menu_fit(ui, &Column::HIDEABLE.map(title));
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        for column in Column::HIDEABLE {
+            let shown = !state.hidden.contains(&column);
+            let row = kit::menu_row(
+                ui,
+                kit::MenuRow {
+                    checked: shown,
+                    ..kit::MenuRow::new(title(column))
+                },
+            );
+            if row.clicked() {
+                state.hidden = Column::HIDEABLE
+                    .into_iter()
+                    .filter(|&other| {
+                        if other == column {
+                            shown
+                        } else {
+                            state.hidden.contains(&other)
+                        }
+                    })
+                    .collect();
+                actions.push(ScreenerAction::SetHiddenColumns(state.hidden.clone()));
+            }
+        }
+    });
 }
 
 /// The narrowest the panel can be and still show a coin's name and every column but `hidden`:
