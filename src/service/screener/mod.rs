@@ -5,8 +5,8 @@
 //! Two threads on one [`Stream`] share a [`State`]: the poll worker asks for the tickers every
 //! [`backoff`] (5 s, longer after failures) and the reference worker fills the day's references at
 //! most a few a second. Both end when the viewer's [`Lease`] lapses, so nothing is asked for while
-//! every screener panel is closed. The viewer says what it wants ([`Want`]) through the state; the
-//! threads read it before each request.
+//! every screener panel is closed. A feed serves one market; the viewer says what else it wants
+//! ([`Want`]) through the state, and the threads read it before each request.
 
 use crate::clock::now_ms;
 use crate::model::screener::{Basis, Reference};
@@ -36,8 +36,6 @@ const BACKOFF: [Duration; 4] = [
 ];
 /// The wait between two reference lookups: at most five a second.
 const LOOKUP_EVERY: Duration = Duration::from_millis(200);
-/// How often a waiting thread looks whether the viewer changed what it wants.
-const LOOK_EVERY: Duration = Duration::from_millis(250);
 /// The reference worker's wait when it has nothing to look up.
 const IDLE: Duration = Duration::from_secs(1);
 
@@ -107,7 +105,7 @@ pub struct Want {
     pub min_volume: f64,
 }
 
-/// What the viewer and the feed's threads share.
+/// What the viewer and the feed's threads share. Bound to one market for good.
 pub struct State {
     want: Want,
     snapshot: Snapshot,
@@ -131,12 +129,13 @@ impl State {
         }
     }
 
-    /// Takes what the viewer wants now. Another market drops what was shown of the last one.
+    /// Takes what the viewers want now: the basis and floor, never another market.
     pub fn set_want(&mut self, want: Want) {
-        if want.market != self.want.market {
-            self.snapshot = Self::new(want).snapshot;
-        }
-        self.want = want;
+        debug_assert_eq!(want.market, self.want.market, "a feed serves one market");
+        self.want = Want {
+            market: self.want.market,
+            ..want
+        };
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -144,19 +143,15 @@ impl State {
     }
 }
 
-/// One poll: fetches the wanted market's tickers without holding the state, and keeps the answer
-/// only if that market is still wanted. A failure keeps the rows shown and counts towards the
-/// backoff. Answers the market it fetched.
+/// One poll: fetches the feed's market's tickers without holding the state. A failure keeps the
+/// rows shown and counts towards the backoff.
 pub(super) fn round(
     state: &Mutex<State>,
     fetch: impl Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError>,
-) -> Market {
+) {
     let market = lock(state).want.market;
     let answer = fetch(market);
     let mut state = lock(state);
-    if state.want.market != market {
-        return market;
-    }
     match answer {
         Ok(tickers) => {
             state.snapshot.tickers = Arc::new(tickers);
@@ -170,7 +165,6 @@ pub(super) fn round(
         }
     }
     state.snapshot.loading = false;
-    market
 }
 
 /// The running threads; dropping it ends them.
@@ -195,26 +189,18 @@ impl ScreenerFeed {
     }
 }
 
-/// The poll worker: a round, then the wait [`backoff`] says, cut short when the viewer switches
-/// market.
+/// The poll worker: a round, then the wait [`backoff`] says.
 fn poll(
     worker: &Worker,
     state: &Mutex<State>,
     fetch: &(dyn Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError> + Send + Sync),
 ) {
     while worker.is_wanted() {
-        let fetched = round(state, fetch);
+        round(state, fetch);
         worker.wake();
         let wait = backoff(lock(state).failures);
-        let mut waited = Duration::ZERO;
-        while waited < wait {
-            if !worker.pause(LOOK_EVERY) {
-                return;
-            }
-            waited += LOOK_EVERY;
-            if lock(state).want.market != fetched {
-                break;
-            }
+        if !worker.pause(wait) {
+            return;
         }
     }
 }
@@ -259,14 +245,10 @@ fn fill_references(worker: &Worker, state: &Mutex<State>) {
                 Ok(candles) => {
                     refused = 0;
                     if let Some(price) = day_reference(Grid::Utc, &candles, now) {
-                        let mut state = lock(state);
-                        if state.want.market == want.market {
-                            let day = day_of(Grid::Utc, now);
-                            Arc::make_mut(&mut state.snapshot.references)
-                                .insert(symbol, Reference { day, price });
-                            drop(state);
-                            worker.wake();
-                        }
+                        let day = day_of(Grid::Utc, now);
+                        Arc::make_mut(&mut lock(state).snapshot.references)
+                            .insert(symbol, Reference { day, price });
+                        worker.wake();
                     }
                 }
                 Err(error) if error.is_rate_limited() => {
