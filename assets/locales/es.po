@@ -26960,3 +26960,51 @@ msgstr "Cambia a la pestaña Fusion. Una clave de Bitpanda Public API no sirve a
 
 msgid "Autoscale"
 msgstr "Escala automática"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "Screener"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "Cerrar screener"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "Día UTC"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "Volumen mín."
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "Oculta los mercados que negociaron menos en 24 horas, en dólares. Escribe 50M, 1.5B o 0 para verlos todos."
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "Más movidos"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "Menos movidos"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "Subidas primero"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "Caídas primero"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "Mercados no disponibles"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "Ningún mercado supera este volumen"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "Reduce el volumen mínimo para ver más."
