@@ -27221,3 +27221,51 @@ msgstr[1] "{count} सेकंड"
 
 msgid "Autoscale"
 msgstr "स्वचालित स्केल"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "स्क्रीनर"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "स्क्रीनर बंद करें"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "UTC दिन"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "न्यूनतम वॉल्यूम"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "24 घंटों में इससे कम कारोबार (डॉलर में) वाले मार्केट छिपाता है। 50M, 1.5B लिखें, या सभी के लिए 0।"
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "सबसे ज़्यादा बदले"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "सबसे कम बदले"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "बढ़त वाले पहले"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "गिरावट वाले पहले"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "मार्केट उपलब्ध नहीं"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "इस वॉल्यूम से ऊपर कोई मार्केट नहीं"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "और देखने के लिए न्यूनतम वॉल्यूम घटाएँ।"

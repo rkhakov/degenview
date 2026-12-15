@@ -26893,3 +26893,51 @@ msgstr[0] "{count} 秒"
 
 msgid "Autoscale"
 msgstr "自动缩放"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "筛选器"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "关闭筛选器"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "UTC 日"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "最低成交额"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "隐藏 24 小时成交额（美元）低于此值的市场。可输入 50M、1.5B，输入 0 显示全部。"
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "波动最大"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "波动最小"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "涨幅优先"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "跌幅优先"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "市场不可用"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "没有成交额高于此值的市场"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "调低最低成交额即可查看更多。"

@@ -29356,3 +29356,53 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
+"0 for all."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr ""

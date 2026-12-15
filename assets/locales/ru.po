@@ -28827,3 +28827,51 @@ msgstr[2] "{count} секунд"
 
 msgid "Autoscale"
 msgstr "Автомасштаб"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "Скринер"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "Закрыть скринер"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "День UTC"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "Мин. объём"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "Скрывает рынки, оборот которых за 24 часа меньше, в долларах. Введите 50M, 1.5B или 0, чтобы показать все."
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "Сильнее всего двигались"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "Слабее всего двигались"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "Рост сверху"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "Падение сверху"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "Рынки недоступны"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "Нет рынков с объёмом выше порога"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "Уменьшите минимальный объём, чтобы увидеть больше."
