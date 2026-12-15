@@ -26742,6 +26742,11 @@ msgid "Trades"
 msgstr "成交笔数"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "列"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "关闭筛选器"
 

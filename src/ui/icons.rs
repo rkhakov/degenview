@@ -4,8 +4,8 @@
 
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{
-    Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind,
-    Ui, Vec2, epaint::PathShape, pos2, vec2,
+    Color32, CornerRadius, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke,
+    StrokeKind, Ui, Vec2, epaint::PathShape, pos2, vec2,
 };
 
 /// The glyph set the app draws.
@@ -2682,6 +2682,32 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
 /// An icon-only button: a square hit target with a hover/press fill, like a toolbar item.
 pub fn button(ui: &mut Ui, icon: Icon, size: f32, color: Color32, tooltip: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
+    paint_button(ui, rect, response, icon, size, color, tooltip)
+}
+
+/// [`button`] under the id `id`, for a button found again by it (its menu, a test).
+pub fn button_with_id(
+    ui: &mut Ui,
+    id: Id,
+    icon: Icon,
+    size: f32,
+    color: Color32,
+    tooltip: &str,
+) -> Response {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    let response = ui.interact(rect, id, Sense::click());
+    paint_button(ui, rect, response, icon, size, color, tooltip)
+}
+
+fn paint_button(
+    ui: &Ui,
+    rect: Rect,
+    response: Response,
+    icon: Icon,
+    size: f32,
+    color: Color32,
+    tooltip: &str,
+) -> Response {
     let response = super::accessibility::label(response, tooltip).on_hover_text(tooltip);
     if ui.is_rect_visible(rect) {
         let fill = if response.is_pointer_button_down_on() {

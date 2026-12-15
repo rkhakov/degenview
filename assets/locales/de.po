@@ -27033,6 +27033,11 @@ msgid "Trades"
 msgstr "Trades"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "Spalten"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "Screener schließen"
 

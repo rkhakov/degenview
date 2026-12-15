@@ -294,12 +294,9 @@ fn rate_limited() -> degenview_market::error::ProviderError {
     )
 }
 
-/// [`minimum_width`] in the language in use.
+/// [`minimum_width`] with every column, in the language in use.
 fn narrowest() -> f32 {
-    let mut screen = Screen::new(egui::vec2(400.0, 400.0));
-    let mut width = 0.0;
-    screen.run(Vec::new(), |ui| width = minimum_width(ui));
-    width.ceil()
+    narrowest_without(&[])
 }
 
 #[test]
@@ -413,4 +410,194 @@ fn gallery_of_the_row_menu() {
         }
         screen.save(&format!("screener-menu-{theme_name}"), last.expect("drawn"));
     }
+}
+
+impl Rig {
+    /// A frame, and what it painted.
+    fn frame_output(&mut self) -> egui::FullOutput {
+        let Self {
+            screen,
+            state,
+            snapshot,
+            lists,
+        } = self;
+        screen.run(Vec::new(), |ui| {
+            show(ui, state, snapshot, lists, TODAY);
+        })
+    }
+
+    /// The words the panel paints, once it has settled.
+    fn words(&mut self) -> Vec<String> {
+        for _ in 0..2 {
+            self.frame(Vec::new());
+        }
+        Screen::words(&self.frame_output())
+    }
+}
+
+#[test]
+fn a_hidden_column_is_not_drawn_and_the_panel_narrows() {
+    let trades = title(Column::Trades).to_owned();
+    let mut rig = Rig::new();
+    assert!(rig.words().contains(&trades), "every column shows at first");
+
+    rig.state.hidden = vec![Column::Trades];
+    let words = rig.words();
+    assert!(!words.contains(&trades), "the hidden column has no title");
+    assert!(
+        words.contains(&title(Column::Volume).to_owned()),
+        "the others keep theirs"
+    );
+
+    let mut screen = Screen::new(egui::vec2(400.0, 400.0));
+    let mut widths = (0.0, 0.0);
+    screen.run(Vec::new(), |ui| {
+        widths = (minimum_width(ui, &[]), minimum_width(ui, &[Column::Trades]));
+    });
+    assert!(
+        widths.1 < widths.0,
+        "the panel needs less room without a column: {widths:?}"
+    );
+}
+
+#[test]
+fn the_gear_menu_toggles_a_column() {
+    let mut rig = Rig::new();
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    let gear = rig
+        .screen
+        .ctx
+        .read_response(columns_button_id(rig.state.id))
+        .expect("the columns button is drawn")
+        .rect
+        .center();
+    rig.click(gear);
+    rig.frame(Vec::new());
+    let output = rig.frame_output();
+    let trades = title(Column::Trades);
+    // The menu is painted over the panel, so its row is the last "Trades" drawn.
+    let row = output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == trades => {
+                Some(text.visual_bounding_rect().center())
+            }
+            _ => None,
+        })
+        .next_back()
+        .expect("the menu lists the Trades column");
+    let actions = rig.click(row);
+    assert_eq!(
+        actions,
+        [ScreenerAction::SetHiddenColumns(vec![Column::Trades])]
+    );
+    assert_eq!(
+        rig.state.hidden,
+        [Column::Trades],
+        "the panel hides it at once"
+    );
+}
+
+#[test]
+fn sorting_survives_hiding_its_column() {
+    let mut rig = Rig {
+        snapshot: busy(),
+        ..Rig::new()
+    };
+    let by_volume = Sort::Other {
+        column: Column::Volume,
+        descending: true,
+    };
+    rig.state.sort = by_volume;
+    rig.state.min_volume = 0.0;
+    rig.state.hidden = vec![Column::Volume];
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    assert_eq!(rig.state.sort, by_volume, "the sort stays as it was");
+    let volume = |symbol: &str| {
+        rig.snapshot
+            .tickers
+            .iter()
+            .find(|ticker| ticker.symbol == symbol)
+            .expect("listed")
+            .quote_volume
+    };
+    let volumes: Vec<f64> = rig
+        .state
+        .order
+        .iter()
+        .map(|symbol| volume(symbol))
+        .collect();
+    assert!(volumes.len() > 1);
+    assert!(
+        volumes.windows(2).all(|pair| pair[0] >= pair[1]),
+        "rows still in volume order: {volumes:?}"
+    );
+}
+
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_the_columns_menu() {
+    use crate::i18n::{self, Locale};
+    use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
+    let _restore = RestoreDefaultTheme;
+    for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+        for (wide, locale) in [(true, Locale::ENGLISH), (false, Locale::PSEUDO)] {
+            i18n::with_locale(locale, || {
+                let width = if wide {
+                    420.0
+                } else {
+                    narrowest_without(&[Column::Trades])
+                };
+                let mut rig = Rig {
+                    screen: Screen::new(egui::vec2(width, 640.0)),
+                    snapshot: busy(),
+                    ..Rig::new()
+                };
+                rig.state.hidden = vec![Column::Trades];
+                theme::apply(&rig.screen.ctx, app_theme);
+                for _ in 0..3 {
+                    rig.frame(Vec::new());
+                }
+                let gear = rig
+                    .screen
+                    .ctx
+                    .read_response(columns_button_id(rig.state.id))
+                    .expect("drawn")
+                    .rect
+                    .center();
+                rig.click(gear);
+                let Rig {
+                    screen,
+                    state,
+                    snapshot,
+                    lists,
+                } = &mut rig;
+                let mut last = None;
+                for _ in 0..3 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        ui.painter()
+                            .rect_filled(ui.max_rect(), 0.0, theme::chrome());
+                        show(ui, state, snapshot, lists, TODAY);
+                    }));
+                }
+                screen.save(
+                    &format!("screener-columns-{theme_name}-{width}"),
+                    last.expect("drawn"),
+                );
+            });
+        }
+    }
+}
+
+/// [`minimum_width`] without `hidden`, in the language in use.
+fn narrowest_without(hidden: &[Column]) -> f32 {
+    let mut screen = Screen::new(egui::vec2(400.0, 400.0));
+    let mut width = 0.0;
+    screen.run(Vec::new(), |ui| width = minimum_width(ui, hidden));
+    width.ceil()
 }

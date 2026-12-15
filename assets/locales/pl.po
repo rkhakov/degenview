@@ -29566,6 +29566,11 @@ msgid "Trades"
 msgstr "Transakcje"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "Kolumny"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "Zamknij skaner"
 

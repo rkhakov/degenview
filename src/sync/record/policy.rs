@@ -423,6 +423,8 @@ mod tests {
             "window.frame",
             // How dense the script inputs read depends on this computer's screen.
             "scriptSettings.compact",
+            // Which screener columns show suits this computer's screen, like the panel's width.
+            "screener.hiddenColumns",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
