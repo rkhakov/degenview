@@ -94,6 +94,12 @@ impl Worker {
         until_shutdown(&self.shutdown, every, attempt)
     }
 
+    /// Waits `span`, in slices so a shut-down stream ends the wait early; `false` when it was shut
+    /// down. For a feed that polls: the wait between two requests.
+    pub fn pause(&self, span: Duration) -> bool {
+        sleep_unless_stopped(&self.shutdown, span)
+    }
+
     /// A worker on no stream, shut down already or not, for tests of what runs on one.
     #[cfg(test)]
     pub fn detached(stopped: bool) -> Self {
