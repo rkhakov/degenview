@@ -21,7 +21,7 @@ hidden columns are stored (below).
   choosing one sets it and closes the menu.
 - **Volume floor**: default $50M, typed as `50M`, `1.5k`, `$2B` or a plain number. Empty and `0`
   mean no floor; junk is shown while typed and the last valid floor stays in force.
-- **Columns**: the gear beside the close button opens a menu with a checked row for Price,
+- **Columns**: the gear in the title row, beside the close button, opens a menu with a checked row for Price,
   Chg%, Trades and Volume (the ticker always shows). A hidden column is neither drawn nor counted in
   the panel's minimum width; sorting by it goes on. The set is one app setting,
   `screener.hiddenColumns` (`store::screener`, local to this computer), shared by every tab: the
