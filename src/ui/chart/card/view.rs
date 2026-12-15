@@ -496,6 +496,7 @@ impl ChartCard {
         self.viewport.reset_for_new_series();
         self.gesture = None;
         self.glide = None;
+        self.shown_prices = None;
         self.newest_bar = None;
         self.forget_zoom_history();
     }

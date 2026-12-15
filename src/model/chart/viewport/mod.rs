@@ -102,8 +102,9 @@ impl PriceRange {
 pub struct VerticalViewport {
     /// The axis drag's stretch of the automatic range about its centre; `1.0` is none.
     pub zoom: f64,
-    /// The range the user placed by dragging the chart. While set, the visible bars no longer
-    /// decide the range (autoscale is off) until it is cleared.
+    /// The range the user placed: held when autoscale was turned off, then moved by dragging, or
+    /// a Zoom In rectangle. While set, the visible bars no longer decide the range (autoscale is
+    /// off) until it is cleared.
     pub manual: Option<PriceRange>,
 }
 

@@ -648,6 +648,31 @@ fn a_fling_glides_on_slower_each_frame_and_stops() {
 }
 
 #[test]
+fn a_glide_ends_when_something_else_moves_the_chart() {
+    let mut rig = Rig::new();
+    rig.fling(rig.in_plot(), Vec2::new(120.0, 0.0));
+    // Scroll to bar, a zoom undone, a linked chart: the view is put somewhere by other hands.
+    rig.card.viewport.horizontal.right_offset = 40.0;
+    for _ in 0..10 {
+        rig.frame(Vec::new());
+    }
+    assert_eq!(rig.offset(), 40.0);
+}
+
+#[test]
+fn a_glide_does_not_jump_over_a_long_pause() {
+    let mut rig = Rig::new();
+    rig.fling(rig.in_plot(), Vec2::new(120.0, 0.0));
+    let before = rig.offset();
+    // The card went unseen, or a frame hung, for a second.
+    rig.time += 1.0;
+    for _ in 0..10 {
+        rig.frame(Vec::new());
+    }
+    assert_eq!(rig.offset(), before);
+}
+
+#[test]
 fn a_press_catches_a_gliding_chart() {
     let mut rig = Rig::new();
     let from = rig.in_plot();

@@ -396,7 +396,7 @@ fn range(minimum: f64, maximum: f64) -> PriceRange {
 fn dragging_down_shows_higher_prices() {
     let mut vertical = VerticalViewport::default();
     vertical.pan(range(100.0, 200.0), 50.0, 500.0, false);
-    let shown = vertical.manual.expect("a drag switches autoscale off");
+    let shown = vertical.manual.expect("the range stays placed by hand");
     assert!(close(shown.minimum, 110.0) && close(shown.maximum, 210.0));
     assert!(!vertical.is_auto());
 }

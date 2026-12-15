@@ -49,7 +49,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Drag the plot | Pan. Follows the pointer exactly (`PanGesture`: measured from the press, no rounding, no dead zone, no jump on release). |
 | Shift + drag, cursor in hand | On empty plot or an unselected drawing [measures](drawing-tools.md#measuring-with-shift) instead of panning; on a selected drawing [drags it held](drawing-tools.md#shift-on-lines-and-channels). |
 | … vertical part | Under autoscale, none: the drag goes through time and the price range follows the bars in view every frame, as on TradingView. With autoscale off the price range follows the pointer from the first point. |
-| Release a pan that was moving | The chart glides on through time and slows down over about half a second (`viewport::glide`: the pointer's speed over its last 60 ms, exponential decay with a 0.15 s time constant, frame-rate independent). A pointer held still 50 ms before the release, or slower than 120 pt/s, gives none. A press on the chart, the wheel, a swipe, a pinch, a navigation button, a reset or another market stops it; so does either end of the history. Never vertical. |
+| Release a pan that was moving | The chart glides on (anything else moving the view in the meantime, such as Scroll to bar, a zoom undone or a linked chart, ends it; so does a pause over 0.25 s between frames, rather than the rest arriving at once) through time and slows down over about half a second (`viewport::glide`: the pointer's speed over its last 60 ms, exponential decay with a 0.15 s time constant, frame-rate independent). A pointer held still 50 ms before the release, or slower than 120 pt/s, gives none. A press on the chart, the wheel, a swipe, a pinch, a navigation button, a reset or another market stops it; so does either end of the history. Never vertical. |
 | Corner menu ▸ Autoscale | Off holds the range on screen so the chart can be dragged up and down; on hands the range back to the bars (at the axis's stretch). |
 | Drag a script pane | Pans through time only: panes share the time window. |
 | Drag the price axis | Stretches the range. Autoscale stays on and `zoom` changes; on a manual range it scales that range about its centre. Never pans sideways. |
@@ -124,7 +124,7 @@ The maths is `model::chart::viewport::zoom`, over the geometry the card already 
   the view never leaves the bars.
 - **Price.** The prices at the rectangle's top and bottom come from `PriceScale::price`, the exact
   inverse of the scale in use, so a logarithmic scale gives a ratio-correct range. The range becomes
-  `vertical.manual` (autoscale off, as a vertical pan does) when it can be drawn (finite, ordered,
+  `vertical.manual` (autoscale off, as turning it off in the corner menu does) when it can be drawn (finite, ordered,
   positive on a log scale, wider than a billionth of the price); otherwise only the time axis zooms.
   Percent and Indexed scales are linear in the price and store real prices.
 

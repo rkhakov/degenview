@@ -794,10 +794,6 @@ fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
 
         linked.members[0].card.reset_view_for_user();
         let at = from + Vec2::new(25.0 * steps as f32, 0.0);
-        // Let go of a still pointer: a glide would be navigation of its own, newer than the reset.
-        for _ in 0..5 {
-            linked.frame(Vec::new());
-        }
         linked.frame(vec![Linked::button(at, false)]);
         linked.frames(4);
         assert_eq!(linked.view(0), HorizontalViewport::default(), "{steps}");

@@ -367,8 +367,8 @@ pub struct ChartCard {
     viewport: ChartViewport,
     /// The drag in progress, if one began on this chart.
     gesture: Option<navigation::ActiveGesture>,
-    /// The chart moving on after a pan was let go, and the time of the frame that last moved it.
-    glide: Option<(crate::model::chart::viewport::glide::Glide, f64)>,
+    /// The chart moving on after a pan was let go.
+    glide: Option<navigation::Gliding>,
     /// The price range the axis showed last frame and whether it was logarithmic: what turning
     /// autoscale off holds.
     shown_prices: Option<(crate::model::chart::viewport::PriceRange, bool)>,
