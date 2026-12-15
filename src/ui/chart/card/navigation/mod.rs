@@ -14,7 +14,7 @@ pub(super) use motion::WheelZoom;
 use std::sync::Arc;
 
 use super::ChartCard;
-use crate::model::chart::viewport::glide::PointerTrail;
+use crate::model::chart::viewport::glide::{Glide, PointerTrail};
 use crate::model::chart::viewport::{
     BarAxis, BarWidths, ChartViewport, HorizontalViewport, MIN_VISIBLE, PanGesture, PriceRange,
     VerticalViewport,
@@ -84,6 +84,19 @@ pub(super) enum Kind {
     PriceAxis { origin: VerticalViewport },
     /// Dragging the time axis.
     TimeAxis { origin_visible: usize },
+}
+
+/// The longest pause between two frames a glide carries on over. A card that went unseen, or a
+/// frame that hung, would otherwise move the rest of the glide at once.
+const GLIDE_GAP: f64 = 0.25;
+
+/// A glide under way: where it left the chart and when, so anything else that moves the chart in
+/// between (Scroll to bar, a zoom undone, a linked chart, a reset, a saved view) is seen and ends
+/// it rather than being carried on from.
+pub(super) struct Gliding {
+    glide: Glide,
+    time: f64,
+    left: HorizontalViewport,
 }
 
 /// The drag in progress, with the view to return to if it is cancelled.
@@ -201,7 +214,11 @@ impl ChartCard {
                     kind: Kind::Pan { trail, .. },
                     cancelled: false,
                     ..
-                }) => trail.release(now).map(|glide| (glide, now)),
+                }) => trail.release(now).map(|glide| Gliding {
+                    glide,
+                    time: now,
+                    left: self.viewport.horizontal,
+                }),
                 _ => None,
             };
         }
@@ -215,11 +232,15 @@ impl ChartCard {
     /// Moves a gliding chart on by the time since the last frame, and asks for the next frame
     /// while it moves. It stops where the history ends, as a drag would.
     fn glide_on(&mut self, ui: &egui::Ui, nav: &Navigation<'_>) {
-        let Some((mut glide, last)) = self.glide.take() else {
+        let Some(mut gliding) = self.glide.take() else {
             return;
         };
         let now = ui.input(|input| input.time);
-        let Some(dx) = glide.step(now - last) else {
+        let gap = now - gliding.time;
+        if self.viewport.horizontal != gliding.left || gap > GLIDE_GAP {
+            return;
+        }
+        let Some(dx) = gliding.glide.step(gap) else {
             return;
         };
         let horizontal = &mut self.viewport.horizontal;
@@ -229,7 +250,11 @@ impl ChartCard {
         // A step too small to move the chart is not an end; one the limits ate is.
         let stopped = horizontal.right_offset == before && dx.abs() >= 0.5;
         if !stopped {
-            self.glide = Some((glide, now));
+            self.glide = Some(Gliding {
+                time: now,
+                left: *horizontal,
+                ..gliding
+            });
             ui.ctx().request_repaint();
         }
     }
@@ -256,6 +281,10 @@ impl ChartCard {
                     }
                     if let Some(active) = self.gesture.as_mut() {
                         active.arrived(arrived);
+                    }
+                    // Holding the view on its bars is not someone else moving the chart.
+                    if let Some(gliding) = self.glide.as_mut() {
+                        gliding.left.right_offset += arrived;
                     }
                 }
             }
