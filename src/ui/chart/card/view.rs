@@ -550,13 +550,26 @@ impl ChartCard {
     pub fn reset_view(&mut self) {
         self.viewport.reset();
         self.gesture = None;
+        self.glide = None;
+        self.newest_bar = None;
+        self.forget_zoom_history();
+    }
+
+    /// Another market or timeframe replaces the bars: back to the newest ones under autoscale,
+    /// keeping the zoom the user set (the bars across the plot, the price axis's stretch).
+    pub fn reset_view_for_new_series(&mut self) {
+        self.viewport.reset_for_new_series();
+        self.gesture = None;
+        self.glide = None;
+        // Its prices are the old series', which turning autoscale off must not pin.
+        self.drawn = None;
         self.newest_bar = None;
         self.forget_zoom_history();
     }
 
     /// [`Self::reset_view`] as the user asks for it outside the chart's own draw (the menu row,
     /// the shortcut): linked charts follow it, as they follow the Reset button. A market or
-    /// timeframe change is not the user's navigation and calls `reset_view` itself.
+    /// timeframe change is not the user's navigation and calls `reset_view_for_new_series`.
     pub fn reset_view_for_user(&mut self) {
         self.scroll_from.get_or_insert(self.viewport.horizontal);
         self.reset_view();
@@ -567,6 +580,7 @@ impl ChartCard {
     pub(super) fn scroll_to_latest(&mut self) {
         self.viewport.horizontal.follow_latest();
         self.gesture = None;
+        self.glide = None;
     }
 
     /// [`Self::scroll_to_latest`] as the user asks for it outside the chart's own draw (the
@@ -590,10 +604,10 @@ impl ChartCard {
         self.event_hits.clear();
     }
 
-    /// Whether the price axis follows the bars on screen (no range placed by dragging).
-    #[cfg(test)]
+    /// Whether the price axis follows the bars on screen (no range placed by hand), which is when
+    /// a drag of the chart goes through time only. TradingView's checked "Auto".
     pub(crate) fn prices_are_autoscaled(&self) -> bool {
-        self.viewport.vertical.manual.is_none()
+        self.viewport.vertical.is_auto()
     }
 
     /// Places the price range as a drag of the chart would.
@@ -604,22 +618,17 @@ impl ChartCard {
         ));
     }
 
-    /// Whether the price axis fits the data to the screen: no range placed by dragging and no
-    /// stretch, so the range is the automatic one. TradingView's checked "Auto".
-    pub fn prices_fit_screen(&self) -> bool {
-        self.viewport.vertical.is_default()
-    }
-
     /// Price scale back to autoscale at the natural zoom, leaving the time window where it is.
     pub fn reset_price_scale(&mut self) {
         self.viewport.vertical.reset();
     }
 
-    /// TradingView's "Auto": fitting the data to the screen turns it off by pinning the range as
-    /// drawn, and a pinned or stretched range turns it back on. Before the first frame there is
-    /// no range to pin, so the scale stays automatic.
+    /// TradingView's "Auto", in the price axis menu and the corner menu: off pins the range as
+    /// drawn, so the chart can be dragged up and down; on gives the prices back to the bars at the
+    /// natural scale. Before the first frame there is no range to pin, so the scale stays
+    /// automatic.
     pub fn toggle_price_autoscale(&mut self) {
-        if !self.prices_fit_screen() {
+        if !self.prices_are_autoscaled() {
             self.reset_price_scale();
         } else if let Some(shown) = self.drawn.as_ref() {
             self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));

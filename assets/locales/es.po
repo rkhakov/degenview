@@ -27120,3 +27120,6 @@ msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} segundo"
 msgstr[1] "{count} segundos"
+
+msgid "Autoscale"
+msgstr "Escala automática"

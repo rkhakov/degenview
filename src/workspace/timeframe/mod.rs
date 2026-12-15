@@ -20,7 +20,7 @@ impl Chart {
 
     /// Drops the candles of the timeframe the chart was on and asks for `timeframe`'s.
     pub(super) fn reload(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        self.chart.reset_view();
+        self.chart.reset_view_for_new_series();
         self.forget_candles();
         self.fetch(timeframe, ctx);
     }

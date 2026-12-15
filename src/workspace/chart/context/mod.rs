@@ -298,7 +298,7 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             scale_inverted: chart.scale_inverted,
-            scale_auto: chart.chart.prices_fit_screen(),
+            scale_auto: chart.chart.prices_are_autoscaled(),
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
@@ -1096,6 +1096,12 @@ impl ChartWorkspace {
                 ScalePick::ToggleInverted => {
                     if let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) {
                         self.set_scale_inverted(chart_id, !chart.scale_inverted);
+                    }
+                }
+                // Where the chart's prices are is its own view, not a setting of the layout.
+                ScalePick::ToggleAutoscale => {
+                    if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
+                        chart.chart.toggle_price_autoscale();
                     }
                 }
             }

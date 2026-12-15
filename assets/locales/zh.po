@@ -26890,3 +26890,6 @@ msgstr "只有 1Y 表示一年；更短的周期最多用 12M"
 msgid "{count} second"
 msgid_plural "{count} seconds"
 msgstr[0] "{count} 秒"
+
+msgid "Autoscale"
+msgstr "自动缩放"

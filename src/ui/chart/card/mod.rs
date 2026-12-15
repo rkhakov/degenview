@@ -421,6 +421,8 @@ pub struct ChartCard {
     viewport: ChartViewport,
     /// The drag in progress, if one began on this chart.
     gesture: Option<navigation::ActiveGesture>,
+    /// The chart moving on after a pan was let go, and the time of the frame that last moved it.
+    glide: Option<(crate::model::chart::viewport::glide::Glide, f64)>,
     /// Whether the view reached the oldest bar the chart holds, so older ones are wanted.
     near_oldest: bool,
     /// Open time of the newest bar at the last frame: how many bars arrived since is how far a
@@ -430,7 +432,8 @@ pub struct ChartCard {
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
     sync_change: Option<crate::model::chart::sync::HorizontalChange>,
-    /// Where the plot last drawn lay, for [`Self::plot_map`].
+    /// Where the plot last drawn lay, for [`Self::plot_map`] and the range that turning autoscale
+    /// off pins.
     drawn: Option<ViewGeometry>,
     /// What the last frame drew, for the tests that drive the chart by pointer.
     #[cfg(test)]
@@ -630,6 +633,7 @@ impl Default for ChartCard {
             overlay: overlays::OverlayState::default(),
             viewport: ChartViewport::default(),
             gesture: None,
+            glide: None,
             newest_bar: None,
             near_oldest: false,
             sync_baseline: None,
