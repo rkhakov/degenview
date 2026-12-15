@@ -24434,6 +24434,11 @@ msgid "Screener"
 msgstr "筛选器"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener column, number of trades"
+msgid "Trades"
+msgstr "成交笔数"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "关闭筛选器"
 

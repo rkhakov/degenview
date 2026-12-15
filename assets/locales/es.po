@@ -24650,6 +24650,11 @@ msgid "Screener"
 msgstr "Screener"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener column, number of trades"
+msgid "Trades"
+msgstr "Operaciones"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "Cerrar screener"
 
