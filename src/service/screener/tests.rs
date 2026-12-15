@@ -447,13 +447,31 @@ fn no_lookups_under_the_rolling_basis() {
 #[test]
 fn a_clock_set_back_does_not_stall_the_feed() {
     let hour = 3_600_000;
-    let state = Mutex::new(State::new(want(Market::Perpetual)));
+    let set_back = NOON - hour;
+    let state = Mutex::new(State::new(Want {
+        basis: Basis::UtcDay,
+        ..want(Market::Perpetual)
+    }));
     // A ban is read at NOON: 2 minutes.
     assert_eq!(poll_step(&state, NOON, |_| Err(blocked())).as_secs(), 120);
 
-    // The clock is then set back a day. The wait is never longer than the longest step.
-    let wait = poll_step(&state, NOON - 24 * hour, |_| {
+    // The clock is then set back an hour: the poll goes out at once, and its wait is the usual one.
+    let polls = AtomicUsize::new(0);
+    let wait = poll_step(&state, set_back, |_| {
+        polls.fetch_add(1, Ordering::SeqCst);
         Ok(vec![ticker("BTCUSDT.P", 1e9)])
     });
-    assert!(wait <= Duration::from_secs(30 * 60), "waited {wait:?}");
+    assert_eq!(polls.load(Ordering::SeqCst), 1, "asked, not stalled");
+    assert_eq!(wait, POLL_EVERY);
+    assert_eq!(lock(&state).snapshot().fetched_at_ms, Some(set_back));
+
+    // The same for the reference lookups.
+    let (refused, _) = counted(|| Err(rate_limited()));
+    assert_eq!(
+        reference_step(&state, &*refused, set_back).wait.as_secs(),
+        120
+    );
+    let (answering, answered) = counted(|| Ok(Some(1.0)));
+    reference_step(&state, &*answering, set_back - hour);
+    assert_eq!(answered.load(Ordering::SeqCst), 1, "looked up, not stalled");
 }
