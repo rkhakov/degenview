@@ -1,5 +1,6 @@
 use super::*;
 use degenview_market::error::ErrorKind;
+use degenview_market::ports::http::Error;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -33,8 +34,112 @@ fn rate_limited() -> ProviderError {
 
 #[test]
 fn backoff_grows_and_resets() {
-    let waits: Vec<u64> = (0..=5).map(|n| backoff(n).as_secs()).collect();
+    let waits: Vec<u64> = (0..=5).map(|n| backoff(n, false).as_secs()).collect();
     assert_eq!(waits, [5, 30, 60, 120, 300, 300]);
+}
+
+fn blocked() -> ProviderError {
+    ProviderError::new(
+        Listing::new(DataSource::Binance, Market::Perpetual),
+        ErrorKind::Blocked,
+    )
+}
+
+fn transport(status: u16) -> ProviderError {
+    ProviderError::new(
+        Listing::new(DataSource::Binance, Market::Perpetual),
+        ErrorKind::Transport(Error::Status(status)),
+    )
+}
+
+#[test]
+fn a_ban_backs_off_longer() {
+    // A 429, a 418 or a 403: Binance wants fewer requests, for minutes.
+    for ban in [rate_limited(), blocked(), transport(418), transport(403)] {
+        let state = Mutex::new(State::new(want(Market::Perpetual)));
+        let mut now = NOON;
+        let mut waits = Vec::new();
+        for _ in 0..5 {
+            let error = ban.clone();
+            let wait = poll_step(&state, now, |_| Err(error.clone()));
+            waits.push(wait.as_secs());
+            now += wait.as_millis() as i64;
+        }
+        assert_eq!(waits, [120, 300, 900, 1_800, 1_800], "{ban:?}");
+        poll_step(&state, now, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+        assert_eq!(
+            lock(&state).poll.failures,
+            0,
+            "a success resets the backoff"
+        );
+    }
+    // Any other failure keeps the short ladder.
+    let state = Mutex::new(State::new(want(Market::Perpetual)));
+    assert_eq!(
+        poll_step(&state, NOON, |_| Err(transport(502))).as_secs(),
+        30
+    );
+
+    // A lookup that is refused for asking too often backs off as long.
+    let state = utc_day_state(&["BTCUSDT.P"]);
+    let (banned, _) = counted(|| Err(blocked()));
+    assert_eq!(
+        reference_step(&state, &*banned, NOON).wait,
+        Duration::from_secs(120)
+    );
+}
+
+#[test]
+fn a_restarted_feed_waits_out_the_backoff() {
+    let minute = 60_000;
+    let state = Mutex::new(State::new(Want {
+        basis: Basis::UtcDay,
+        ..want(Market::Perpetual)
+    }));
+    poll_step(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+    let (refused, _) = counted(|| Err(rate_limited()));
+    assert_eq!(reference_step(&state, &*refused, NOON).wait.as_secs(), 120);
+
+    // The panel is closed and opened a minute later: the state is the same, the threads new.
+    let (answering, answered) = counted(|| Ok(Some(1.0)));
+    assert_eq!(
+        reference_step(&state, &*answering, NOON + minute)
+            .wait
+            .as_secs(),
+        60,
+        "the rest of the backoff"
+    );
+    assert_eq!(
+        answered.load(Ordering::SeqCst),
+        0,
+        "not asked before it is over"
+    );
+    reference_step(&state, &*answering, NOON + 2 * minute);
+    assert_eq!(answered.load(Ordering::SeqCst), 1, "asked once it is");
+
+    // The poll too.
+    let polls = AtomicUsize::new(0);
+    let failing = |_| {
+        polls.fetch_add(1, Ordering::SeqCst);
+        Err(rate_limited())
+    };
+    let failed_at = NOON + 3 * minute;
+    assert_eq!(poll_step(&state, failed_at, failing).as_secs(), 120);
+    assert_eq!(
+        poll_step(&state, failed_at + minute, failing).as_secs(),
+        60,
+        "the rest of the backoff"
+    );
+    assert_eq!(
+        polls.load(Ordering::SeqCst),
+        1,
+        "not asked before it is over"
+    );
+    assert_eq!(
+        poll_step(&state, failed_at + 2 * minute, failing).as_secs(),
+        300
+    );
+    assert_eq!(polls.load(Ordering::SeqCst), 2, "asked once it is");
 }
 
 #[test]
@@ -72,13 +177,13 @@ fn references_due_are_those_missing_for_today() {
 fn a_failed_round_keeps_the_last_rows() {
     let state = Mutex::new(State::new(want(Market::Perpetual)));
     let rows = vec![ticker("BTCUSDT.P", 1e9)];
-    round(&state, |_| Ok(rows.clone()));
+    round(&state, NOON, |_| Ok(rows.clone()));
     let first = lock(&state).snapshot();
     assert_eq!(*first.tickers, rows);
     assert!(first.error.is_none() && !first.loading);
     assert!(first.fetched_at_ms.is_some());
 
-    round(&state, |_| Err(rate_limited()));
+    round(&state, NOON, |_| Err(rate_limited()));
     let failed = lock(&state).snapshot();
     assert_eq!(*failed.tickers, rows, "the last rows stay");
     assert!(
@@ -88,17 +193,21 @@ fn a_failed_round_keeps_the_last_rows() {
             .is_some_and(ProviderError::is_rate_limited)
     );
     assert_eq!(failed.fetched_at_ms, first.fetched_at_ms);
-    assert_eq!(lock(&state).failures, 1);
+    assert_eq!(lock(&state).poll.failures, 1);
 
-    round(&state, |_| Ok(rows.clone()));
-    assert_eq!(lock(&state).failures, 0, "a success resets the backoff");
+    round(&state, NOON, |_| Ok(rows.clone()));
+    assert_eq!(
+        lock(&state).poll.failures,
+        0,
+        "a success resets the backoff"
+    );
     assert!(lock(&state).snapshot().error.is_none());
 }
 
 #[test]
 fn a_feed_fetches_only_its_own_market() {
     let state = Mutex::new(State::new(want(Market::Spot)));
-    round(&state, |market| {
+    round(&state, NOON, |market| {
         assert_eq!(market, Market::Spot);
         Ok(vec![ticker("BTCUSDT", 1e9)])
     });
@@ -110,7 +219,7 @@ fn a_feed_fetches_only_its_own_market() {
 #[test]
 fn a_new_basis_or_floor_keeps_the_rows() {
     let state = Mutex::new(State::new(want(Market::Perpetual)));
-    round(&state, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+    round(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     lock(&state).set_want(Want {
         basis: Basis::UtcDay,
         min_volume: 1e6,
@@ -154,7 +263,7 @@ fn utc_day_state(symbols: &[&str]) -> Mutex<State> {
         ..want(Market::Perpetual)
     }));
     let rows: Vec<ScreenerTicker> = symbols.iter().map(|s| ticker(s, 1e9)).collect();
-    round(&state, |_| Ok(rows.clone()));
+    round(&state, NOON, |_| Ok(rows.clone()));
     state
 }
 
@@ -193,30 +302,78 @@ fn a_looked_up_reference_is_kept_for_today() {
 #[test]
 fn a_failed_lookup_backs_off() {
     let state = utc_day_state(&["BTCUSDT.P"]);
-    let (failing, calls) = counted(|| {
-        Err(ProviderError::new(
-            Listing::new(DataSource::Binance, Market::Perpetual),
-            ErrorKind::Refused(None),
-        ))
-    });
+    let (failing, calls) = counted(|| Err(transport(502)));
     // The worker pauses the step's wait before the next lookup.
-    assert_eq!(reference_step(&state, &*failing, NOON).wait, backoff(1));
-    assert_eq!(reference_step(&state, &*failing, NOON).wait, backoff(2));
-    assert_eq!(reference_step(&state, &*failing, NOON).wait, backoff(3));
+    let mut now = NOON;
+    for failures in 1..=3 {
+        let wait = reference_step(&state, &*failing, now).wait;
+        assert_eq!(wait, backoff(failures, false));
+        now += wait.as_millis() as i64;
+    }
     assert_eq!(calls.load(Ordering::SeqCst), 3);
-    let (rate_limited, _) = counted(|| Err(rate_limited()));
-    assert_eq!(
-        reference_step(&state, &*rate_limited, NOON).wait,
-        backoff(4)
-    );
-
     let (answering, _) = counted(|| Ok(Some(1.0)));
-    assert_eq!(reference_step(&state, &*answering, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(reference_step(&state, &*answering, now).wait, LOOKUP_EVERY);
     assert_eq!(
-        lock(&state).lookup_failures,
+        lock(&state).lookups.failures,
         0,
         "a success resets the backoff"
     );
+}
+
+#[test]
+fn a_pair_that_fails_steps_aside() {
+    let state = utc_day_state(&["BUSIESTUSDT.P"]);
+    round(&state, NOON, |_| {
+        Ok(vec![
+            ticker("BUSIESTUSDT.P", 2e9),
+            ticker("NEXTUSDT.P", 1e9),
+        ])
+    });
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&asked);
+    let lookup: Lookup = Arc::new(move |symbol: &str, _| {
+        lock(&seen).push(symbol.to_owned());
+        if symbol == "BUSIESTUSDT.P" {
+            Err(ProviderError::malformed(
+                Listing::new(DataSource::Binance, Market::Perpetual),
+                "not candles",
+            ))
+        } else {
+            Ok(Some(3.0))
+        }
+    });
+    assert_eq!(reference_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(reference_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(*lock(&asked), ["BUSIESTUSDT.P", "NEXTUSDT.P"]);
+    assert!(
+        lock(&state)
+            .snapshot()
+            .references
+            .contains_key("NEXTUSDT.P")
+    );
+    assert_eq!(lock(&state).lookups.failures, 0, "no backoff for one pair");
+
+    let soon = NOON + NOT_FOUND_AGAIN_AFTER.as_millis() as i64 - 1;
+    assert_eq!(reference_step(&state, &*lookup, soon).wait, IDLE);
+    reference_step(&state, &*lookup, soon + 1);
+    assert_eq!(lock(&asked).len(), 3, "asked again after ten minutes");
+}
+
+#[test]
+fn a_miss_just_after_midnight_retries_soon() {
+    let state = utc_day_state(&["BTCUSDT.P"]);
+    let (lookup, calls) = counted(|| Ok(None));
+    // Five minutes into the day Binance may not have the closed day's candle yet.
+    let just_after = TODAY * DAY_MS + 5 * 60_000;
+    reference_step(&state, &*lookup, just_after);
+    let minute = 60_000;
+    assert_eq!(
+        reference_step(&state, &*lookup, just_after + minute - 1).wait,
+        IDLE
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "not within the minute");
+    reference_step(&state, &*lookup, just_after + minute);
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "asked again after it");
 }
 
 #[test]
@@ -264,12 +421,12 @@ fn old_day_references_are_dropped() {
 #[test]
 fn no_lookups_while_the_poll_is_failing() {
     let state = utc_day_state(&["BTCUSDT.P"]);
-    round(&state, |_| Err(rate_limited()));
+    round(&state, NOON, |_| Err(rate_limited()));
     let (lookup, calls) = counted(|| Ok(Some(1.0)));
     assert_eq!(reference_step(&state, &*lookup, NOON).wait, IDLE);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 
-    round(&state, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+    round(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     reference_step(&state, &*lookup, NOON);
     assert_eq!(
         calls.load(Ordering::SeqCst),
@@ -281,7 +438,7 @@ fn no_lookups_while_the_poll_is_failing() {
 #[test]
 fn no_lookups_under_the_rolling_basis() {
     let state = Mutex::new(State::new(want(Market::Perpetual)));
-    round(&state, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+    round(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     let (lookup, calls) = counted(|| Ok(Some(1.0)));
     assert_eq!(reference_step(&state, &*lookup, NOON).wait, IDLE);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
