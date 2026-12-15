@@ -47,25 +47,16 @@ impl ChartWorkspace {
 
     /// The panel at the right while it is shown.
     pub(super) fn show_screener_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        if !self.screener.visible {
+        if !self.screener.visible || self.screener.host.is_none() {
             return;
         }
         let id = egui::Id::unique(("screener", self.id));
+        self.prepare_screener(id, ctx.cumulative_frame_nr());
         let watchlist = Arc::clone(&self.watchlist);
         let pane = &mut self.screener;
-        let Some(host) = pane.host.as_ref() else {
+        let (Some(host), Some(state)) = (pane.host.as_ref(), pane.state.as_mut()) else {
             return;
         };
-        let state = pane.state.get_or_insert_with(|| {
-            ScreenerState::new(Basis::from_daily_change(daily_change::active())).with_id(id)
-        });
-        // A panel that opens (first shown, shown again, or its tab back in front) takes the
-        // columns another tab may have hidden or shown since.
-        let frame = ctx.cumulative_frame_nr();
-        if opens(pane.drawn_in, frame) {
-            state.hidden = lock(&self.store).screener_hidden_columns();
-        }
-        pane.drawn_in = Some(frame);
         let snapshot = host.watch(
             ctx,
             Want {
@@ -91,6 +82,25 @@ impl ChartWorkspace {
                 let store = lock(&watchlist);
                 actions = screener::show(ui, state, &snapshot, store.lists(), today);
             });
+        self.apply_screener_actions(actions, ctx);
+    }
+
+    /// Makes the panel's state the first time it shows, on the daily change chosen in Settings,
+    /// and gives it the saved hidden columns whenever it opens (first shown, shown again, or its
+    /// tab back in front): another tab may have hidden or shown some since. `frame` is its
+    /// window's frame (`Context::cumulative_frame_nr`).
+    fn prepare_screener(&mut self, id: egui::Id, frame: u64) {
+        let pane = &mut self.screener;
+        let state = pane.state.get_or_insert_with(|| {
+            ScreenerState::new(Basis::from_daily_change(daily_change::active())).with_id(id)
+        });
+        if opens(pane.drawn_in, frame) {
+            state.hidden = lock(&self.store).screener_hidden_columns();
+        }
+        pane.drawn_in = Some(frame);
+    }
+
+    fn apply_screener_actions(&mut self, actions: Vec<ScreenerAction>, ctx: &egui::Context) {
         let mut watchlist_actions = Vec::new();
         for action in actions {
             match action {
@@ -126,7 +136,47 @@ fn opens(drawn_in: Option<u64>, frame: u64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::opens;
+    use super::*;
+    use crate::model::screener::Column;
+    use crate::workspace::test_support::empty_workspace;
+
+    /// The hidden columns of `tab`'s panel.
+    fn hidden(tab: &ChartWorkspace) -> &[Column] {
+        &tab.screener.state.as_ref().expect("shown").hidden
+    }
+
+    #[test]
+    fn hidden_columns_are_saved_and_reach_a_tab_when_its_panel_opens() {
+        let ctx = egui::Context::default();
+        let mut first = empty_workspace(1);
+        let mut second = empty_workspace(2);
+        second.store = first.store.clone();
+        first.prepare_screener(egui::Id::unique("first"), 10);
+        second.prepare_screener(egui::Id::unique("second"), 10);
+        assert!(hidden(&second).is_empty(), "every column at first");
+
+        first.apply_screener_actions(
+            vec![ScreenerAction::SetHiddenColumns(vec![Column::Trades])],
+            &ctx,
+        );
+        assert_eq!(
+            lock(&first.store).screener_hidden_columns(),
+            [Column::Trades],
+            "the choice is saved"
+        );
+
+        second.prepare_screener(egui::Id::unique("second"), 11);
+        assert!(
+            hidden(&second).is_empty(),
+            "a panel on screen keeps its columns until it opens again"
+        );
+        second.prepare_screener(egui::Id::unique("second"), 20);
+        assert_eq!(
+            hidden(&second),
+            [Column::Trades],
+            "a panel that opens again reads the saved set"
+        );
+    }
 
     #[test]
     fn a_panel_opens_when_it_was_not_drawn_the_frame_before() {
