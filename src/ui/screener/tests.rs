@@ -470,25 +470,11 @@ fn the_gear_menu_toggles_a_column() {
         .screen
         .ctx
         .read_response(columns_button_id(rig.state.id))
-        .expect("the columns button is drawn")
-        .rect
-        .center();
-    rig.click(gear);
+        .expect("the columns button is drawn");
+    let menu = egui::Popup::default_response_id(&gear);
+    rig.click(gear.rect.center());
     rig.frame(Vec::new());
-    let output = rig.frame_output();
-    let trades = title(Column::Trades);
-    // The menu is painted over the panel, so its row is the last "Trades" drawn.
-    let row = output
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(text) if text.galley.text() == trades => {
-                Some(text.visual_bounding_rect().center())
-            }
-            _ => None,
-        })
-        .next_back()
-        .expect("the menu lists the Trades column");
+    let row = menu_row(&mut rig, Column::Trades);
     let actions = rig.click(row);
     assert_eq!(
         actions,
@@ -499,6 +485,41 @@ fn the_gear_menu_toggles_a_column() {
         [Column::Trades],
         "the panel hides it at once"
     );
+    rig.frame(Vec::new());
+    assert!(
+        egui::Popup::is_id_open(&rig.screen.ctx, menu),
+        "a toggle leaves the menu open"
+    );
+
+    let row = menu_row(&mut rig, Column::Price);
+    let actions = rig.click(row);
+    assert_eq!(
+        actions,
+        [ScreenerAction::SetHiddenColumns(vec![
+            Column::Price,
+            Column::Trades
+        ])],
+        "a second column is toggled in the same visit"
+    );
+    assert!(egui::Popup::is_id_open(&rig.screen.ctx, menu));
+}
+
+/// Where the open columns menu shows `column`'s row. The menu is painted over the panel, so its
+/// row is the last of that title drawn.
+fn menu_row(rig: &mut Rig, column: Column) -> Pos2 {
+    let output = rig.frame_output();
+    let shown = title(column);
+    output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == shown => {
+                Some(text.visual_bounding_rect().center())
+            }
+            _ => None,
+        })
+        .next_back()
+        .expect("the menu lists the column")
 }
 
 #[test]
