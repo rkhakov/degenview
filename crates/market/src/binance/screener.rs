@@ -1,0 +1,201 @@
+//! The screener's feed: every crypto dollar pair of a market with its 24-hour ticker, in one
+//! request for the whole exchange.
+
+use super::{Binance, endpoints};
+use crate::error::ProviderError;
+use crate::ports::http::Request;
+use crate::venue::screener::ScreenerTicker;
+use crate::venue::ticker::{json, number};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::{DataSource, Listing};
+use serde_json::Value;
+
+impl Binance {
+    /// The 24-hour ticker of every crypto pair quoted in a dollar: perpetuals on USDT or USDC
+    /// that are coins (not `TRADIFI_PERPETUAL`), spot pairs on USDT. One request answers all;
+    /// it names no market, so a 400 says nothing about any.
+    pub fn screener_tickers(&self, market: Market) -> Result<Vec<ScreenerTicker>, ProviderError> {
+        let endpoints = endpoints(market);
+        let listing = Listing::new(DataSource::Binance, market);
+        let pairs = self
+            .catalog(market)
+            .get(|| self.download_pairs(endpoints))?;
+        let body = self
+            .http
+            .fetch(listing, &Request::get(endpoints.ticker_url))?;
+        let value = json(listing, &body)?;
+        let tickers = value
+            .as_array()
+            .ok_or_else(|| ProviderError::malformed(listing, "expected a ticker list"))?;
+        let listed: std::collections::HashMap<&str, &Value> = tickers
+            .iter()
+            .filter_map(|ticker| Some((ticker.get("symbol")?.as_str()?, ticker)))
+            .collect();
+        Ok(pairs
+            .iter()
+            .filter(|pair| !pair.tradfi && is_dollar_quote(market, &pair.quote))
+            .filter_map(|pair| {
+                let ticker = listed.get(pair.symbol.as_str())?;
+                let last = number(ticker.get("lastPrice")).filter(|last| *last > 0.0)?;
+                let open_24h = number(ticker.get("openPrice")).filter(|open| open.is_finite())?;
+                let quote_volume =
+                    number(ticker.get("quoteVolume")).filter(|v| v.is_finite() && *v >= 0.0)?;
+                let trades = ticker.get("count")?.as_u64()?;
+                Some(ScreenerTicker {
+                    symbol: join_market(&pair.symbol, market),
+                    base: pair.base.clone(),
+                    last,
+                    open_24h,
+                    quote_volume,
+                    trades,
+                })
+            })
+            .collect())
+    }
+}
+
+/// The quotes a screener lists: the dollar ones of each market.
+fn is_dollar_quote(market: Market, quote: &str) -> bool {
+    match market {
+        Market::Perpetual => matches!(quote, "USDT" | "USDC"),
+        Market::Spot => quote == "USDT",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::ErrorKind;
+    use crate::ports::fakes::Rig;
+
+    const SPOT_INFO: &str = r#"{"symbols":[
+        {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},
+        {"symbol":"ETHBTC","status":"TRADING","baseAsset":"ETH","quoteAsset":"BTC"}]}"#;
+    const SPOT_TICKER: &str = r#"[
+        {"symbol":"BTCUSDT","lastPrice":"67000.5","openPrice":"66000","quoteVolume":"6700000","count":1234},
+        {"symbol":"ETHBTC","lastPrice":"0.05","openPrice":"0.049","quoteVolume":"100","count":10}]"#;
+
+    const PERP_INFO: &str = r#"{"symbols":[
+        {"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT"},
+        {"symbol":"ETHUSDC","status":"TRADING","contractType":"PERPETUAL","baseAsset":"ETH","quoteAsset":"USDC"},
+        {"symbol":"TSLAUSDT","status":"TRADING","contractType":"TRADIFI_PERPETUAL","baseAsset":"TSLA","quoteAsset":"USDT"},
+        {"symbol":"BTCUSDT_261226","status":"TRADING","contractType":"CURRENT_QUARTER","baseAsset":"BTC","quoteAsset":"USDT"}]}"#;
+    const PERP_TICKER: &str = r#"[
+        {"symbol":"BTCUSDT","lastPrice":"67000","openPrice":"66000","quoteVolume":"9000000","count":500},
+        {"symbol":"ETHUSDC","lastPrice":"3000","openPrice":"3100","quoteVolume":"800000","count":50},
+        {"symbol":"TSLAUSDT","lastPrice":"250","openPrice":"240","quoteVolume":"700000","count":40},
+        {"symbol":"BTCUSDT_261226","lastPrice":"68000","openPrice":"67000","quoteVolume":"600000","count":30}]"#;
+
+    fn perpetual_rig() -> Rig {
+        let rig = Rig::new();
+        rig.http.on("fapi/v1/exchangeInfo", PERP_INFO);
+        rig.http.on("fapi/v1/ticker/24hr", PERP_TICKER);
+        rig
+    }
+
+    fn spot_rig(ticker: &str) -> Rig {
+        let rig = Rig::new();
+        rig.http.on("api/v3/exchangeInfo", SPOT_INFO);
+        rig.http.on("api/v3/ticker/24hr", ticker);
+        rig
+    }
+
+    fn tickers(rig: &Rig, market: Market) -> Result<Vec<ScreenerTicker>, ProviderError> {
+        Binance::new(&rig.context()).screener_tickers(market)
+    }
+
+    #[test]
+    fn perpetual_tickers_are_crypto_dollar_perpetuals_only() {
+        let rig = perpetual_rig();
+        let mut symbols: Vec<String> = tickers(&rig, Market::Perpetual)
+            .expect("tickers")
+            .into_iter()
+            .map(|ticker| ticker.symbol)
+            .collect();
+        symbols.sort();
+        assert_eq!(symbols, ["BTCUSDT.P", "ETHUSDC.P"]);
+    }
+
+    #[test]
+    fn spot_tickers_are_usdt_pairs_only() {
+        let rig = spot_rig(SPOT_TICKER);
+        let found = tickers(&rig, Market::Spot).expect("tickers");
+        assert_eq!(
+            found,
+            [ScreenerTicker {
+                symbol: "BTCUSDT".into(),
+                base: "BTC".into(),
+                last: 67_000.5,
+                open_24h: 66_000.0,
+                quote_volume: 6_700_000.0,
+                trades: 1234,
+            }]
+        );
+    }
+
+    #[test]
+    fn the_whole_ticker_is_asked_once() {
+        for (market, rig, url) in [
+            (
+                Market::Perpetual,
+                perpetual_rig(),
+                "https://fapi.binance.com/fapi/v1/ticker/24hr",
+            ),
+            (
+                Market::Spot,
+                spot_rig(SPOT_TICKER),
+                "https://api.binance.com/api/v3/ticker/24hr",
+            ),
+        ] {
+            tickers(&rig, market).expect("tickers");
+            let asked: Vec<String> = rig
+                .http
+                .urls()
+                .into_iter()
+                .filter(|sent| sent.contains("ticker"))
+                .collect();
+            assert_eq!(asked, [url]);
+        }
+    }
+
+    #[test]
+    fn unpriced_and_malformed_tickers_are_skipped() {
+        let rig = Rig::new();
+        rig.http.on(
+            "api/v3/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"AUSDT","status":"TRADING","baseAsset":"A","quoteAsset":"USDT"},
+                {"symbol":"BUSDT","status":"TRADING","baseAsset":"B","quoteAsset":"USDT"},
+                {"symbol":"CUSDT","status":"TRADING","baseAsset":"C","quoteAsset":"USDT"},
+                {"symbol":"DUSDT","status":"TRADING","baseAsset":"D","quoteAsset":"USDT"},
+                {"symbol":"EUSDT","status":"TRADING","baseAsset":"E","quoteAsset":"USDT"}]}"#,
+        );
+        rig.http.on(
+            "api/v3/ticker/24hr",
+            r#"[
+                {"symbol":"AUSDT","lastPrice":"0","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"BUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5"},
+                {"symbol":"CUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"abc","count":1},
+                {"symbol":"DUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":3},
+                {"symbol":"EUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":2}]"#,
+        );
+        let mut symbols: Vec<String> = tickers(&rig, Market::Spot)
+            .expect("tickers")
+            .into_iter()
+            .map(|ticker| ticker.symbol)
+            .collect();
+        symbols.sort();
+        assert_eq!(symbols, ["DUSDT", "EUSDT"]);
+    }
+
+    #[test]
+    fn an_unreadable_answer_is_a_malformed_provider_error() {
+        let rig = spot_rig("<html>");
+        let failure = tickers(&rig, Market::Spot).expect_err("fails");
+        assert!(
+            matches!(failure.kind, ErrorKind::Malformed(_)),
+            "{failure:?}"
+        );
+    }
+}
