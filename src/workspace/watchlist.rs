@@ -235,7 +235,11 @@ impl ChartWorkspace {
             .set_sidebar_demand(self.id, Vec::new(), false);
     }
 
-    fn apply_watchlist_actions(&mut self, actions: Vec<WatchlistAction>, ctx: &egui::Context) {
+    pub(super) fn apply_watchlist_actions(
+        &mut self,
+        actions: Vec<WatchlistAction>,
+        ctx: &egui::Context,
+    ) {
         let mut opens: Vec<(bool, WatchlistInstrument)> = Vec::new();
         {
             let mut store = lock(&self.watchlist);

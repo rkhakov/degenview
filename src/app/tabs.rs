@@ -100,6 +100,7 @@ pub(super) fn show_tab(
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
+            workspace.set_screener(&env.screener);
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_link_host(env.tabs.links());
             let actions = workspace.ui(ui, &env.paper_host);

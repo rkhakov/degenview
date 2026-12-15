@@ -24476,3 +24476,11 @@ msgstr "没有成交额高于此值的市场"
 #: src/ui/screener/mod.rs
 msgid "Lower the minimum volume to see more."
 msgstr "调低最低成交额即可查看更多。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "显示筛选器"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "隐藏筛选器"

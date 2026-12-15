@@ -79,7 +79,7 @@ impl Rig {
     fn type_volume(&mut self, text: &str) {
         self.screen
             .ctx
-            .memory_mut(|memory| memory.request_focus(volume_field_id()));
+            .memory_mut(|memory| memory.request_focus(volume_field_id(self.state.id)));
         self.frame(Vec::new());
         self.frame(vec![
             Event::Key {
@@ -106,7 +106,7 @@ fn a_row_click_opens_its_market() {
     let row = rig
         .screen
         .ctx
-        .read_response(row_id("BTCUSDT.P"))
+        .read_response(row_id(rig.state.id, "BTCUSDT.P"))
         .expect("the row of the market that moved most is drawn");
     let actions = rig.click(row.rect.center());
     let [ScreenerAction::Open(item)] = actions.as_slice() else {
@@ -139,6 +139,119 @@ fn a_decimal_comma_sets_the_floor() {
     rig.frame(Vec::new());
     rig.type_volume("1,5M");
     assert_eq!(rig.state.min_volume, 1.5e6);
+}
+
+/// Whether the row of `symbol` was drawn in the frame before the last.
+fn drawn(rig: &Rig, symbol: &str) -> bool {
+    rig.screen
+        .ctx
+        .read_response(row_id(rig.state.id, symbol))
+        .is_some()
+}
+
+#[test]
+fn the_list_is_back_at_the_top_once_the_other_market_arrives() {
+    let mut rig = Rig {
+        snapshot: busy(),
+        ..Rig::new()
+    };
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    let top = rig.state.order[0].clone();
+    assert!(drawn(&rig, &top), "the list starts at its top");
+    let over_rows = egui::pos2(200.0, 400.0);
+    rig.frame(vec![Event::PointerMoved(over_rows)]);
+    let wheel = Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -3000.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
+    };
+    for _ in 0..3 {
+        rig.frame(vec![wheel.clone()]);
+    }
+    for _ in 0..10 {
+        rig.frame(Vec::new());
+    }
+    assert!(!drawn(&rig, &top), "the wheel scrolled the first row away");
+
+    let spot = rig
+        .screen
+        .ctx
+        .read_response(rig.state.id.with("market").with(1))
+        .expect("the Spot segment")
+        .rect
+        .center();
+    rig.click(spot);
+    assert_eq!(rig.state.market, Market::Spot);
+    // The spot rows are still on their way: the panel says so, and holds no rows.
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    rig.snapshot = Snapshot {
+        market: Market::Spot,
+        ..busy()
+    };
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    let top = rig.state.order[0].clone();
+    assert!(
+        drawn(&rig, &top),
+        "the other market's list opens at its top, not where the last one was scrolled"
+    );
+}
+
+#[test]
+fn two_panels_keep_their_own_volume_field() {
+    let mut screen = Screen::new(egui::vec2(840.0, 600.0));
+    let mut panels = [
+        ScreenerState::new(Basis::Rolling24h).with_id(Id::unique(("screener", 1))),
+        ScreenerState::new(Basis::Rolling24h).with_id(Id::unique(("screener", 2))),
+    ];
+    let shown = snapshot();
+    let frame = |screen: &mut Screen, panels: &mut [ScreenerState; 2], events| {
+        screen.run(events, |ui| {
+            let halves = [
+                Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(420.0, 600.0)),
+                Rect::from_min_size(egui::pos2(420.0, 0.0), egui::vec2(420.0, 600.0)),
+            ];
+            for (state, half) in panels.iter_mut().zip(halves) {
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(half));
+                show(&mut child, state, &shown, &[], TODAY);
+            }
+        });
+    };
+    frame(&mut screen, &mut panels, Vec::new());
+    let first = volume_field_id(panels[0].id);
+    screen.ctx.memory_mut(|memory| memory.request_focus(first));
+    frame(&mut screen, &mut panels, Vec::new());
+    frame(
+        &mut screen,
+        &mut panels,
+        vec![
+            Event::Key {
+                key: Key::A,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::COMMAND,
+            },
+            Event::Text("1B".to_owned()),
+        ],
+    );
+    frame(&mut screen, &mut panels, Vec::new());
+    assert_eq!(
+        panels[0].min_volume, 1e9,
+        "the field typed in sets its floor"
+    );
+    assert_eq!(
+        panels[1].volume_text, "50M",
+        "the other tab's field is untouched"
+    );
+    assert_eq!(panels[1].min_volume, 50e6);
 }
 
 /// A busy market: forty pairs, rising and falling, one without a change.
@@ -268,7 +381,7 @@ fn gallery_of_the_row_menu() {
         let row = rig
             .screen
             .ctx
-            .read_response(row_id("BTCUSDT.P"))
+            .read_response(row_id(rig.state.id, "BTCUSDT.P"))
             .expect("drawn")
             .rect;
         let at = row.left_center() + egui::vec2(60.0, 0.0);
