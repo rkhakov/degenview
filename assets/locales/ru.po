@@ -28838,6 +28838,11 @@ msgid "Trades"
 msgstr "Сделки"
 
 #: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "Столбцы"
+
+#: src/ui/screener/mod.rs
 msgid "Close screener"
 msgstr "Закрыть скринер"
 

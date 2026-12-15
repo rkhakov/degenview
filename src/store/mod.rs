@@ -36,6 +36,7 @@ pub(crate) mod other_writer;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
+pub mod screener;
 pub mod script_settings;
 pub mod scripts;
 pub mod sync;

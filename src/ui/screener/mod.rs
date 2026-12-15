@@ -45,8 +45,8 @@ const COUNT_SAMPLE: &str = "888.88M";
 /// The volume field's text room: enough for "999.5M" without scrolling.
 const VOLUME_FIELD_SAMPLE: &str = "999.5M";
 
-/// What the panel remembers between frames. Nothing of it is saved: a panel opens on these
-/// defaults.
+/// What the panel remembers between frames. Nothing of it is saved but [`Self::hidden`], which
+/// the workspace reads and writes as one app setting: a panel opens on these defaults.
 pub struct ScreenerState {
     pub market: Market,
     pub basis: Basis,
@@ -56,6 +56,9 @@ pub struct ScreenerState {
     /// when it reads as a volume.
     pub volume_text: String,
     pub sort: Sort,
+    /// The columns left out, in the table's order; never [`Column::Ticker`]. The sort may be by
+    /// one of them.
+    pub hidden: Vec<Column>,
     /// The symbols in the order last shown, kept while the pointer is over the rows.
     order: Vec<String>,
     /// What every id of the panel is made from, so the panels of two tabs keep their own
@@ -74,6 +77,7 @@ impl ScreenerState {
             min_volume: 50e6,
             volume_text: "50M".to_owned(),
             sort: Sort::default(),
+            hidden: Vec::new(),
             order: Vec::new(),
             id: Id::unique("screener"),
             scroll_to_top: false,
@@ -99,6 +103,8 @@ pub enum ScreenerAction {
         list: EntryId,
         item: WatchlistInstrument,
     },
+    /// The columns to leave out from now on, in every tab: the whole set, in the table's order.
+    SetHiddenColumns(Vec<Column>),
 }
 
 /// The market a row stands for: Binance's, under the name the symbol picker gives it.
@@ -114,6 +120,10 @@ fn volume_field_id(panel: Id) -> Id {
     panel.with("min-volume")
 }
 
+fn columns_button_id(panel: Id) -> Id {
+    panel.with("columns")
+}
+
 /// Draws the panel. `today` is the UTC day (days since the epoch) the change is measured in.
 pub fn show(
     ui: &mut Ui,
@@ -126,10 +136,10 @@ pub fn show(
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     title_row(ui, &mut actions);
     // A changed control reorders at once, even under the pointer.
-    let mut changed = controls(ui, state);
+    let mut changed = controls(ui, state, &mut actions);
     kit::panel_divider(ui);
 
-    let columns = Columns::measure(ui);
+    let columns = Columns::measure(ui, &state.hidden);
     changed |= column_header(ui, state, &columns);
     state.scroll_to_top |= changed;
 
@@ -244,8 +254,9 @@ fn title_row(ui: &mut Ui, actions: &mut Vec<ScreenerAction>) {
 }
 
 /// The market, the change's basis and the volume floor, flowing onto a second row where the
-/// panel is too narrow for them side by side. Returns whether one of them changed.
-fn controls(ui: &mut Ui, state: &mut ScreenerState) -> bool {
+/// panel is too narrow for them side by side, and the columns' gear at the right. Returns whether
+/// one that orders or filters the rows changed.
+fn controls(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAction>) -> bool {
     let mut changed = false;
     egui::Frame::NONE
         .inner_margin(egui::Margin {
@@ -276,6 +287,7 @@ fn controls(ui: &mut Ui, state: &mut ScreenerState) -> bool {
                     state.basis = basis;
                 }
                 changed |= volume_floor(ui, state);
+                columns_button(ui, state, actions);
             });
         });
     changed
@@ -354,35 +366,74 @@ fn volume_floor(ui: &mut Ui, state: &mut ScreenerState) -> bool {
     changed
 }
 
-/// The narrowest the panel can be and still show every column and a coin's name: the width to
-/// dock it at, at least. Measured from the words of the language in use.
-pub fn minimum_width(ui: &Ui) -> f32 {
-    let columns = Columns::measure(ui);
-    MARGIN
-        + style::MIN_NAME_WIDTH
-        + COLUMN_GAP
-        + columns.price
-        + COLUMN_GAP
-        + columns.change
-        + COLUMN_GAP
-        + columns.trades
-        + COLUMN_GAP
-        + columns.volume
-        + MARGIN
-        + SCROLL_BAR
+/// The gear at the right end of the controls, and its menu: a checked row per column that can be
+/// hidden. A click shows or hides the column at once and leaves the menu open for the next one.
+fn columns_button(ui: &mut Ui, state: &mut ScreenerState, actions: &mut Vec<ScreenerAction>) {
+    const SIZE: f32 = 26.0;
+    // Pushed to the row's right end; onto a row of its own, at its right, where none is left.
+    let room = ui.available_size_before_wrap().x;
+    let width = if room >= SIZE {
+        room
+    } else {
+        ui.max_rect().width()
+    };
+    ui.allocate_ui_with_layout(
+        vec2(width, outline::HEIGHT),
+        Layout::right_to_left(Align::Center),
+        |ui| {
+            let response = icons::button_with_id(
+                ui,
+                columns_button_id(state.id),
+                Icon::Gear,
+                SIZE,
+                theme::text_secondary(),
+                tr_c!("screener columns", "Columns"),
+            );
+            let labels = Column::HIDEABLE.map(title);
+            kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_END, &labels, |ui| {
+                for column in Column::HIDEABLE {
+                    let shown = !state.hidden.contains(&column);
+                    let row = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: shown,
+                            ..kit::MenuRow::new(title(column))
+                        },
+                    );
+                    if row.clicked() {
+                        state.hidden = Column::HIDEABLE
+                            .into_iter()
+                            .filter(|&other| {
+                                if other == column {
+                                    shown
+                                } else {
+                                    state.hidden.contains(&other)
+                                }
+                            })
+                            .collect();
+                        actions.push(ScreenerAction::SetHiddenColumns(state.hidden.clone()));
+                    }
+                }
+            });
+        },
+    );
 }
 
-/// The room of the figure columns: what their widest figure needs, or their title where it is
-/// wider.
+/// The narrowest the panel can be and still show a coin's name and every column but `hidden`:
+/// the width to dock it at, at least. Measured from the words of the language in use.
+pub fn minimum_width(ui: &Ui, hidden: &[Column]) -> f32 {
+    let columns = Columns::measure(ui, hidden);
+    MARGIN + style::MIN_NAME_WIDTH + columns.figures_width() + MARGIN + SCROLL_BAR
+}
+
+/// The figure columns shown, left to right, each with its room: what its widest figure needs, or
+/// its title where that is wider.
 struct Columns {
-    price: f32,
-    change: f32,
-    trades: f32,
-    volume: f32,
+    shown: Vec<(Column, f32)>,
 }
 
 impl Columns {
-    fn measure(ui: &Ui) -> Self {
+    fn measure(ui: &Ui, hidden: &[Column]) -> Self {
         let width = |text: &str, size: f32, weight: f32| {
             kit::galley(ui, text, size, weight, Color32::PLACEHOLDER, f32::INFINITY)
                 .size()
@@ -398,37 +449,44 @@ impl Columns {
                 weight,
             ))
         };
-        Self {
-            price: room(Column::Price, "↓", PRICE_SAMPLE, MEDIUM),
-            change: room(
-                Column::Change,
-                ChangeSort::MovedMost.symbol(),
-                CHANGE_SAMPLE,
-                MEDIUM,
-            ),
-            trades: room(Column::Trades, "↓", COUNT_SAMPLE, REGULAR),
-            volume: room(Column::Volume, "↓", COUNT_SAMPLE, REGULAR),
-        }
+        let shown = Column::HIDEABLE
+            .into_iter()
+            .filter(|column| !hidden.contains(column))
+            .map(|column| {
+                let width = match column {
+                    Column::Price => room(column, "↓", PRICE_SAMPLE, MEDIUM),
+                    Column::Change => room(
+                        column,
+                        ChangeSort::MovedMost.symbol(),
+                        CHANGE_SAMPLE,
+                        MEDIUM,
+                    ),
+                    Column::Trades | Column::Volume | Column::Ticker => {
+                        room(column, "↓", COUNT_SAMPLE, REGULAR)
+                    }
+                };
+                (column, width)
+            })
+            .collect();
+        Self { shown }
     }
 
-    /// The right edge of each figure column in `rect`, the price's first, and where the name
-    /// must end.
-    fn edges(&self, rect: Rect) -> ([(Column, f32); 4], f32) {
-        let gap = COLUMN_GAP;
-        let volume = rect.right() - MARGIN;
-        let trades = volume - self.volume - gap;
-        let change = trades - self.trades - gap;
-        let price = change - self.change - gap;
-        let name_end = price - self.price - gap;
-        (
-            [
-                (Column::Price, price),
-                (Column::Change, change),
-                (Column::Trades, trades),
-                (Column::Volume, volume),
-            ],
-            name_end,
-        )
+    /// The room every figure column shown takes, the gap before each included.
+    fn figures_width(&self) -> f32 {
+        self.shown.iter().map(|(_, width)| COLUMN_GAP + width).sum()
+    }
+
+    /// Each figure column shown with its room and its right edge in `rect`, left to right, and
+    /// where the name must end.
+    fn edges(&self, rect: Rect) -> (Vec<(Column, f32, f32)>, f32) {
+        let mut right = rect.right() - MARGIN;
+        let mut edges = Vec::with_capacity(self.shown.len());
+        for &(column, width) in self.shown.iter().rev() {
+            edges.push((column, width, right));
+            right -= width + COLUMN_GAP;
+        }
+        edges.reverse();
+        (edges, right)
     }
 }
 
@@ -464,7 +522,7 @@ fn sort_mark(sort: Sort, column: Column) -> Option<&'static str> {
     }
 }
 
-/// The column titles; a click sorts by one. Returns whether the sort changed.
+/// The titles of the columns shown; a click sorts by one. Returns whether the sort changed.
 fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> bool {
     let (mut rect, _) = ui.allocate_exact_size(
         vec2(ui.available_width(), COLUMN_HEADER_HEIGHT),
@@ -481,40 +539,11 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
     titles.extend(
         edges
             .iter()
-            .map(|&(column, right)| (column, right, egui::Align2::RIGHT_CENTER)),
+            .map(|&(column, _, right)| (column, right, egui::Align2::RIGHT_CENTER)),
     );
     let mut clicked = None;
     for (column, x, align) in titles {
-        let mark = sort_mark(state.sort, column);
-        let color = if mark.is_some() {
-            theme::text_primary()
-        } else {
-            theme::text_tertiary()
-        };
-        let text = match mark {
-            Some(mark) => format!("{} {mark}", title(column)),
-            None => title(column).to_owned(),
-        };
-        let galley = kit::galley(ui, &text, size::CAPTION, MEDIUM, color, f32::INFINITY);
-        let left = match align {
-            egui::Align2::RIGHT_CENTER => x - galley.size().x,
-            _ => x,
-        };
-        let hit = Rect::from_min_size(pos2(left, rect.top()), vec2(galley.size().x, rect.height()))
-            .expand2(vec2(3.0, 0.0));
-        ui.painter().galley(
-            pos2(left, rect.center().y - galley.size().y / 2.0),
-            galley,
-            color,
-        );
-        let response = ui
-            .interact(
-                hit,
-                state.id.with("column").with(format!("{column:?}")),
-                Sense::click(),
-            )
-            .on_hover_cursor(CursorIcon::PointingHand);
-        let response = crate::ui::accessibility::label(response, title(column));
+        let response = column_title(ui, state, rect, column, x, align);
         let response = match state.sort {
             Sort::Change(mode) if column == Column::Change => {
                 response.on_hover_text(change_sort_name(mode))
@@ -537,6 +566,48 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
         }
         None => false,
     }
+}
+
+/// One column's title in the header `rect`, with the sort's mark where the rows are sorted by
+/// it, at `x` (its left or right edge, as `align` says). Returns what the pointer does to it.
+fn column_title(
+    ui: &Ui,
+    state: &ScreenerState,
+    rect: Rect,
+    column: Column,
+    x: f32,
+    align: egui::Align2,
+) -> egui::Response {
+    let mark = sort_mark(state.sort, column);
+    let color = if mark.is_some() {
+        theme::text_primary()
+    } else {
+        theme::text_tertiary()
+    };
+    let text = match mark {
+        Some(mark) => format!("{} {mark}", title(column)),
+        None => title(column).to_owned(),
+    };
+    let galley = kit::galley(ui, &text, size::CAPTION, MEDIUM, color, f32::INFINITY);
+    let left = match align {
+        egui::Align2::RIGHT_CENTER => x - galley.size().x,
+        _ => x,
+    };
+    let hit = Rect::from_min_size(pos2(left, rect.top()), vec2(galley.size().x, rect.height()))
+        .expand2(vec2(3.0, 0.0));
+    ui.painter().galley(
+        pos2(left, rect.center().y - galley.size().y / 2.0),
+        galley,
+        color,
+    );
+    let response = ui
+        .interact(
+            hit,
+            state.id.with("column").with(format!("{column:?}")),
+            Sense::click(),
+        )
+        .on_hover_cursor(CursorIcon::PointingHand);
+    crate::ui::accessibility::label(response, title(column))
 }
 
 /// The rows of the panel `panel`, scrolling; back at the top when `to_top` (a control changed
@@ -601,39 +672,26 @@ fn paint_row(ui: &Ui, rect: Rect, row: &Row, columns: &Columns, hovered: bool) {
             Color32::PLACEHOLDER,
         );
     };
-    for (column, right) in edges {
-        let (text, color, weight, width) = match column {
+    for (column, width, right) in edges {
+        let (text, color, weight) = match column {
             Column::Price => (
                 market_price_text(DataSource::Binance, &ticker.symbol, ticker.last),
                 theme::text_primary(),
                 MEDIUM,
-                columns.price,
             ),
             Column::Change => match row.change_percent {
-                Some(percent) => (
-                    format!("{percent:+.2}%"),
-                    change_color(percent),
-                    MEDIUM,
-                    columns.change,
-                ),
-                None => (
-                    "—".to_owned(),
-                    theme::text_tertiary(),
-                    REGULAR,
-                    columns.change,
-                ),
+                Some(percent) => (format!("{percent:+.2}%"), change_color(percent), MEDIUM),
+                None => ("—".to_owned(), theme::text_tertiary(), REGULAR),
             },
             Column::Trades => (
                 compact_number(ticker.trades as f64),
                 theme::text_secondary(),
                 REGULAR,
-                columns.trades,
             ),
             Column::Volume | Column::Ticker => (
                 compact_number(ticker.quote_volume),
                 theme::text_secondary(),
                 REGULAR,
-                columns.volume,
             ),
         };
         put(
