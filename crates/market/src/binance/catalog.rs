@@ -45,7 +45,7 @@ impl Binance {
         Ok(step_of(&pairs, pair))
     }
 
-    fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
+    pub(super) fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
         // Spot's whole list weighs 20, the futures API's 1.
         let weight = if endpoints.listing == Listing::BINANCE_PERPETUAL {
             1
@@ -113,15 +113,15 @@ fn matching_pairs(pairs: &[Pair], needle: &str, market: Market) -> Vec<SearchRes
 /// One tradable market from `exchangeInfo`: all the search needs of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Pair {
-    symbol: String,
-    base: String,
-    quote: String,
+    pub(super) symbol: String,
+    pub(super) base: String,
+    pub(super) quote: String,
     /// The smallest step the price moves in, as written.
     #[serde(default)]
     tick: Option<String>,
     /// Set for a perpetual of a stock, fund, commodity or currency, not of a coin.
     #[serde(default)]
-    traditional: Option<TraditionalAsset>,
+    pub(super) traditional: Option<TraditionalAsset>,
 }
 
 /// What a `TRADIFI_PERPETUAL` of `base` is. `underlyingType` `EQUITY` is a US listing, whose

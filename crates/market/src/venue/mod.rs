@@ -18,6 +18,7 @@ pub mod info;
 pub mod options;
 pub(crate) mod prediction;
 pub mod quotes;
+pub mod screener;
 pub mod search;
 pub mod socket;
 pub mod streams;

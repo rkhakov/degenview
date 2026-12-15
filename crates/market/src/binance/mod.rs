@@ -11,6 +11,7 @@ mod endpoints;
 mod klines;
 mod liquidations;
 mod quotes;
+mod screener;
 mod taker_flow;
 
 use super::catalog::Catalog;
