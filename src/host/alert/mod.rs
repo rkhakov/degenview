@@ -15,8 +15,8 @@ use crate::model::alert::notification::{
     price_alert_content, suppressed,
 };
 use crate::model::alert::{
-    AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertTriggerEvent,
-    FxRates, MarketQuote, PriceUnit,
+    AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertRuntimeOwner,
+    AlertTriggerEvent, FxRates, MarketQuote, PriceUnit,
 };
 use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
@@ -112,10 +112,16 @@ impl AlertHost {
             .collect()
     }
 
+    /// Takes the runtime's health, which changes every second (the heartbeat, the quotes' times).
+    /// Only the agent's needs writing at once: the app reads it from the store to tell whether
+    /// the agent is alive (`agent_heartbeat_is_fresh`). The app's own is read by nobody else, so it
+    /// is written with the next real change; writing the whole snapshot each second for it took
+    /// 20 to 100 ms on the app's thread on Windows, and the charts stuttered once a second.
     pub fn update_health(&mut self, health: AlertRuntimeHealth) {
         if self.engine.snapshot().health != health {
+            let others_read_it = health.owner == AlertRuntimeOwner::Agent;
             self.engine.replace_health(health);
-            self.dirty = true;
+            self.dirty |= others_read_it;
         }
     }
 
@@ -402,6 +408,40 @@ mod tests {
         assert_eq!(store.last_seen_at(), Some(now_ms));
         host.save_if_dirty(&store);
         assert!(store.load_alert_snapshot().expect("load").is_none());
+    }
+
+    fn heartbeat(owner: AlertRuntimeOwner, at: i64) -> AlertRuntimeHealth {
+        AlertRuntimeHealth {
+            owner,
+            heartbeat_ms: Some(at),
+            ..AlertRuntimeHealth::default()
+        }
+    }
+
+    #[test]
+    fn the_apps_own_heartbeat_is_kept_without_a_write_each_second() {
+        let store = Store::open_in_memory().expect("open");
+        let mut host = AlertHost::load(&store, 1_000);
+        for second in 1..=5 {
+            host.update_health(heartbeat(AlertRuntimeOwner::App, second * 1_000));
+            host.save_if_dirty(&store);
+        }
+        assert_eq!(host.health().heartbeat_ms, Some(5_000), "fresh in memory");
+        assert!(
+            store.load_alert_snapshot().expect("load").is_none(),
+            "nothing was written for it"
+        );
+    }
+
+    #[test]
+    fn the_agents_heartbeat_is_written_for_the_app_to_read() {
+        let store = Store::open_in_memory().expect("open");
+        let mut host = AlertHost::load(&store, 1_000);
+        host.update_health(heartbeat(AlertRuntimeOwner::Agent, 2_000));
+        host.save_if_dirty(&store);
+        let saved = store.load_alert_snapshot().expect("load").expect("written");
+        assert_eq!(saved.health.heartbeat_ms, Some(2_000));
+        assert!(runtime::agent_heartbeat_is_fresh(&saved.health, 3_000));
     }
 
     #[test]

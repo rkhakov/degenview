@@ -18,6 +18,10 @@
   the login item). Script alerts: the scripts `PineWorker` runs, in the process that holds the Pine
   lease. A new alert engine on a thread of its own holds one the same way. Windows and Linux have
   nothing to hold (`Activity::begin` does nothing).
+- The runtime's health changes every second (heartbeat, quote times). Only the agent's is written
+  at once (`AlertHost::update_health`): the app reads it to tell whether the agent is alive. The
+  app's own rides along with the next real change; rewriting the whole snapshot each second on the
+  app's thread cost 20 to 100 ms on Windows and made the charts stutter once a second.
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - **The agent outlives an update.** It is a separate login-item process: replacing the bundle
