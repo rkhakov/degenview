@@ -16,7 +16,7 @@ use crate::model::alert::notification::{
 };
 use crate::model::alert::{
     AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertRuntimeOwner,
-    AlertTriggerEvent, FxRates, MarketQuote, PriceUnit,
+    AlertTriggerEvent, FxRates, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
@@ -27,6 +27,7 @@ use crate::service::sound::Sounder;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::service::webhook::delivery::{self, Mode, UreqTransport};
 use crate::store::{SharedStore, Store};
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -296,6 +297,7 @@ impl AlertHost {
         rates: &FxRates,
         now_ms: i64,
     ) -> Vec<AlertTriggerEvent> {
+        let marks = self.crossing_marks();
         let mut events = Vec::new();
         for asset in self.engine.active_assets() {
             let source = asset.source();
@@ -339,10 +341,22 @@ impl AlertHost {
                 events.extend(self.engine.process(&market, None, Some(unit)));
             }
         }
-        if !events.is_empty() {
+        // What fired, and an alert re-armed or its price gone to the other side of the target, has
+        // to outlive a quit, a crash or a hand-over to the agent: the next run judges crossings
+        // from it. Plain quotes on the same side are not worth a write each.
+        if !events.is_empty() || self.crossing_marks() != marks {
             self.dirty = true;
         }
         events
+    }
+
+    fn crossing_marks(&self) -> Vec<(bool, Option<Ordering>)> {
+        self.engine
+            .snapshot()
+            .alerts
+            .iter()
+            .map(PriceAlert::crossing_mark)
+            .collect()
     }
 
     /// Delivers the in-app/macOS notification for every trigger that is owed one, then records the
@@ -613,6 +627,84 @@ mod tests {
         book.apply(std::collections::HashMap::from([(key, quote)]));
         let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
         assert_eq!(events.len(), 1);
+    }
+
+    /// A repeating alert fired, the price went back under it, and the app closed before anything
+    /// else was saved: the next run must still know it is armed, or the next crossing is missed.
+    /// The events each of `prices` fires, one quote a second, the last one in a new run of the host
+    /// that knows only what the one before it saved.
+    fn fired_across_a_restart(
+        condition: crate::model::alert::AlertCondition,
+        baseline: f64,
+        prices: &[f64],
+    ) -> Vec<usize> {
+        use crate::model::alert::{AlertAsset, AlertFrequency, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let instrument = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let key = instrument.key();
+        let mut alert = PriceAlert::new(
+            AlertAsset::new(instrument, "BTCUSDT", "BTCUSDT"),
+            condition,
+            now_ms,
+        );
+        alert.frequency = AlertFrequency::EveryTime;
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(baseline),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let mut host = AlertHost::load(&store, now_ms);
+        host.drain_commands(&store, now_ms);
+
+        let mut at = now_ms;
+        let mut fired = Vec::new();
+        for (index, price) in prices.iter().enumerate() {
+            at += 1_000;
+            if index + 1 == prices.len() {
+                host = AlertHost::load(&store, at);
+            }
+            let book = WatchlistQuoteBook::default();
+            let quote = WatchlistQuote {
+                last: Some(*price),
+                timestamp_ms: Some(at),
+                ..WatchlistQuote::default()
+            };
+            book.apply(std::collections::HashMap::from([(key.clone(), quote)]));
+            let events = host.evaluate_from_book_with_rates(&book, &Default::default(), at);
+            host.save_if_dirty(&store);
+            fired.push(events.len());
+        }
+        fired
+    }
+
+    #[test]
+    fn a_price_back_across_the_target_is_kept_for_the_next_run() {
+        use crate::model::alert::AlertCondition;
+
+        let above = AlertCondition::CrossesAbove { target: 100.0 };
+        assert_eq!(
+            fired_across_a_restart(above, 90.0, &[110.0, 95.0, 105.0]),
+            [1, 0, 1]
+        );
+        // Watched both ways, a price that reached the target and went on is silent, yet the next
+        // run must know which side it left for.
+        let either = || AlertCondition::Crosses { target: 100.0 };
+        assert_eq!(
+            fired_across_a_restart(either(), 90.0, &[100.0, 110.0, 95.0]),
+            [1, 0, 1]
+        );
+        assert_eq!(
+            fired_across_a_restart(either(), 110.0, &[100.0, 90.0, 105.0]),
+            [1, 0, 1]
+        );
     }
 
     /// Yahoo's futures are 10 minutes late, its currency pairs are not.
