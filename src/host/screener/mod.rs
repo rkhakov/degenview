@@ -5,7 +5,7 @@
 
 use crate::clock::now_ms;
 use crate::model::screener::Basis;
-use crate::service::screener::{self, Fetch, Lease, ScreenerFeed, State};
+use crate::service::screener::{self, Fetch, Lease, Lookup, ScreenerFeed, State};
 pub use crate::service::screener::{Snapshot, Want};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
@@ -27,8 +27,9 @@ pub struct ScreenerHost {
 }
 
 struct Inner {
-    /// What fetches a market's tickers: Binance, or a fake in tests.
+    /// What fetches a market's tickers and a pair's reference: Binance, or fakes in tests.
     fetch: Fetch,
+    lookup: Lookup,
     spot: Slot,
     perpetual: Slot,
 }
@@ -71,15 +72,16 @@ impl Wants {
 
 impl Default for ScreenerHost {
     fn default() -> Self {
-        Self::with_fetch(screener::binance())
+        Self::with_sources(screener::binance(), screener::binance_reference())
     }
 }
 
 impl ScreenerHost {
-    fn with_fetch(fetch: Fetch) -> Self {
+    fn with_sources(fetch: Fetch, lookup: Lookup) -> Self {
         Self {
             inner: Arc::new(Mutex::new(Inner {
                 fetch,
+                lookup,
                 spot: Slot::default(),
                 perpetual: Slot::default(),
             })),
@@ -92,6 +94,7 @@ impl ScreenerHost {
     pub fn watch(&self, ctx: &egui::Context, want: Want) -> Snapshot {
         let mut inner = lock(&self.inner);
         let fetch = Arc::clone(&inner.fetch);
+        let lookup = Arc::clone(&inner.lookup);
         let slot = match want.market {
             Market::Spot => &mut inner.spot,
             Market::Perpetual => &mut inner.perpetual,
@@ -104,8 +107,13 @@ impl ScreenerHost {
         );
         lock(&state).set_want(widest);
         if slot.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
-            let feed =
-                ScreenerFeed::start(Arc::clone(&state), slot.lease.clone(), ctx.into(), fetch);
+            let feed = ScreenerFeed::start(
+                Arc::clone(&state),
+                slot.lease.clone(),
+                ctx.into(),
+                fetch,
+                lookup,
+            );
             slot.feed = Some(feed);
         }
         drop(inner);
@@ -164,7 +172,7 @@ mod tests {
 
     #[test]
     fn two_markets_are_watched_side_by_side() {
-        let host = ScreenerHost::with_fetch(fake());
+        let host = ScreenerHost::with_sources(fake(), Arc::new(|_, _| Ok(None)));
         let ctx = egui::Context::default();
         let spot = want(Market::Spot, Basis::Rolling24h, 50e6);
         let perpetual = want(Market::Perpetual, Basis::Rolling24h, 50e6);
@@ -179,7 +187,7 @@ mod tests {
 
     #[test]
     fn a_snapshot_of_another_market_is_not_shown() {
-        let host = ScreenerHost::with_fetch(fake());
+        let host = ScreenerHost::with_sources(fake(), Arc::new(|_, _| Ok(None)));
         let ctx = egui::Context::default();
         let perpetual = want(Market::Perpetual, Basis::Rolling24h, 50e6);
         wait_until("perpetuals never came", || {
