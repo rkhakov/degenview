@@ -28875,3 +28875,11 @@ msgstr "Нет рынков с объёмом выше порога"
 #: src/ui/screener/mod.rs
 msgid "Lower the minimum volume to see more."
 msgstr "Уменьшите минимальный объём, чтобы увидеть больше."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "Показать скринер"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "Скрыть скринер"

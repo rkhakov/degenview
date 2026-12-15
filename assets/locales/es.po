@@ -27171,3 +27171,11 @@ msgstr "Ningún mercado supera este volumen"
 #: src/ui/screener/mod.rs
 msgid "Lower the minimum volume to see more."
 msgstr "Reduce el volumen mínimo para ver más."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "Mostrar screener"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "Ocultar screener"

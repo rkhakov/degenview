@@ -101,6 +101,7 @@ pub(super) fn show_tab(
             workspace.set_snapshots(&env.snapshots);
             workspace.set_doji(env.doji.host());
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
+            workspace.set_screener(&env.screener);
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_calendar(&env.calendar);
             workspace.set_link_host(env.tabs.links());

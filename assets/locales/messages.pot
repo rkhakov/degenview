@@ -9781,6 +9781,10 @@ msgid "Hide Preview Chart"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
 msgstr ""
 
@@ -19082,6 +19086,10 @@ msgstr ""
 
 #: src/native_bridge.rs
 msgid "Show Previous Tab"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs

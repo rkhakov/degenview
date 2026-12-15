@@ -58,6 +58,12 @@ pub struct ScreenerState {
     pub sort: Sort,
     /// The symbols in the order last shown, kept while the pointer is over the rows.
     order: Vec<String>,
+    /// What every id of the panel is made from, so the panels of two tabs keep their own
+    /// field, menus and scroll.
+    id: Id,
+    /// A control changed the rows: the list goes back to the top when it is next drawn, which
+    /// may be some frames later when the other market's rows are still loading.
+    scroll_to_top: bool,
 }
 
 impl ScreenerState {
@@ -69,7 +75,14 @@ impl ScreenerState {
             volume_text: "50M".to_owned(),
             sort: Sort::default(),
             order: Vec::new(),
+            id: Id::unique("screener"),
+            scroll_to_top: false,
         }
+    }
+
+    /// The panel with its ids made from `id`: each panel on screen at once needs its own.
+    pub fn with_id(self, id: Id) -> Self {
+        Self { id, ..self }
     }
 }
 
@@ -93,12 +106,12 @@ pub fn instrument(ticker: &ScreenerTicker) -> WatchlistInstrument {
     WatchlistInstrument::from_market(DataSource::Binance, &ticker.symbol, &ticker.symbol)
 }
 
-fn row_id(symbol: &str) -> Id {
-    Id::unique("screener-row").with(symbol)
+fn row_id(panel: Id, symbol: &str) -> Id {
+    panel.with("row").with(symbol)
 }
 
-fn volume_field_id() -> Id {
-    Id::unique("screener-min-volume")
+fn volume_field_id(panel: Id) -> Id {
+    panel.with("min-volume")
 }
 
 /// Draws the panel. `today` is the UTC day (days since the epoch) the change is measured in.
@@ -118,6 +131,7 @@ pub fn show(
 
     let columns = Columns::measure(ui);
     changed |= column_header(ui, state, &columns);
+    state.scroll_to_top |= changed;
 
     // Tickers of the market the panel showed before stay out until the new market's arrive.
     let current = snapshot.market == state.market;
@@ -171,7 +185,16 @@ pub fn show(
             tr!("Lower the minimum volume to see more."),
         );
     } else {
-        table(&mut list_ui, &rows, &columns, lists, changed, &mut actions);
+        let top = std::mem::take(&mut state.scroll_to_top);
+        table(
+            &mut list_ui,
+            state.id,
+            &rows,
+            &columns,
+            lists,
+            top,
+            &mut actions,
+        );
     }
 
     if let Some(galley) = footer {
@@ -238,7 +261,7 @@ fn controls(ui: &mut Ui, state: &mut ScreenerState) -> bool {
                     kit::Segment::new(Market::Perpetual, tr!("Futures")),
                     kit::Segment::new(Market::Spot, tr!("Spot")),
                 ];
-                let id = Id::unique("screener-market");
+                let id = state.id.with("market");
                 if let Some(market) = kit::segments(ui, id, &markets, state.market, true) {
                     changed |= market != state.market;
                     state.market = market;
@@ -247,7 +270,7 @@ fn controls(ui: &mut Ui, state: &mut ScreenerState) -> bool {
                     kit::Segment::new(Basis::Rolling24h, tr!("24h")),
                     kit::Segment::new(Basis::UtcDay, tr!("UTC day")),
                 ];
-                let id = Id::unique("screener-basis");
+                let id = state.id.with("basis");
                 if let Some(basis) = kit::segments(ui, id, &bases, state.basis, true) {
                     changed |= basis != state.basis;
                     state.basis = basis;
@@ -290,7 +313,8 @@ fn volume_floor(ui: &mut Ui, state: &mut ScreenerState) -> bool {
             ui.label(label);
             let (well, _) =
                 ui.allocate_exact_size(vec2(field_width, outline::HEIGHT), Sense::hover());
-            let focused = ui.memory(|memory| memory.has_focus(volume_field_id()));
+            let field = volume_field_id(state.id);
+            let focused = ui.memory(|memory| memory.has_focus(field));
             let wash = if focused {
                 outline::Wash::Open
             } else if ui.rect_contains_pointer(well) {
@@ -306,7 +330,7 @@ fn volume_floor(ui: &mut Ui, state: &mut ScreenerState) -> bool {
             );
             let response = kit::plain_field(
                 &mut inner,
-                volume_field_id(),
+                field,
                 &mut state.volume_text,
                 "0",
                 size::SUBHEADLINE + 1.0,
@@ -486,7 +510,7 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
         let response = ui
             .interact(
                 hit,
-                Id::unique("screener-column").with(format!("{column:?}")),
+                state.id.with("column").with(format!("{column:?}")),
                 Sense::click(),
             )
             .on_hover_cursor(CursorIcon::PointingHand);
@@ -515,32 +539,35 @@ fn column_header(ui: &mut Ui, state: &mut ScreenerState, columns: &Columns) -> b
     }
 }
 
-/// The rows, scrolling; back at the top after a control changed their order.
+/// The rows of the panel `panel`, scrolling; back at the top when `to_top` (a control changed
+/// their order or market).
 fn table(
     ui: &mut Ui,
+    panel: Id,
     rows: &[Row],
     columns: &Columns,
     lists: &[Watchlist],
-    changed: bool,
+    to_top: bool,
     actions: &mut Vec<ScreenerAction>,
 ) {
     style::scroll_bars(ui);
     let mut area = egui::ScrollArea::vertical()
-        .id_salt("screener-rows")
+        .id_salt(panel.with("rows"))
         .auto_shrink([false, false]);
-    if changed {
+    if to_top {
         area = area.vertical_scroll_offset(0.0);
     }
     area.show_rows(ui, ROW_HEIGHT, rows.len(), |ui, range| {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         for row in &rows[range] {
-            table_row(ui, row, columns, lists, actions);
+            table_row(ui, panel, row, columns, lists, actions);
         }
     });
 }
 
 fn table_row(
     ui: &mut Ui,
+    panel: Id,
     row: &Row,
     columns: &Columns,
     lists: &[Watchlist],
@@ -548,7 +575,7 @@ fn table_row(
 ) {
     let ticker = &row.ticker;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
-    let response = ui.interact(rect, row_id(&ticker.symbol), Sense::click());
+    let response = ui.interact(rect, row_id(panel, &ticker.symbol), Sense::click());
     let response = crate::ui::accessibility::label(response, &ticker.symbol);
     if ui.is_rect_visible(rect) {
         paint_row(ui, rect, row, columns, response.hovered());
