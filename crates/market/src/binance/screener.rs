@@ -87,7 +87,6 @@ mod tests {
     use super::*;
     use crate::ports::fakes::Rig;
     use crate::ports::http::Error;
-    use std::time::Duration;
 
     const SPOT_INFO: &str = r#"{"symbols":[
         {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},

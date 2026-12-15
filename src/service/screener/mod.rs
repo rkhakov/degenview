@@ -134,10 +134,12 @@ impl Backoff {
         self.not_before_ms = now_ms + wait.as_millis() as i64;
     }
 
-    /// What is left of the wait at `now_ms`, if any.
+    /// What is left of the wait at `now_ms`, if any. Never more than the longest step of the
+    /// ladders, so a clock set back does not stall the feed for the size of the jump.
     fn remaining(&self, now_ms: i64) -> Option<Duration> {
+        let longest = BAN_BACKOFF.iter().chain(&BACKOFF).max().copied()?;
         (now_ms < self.not_before_ms)
-            .then(|| Duration::from_millis((self.not_before_ms - now_ms) as u64))
+            .then(|| Duration::from_millis((self.not_before_ms - now_ms) as u64).min(longest))
     }
 }
 
