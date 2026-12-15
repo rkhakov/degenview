@@ -7,6 +7,7 @@ use crate::ports::http::{Request, Retry};
 use crate::venue::screener::ScreenerTicker;
 use crate::venue::ticker::{json, number};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::grammar::perpetual::join_market;
 use degenview_market_core::{DataSource, Listing};
 use serde_json::Value;
@@ -46,7 +47,11 @@ impl Binance {
             .collect();
         Ok(pairs
             .iter()
-            .filter(|pair| pair.traditional.is_none() && is_dollar_quote(market, &pair.quote))
+            .filter(|pair| {
+                pair.traditional.is_none()
+                    && is_listed_quote(market, &pair.quote)
+                    && !is_dollar_quote(&pair.base)
+            })
             .filter_map(|pair| {
                 let ticker = listed.get(pair.symbol.as_str())?;
                 let last = number(ticker.get("lastPrice"))
@@ -68,8 +73,9 @@ impl Binance {
     }
 }
 
-/// The quotes a screener lists: the dollar ones of each market.
-fn is_dollar_quote(market: Market, quote: &str) -> bool {
+/// The quotes a screener lists: the dollar ones of each market. A pair whose base is itself a
+/// dollar (USDC, USD1, FDUSD, …) is left out by the caller: it only trades one dollar for another.
+fn is_listed_quote(market: Market, quote: &str) -> bool {
     match market {
         Market::Perpetual => matches!(quote, "USDT" | "USDC"),
         Market::Spot => quote == "USDT",
@@ -203,6 +209,58 @@ mod tests {
             .collect();
         symbols.sort();
         assert_eq!(symbols, ["DUSDT", "EUSDT"]);
+    }
+
+    #[test]
+    fn stablecoin_bases_are_left_out() {
+        let rig = Rig::new();
+        rig.http.on(
+            "api/v3/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"USDCUSDT","status":"TRADING","baseAsset":"USDC","quoteAsset":"USDT"},
+                {"symbol":"USD1USDT","status":"TRADING","baseAsset":"USD1","quoteAsset":"USDT"},
+                {"symbol":"FDUSDUSDT","status":"TRADING","baseAsset":"FDUSD","quoteAsset":"USDT"},
+                {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
+        );
+        rig.http.on(
+            "api/v3/ticker/24hr",
+            r#"[
+                {"symbol":"USDCUSDT","lastPrice":"1","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"USD1USDT","lastPrice":"1","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"FDUSDUSDT","lastPrice":"1","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"BTCUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":1}]"#,
+        );
+        let symbols = |market| -> Vec<String> {
+            let mut found: Vec<String> = tickers(&rig, market)
+                .expect("tickers")
+                .into_iter()
+                .map(|ticker| ticker.symbol)
+                .collect();
+            found.sort();
+            found
+        };
+        assert_eq!(symbols(Market::Spot), ["BTCUSDT"]);
+
+        let rig = Rig::new();
+        rig.http.on(
+            "fapi/v1/exchangeInfo",
+            r#"{"symbols":[
+                {"symbol":"USDCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"USDC","quoteAsset":"USDT"},
+                {"symbol":"BTCUSDT","status":"TRADING","contractType":"PERPETUAL","baseAsset":"BTC","quoteAsset":"USDT"}]}"#,
+        );
+        rig.http.on(
+            "fapi/v1/ticker/24hr",
+            r#"[
+                {"symbol":"USDCUSDT","lastPrice":"1","openPrice":"1","quoteVolume":"5","count":1},
+                {"symbol":"BTCUSDT","lastPrice":"2","openPrice":"1","quoteVolume":"5","count":1}]"#,
+        );
+        let mut perpetual: Vec<String> = tickers(&rig, Market::Perpetual)
+            .expect("tickers")
+            .into_iter()
+            .map(|ticker| ticker.symbol)
+            .collect();
+        perpetual.sort();
+        assert_eq!(perpetual, ["BTCUSDT.P"]);
     }
 
     #[test]
