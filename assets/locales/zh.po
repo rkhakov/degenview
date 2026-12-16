@@ -26935,3 +26935,16 @@ msgstr "显示筛选器"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Screener"
 msgstr "隐藏筛选器"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less since UTC midnight, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "隐藏自 UTC 午夜以来成交额（美元）低于此值的市场。可输入 50M、1.5B，输入 0 显示全部。"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
+msgstr "高亮阈值"
+
+#: src/ui/screener/mod.rs
+msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
+msgstr "任一方向涨跌幅达到此百分比的会着色，较小的保持灰色。输入 0 为所有涨跌着色。"

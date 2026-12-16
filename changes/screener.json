@@ -3,13 +3,13 @@
     "kind": "new",
     "rank": 7,
     "text": {
-      "en": "A Binance screener panel lists every coin with its daily change, trades and volume, sorted by the biggest moves in either direction.",
-      "de": "Ein Binance-Screener-Panel listet jede Kryptowährung mit Tagesänderung, Anzahl der Trades und Volumen, sortiert nach den größten Bewegungen in beide Richtungen.",
-      "es": "Un panel Screener de Binance muestra todas las monedas con su variación diaria, número de operaciones y volumen, ordenadas por los mayores movimientos en cualquier dirección.",
-      "hi": "Binance स्क्रीनर पैनल हर कॉइन को उसके दैनिक बदलाव, ट्रेडों की संख्या और वॉल्यूम के साथ दिखाता है, और दोनों दिशाओं की सबसे बड़ी चालों के अनुसार क्रमबद्ध करता है।",
-      "pl": "Panel skanera Binance wyświetla każdą monetę z dzienną zmianą, liczbą transakcji i wolumenem, posortowane według największych ruchów w obu kierunkach.",
-      "ru": "Панель скринера Binance: все монеты с изменением за день, числом сделок и объёмом, с сортировкой по самым сильным движениям в обе стороны.",
-      "zh": "Binance 筛选器面板列出每个币种的日涨跌幅、成交笔数和成交量，并按两个方向上最大的波动排序。"
+      "en": "A Binance screener panel lists every coin with its change, trades and volume over 24 hours or the UTC day, sorted by the biggest moves in either direction, with moves above a threshold you choose highlighted.",
+      "de": "Ein Binance-Screener-Panel listet jede Kryptowährung mit Änderung, Anzahl der Trades und Volumen über 24 Stunden oder den UTC-Tag, sortiert nach den größten Bewegungen in beide Richtungen; Bewegungen über einer wählbaren Schwelle werden hervorgehoben.",
+      "es": "Un panel Screener de Binance muestra todas las monedas con su variación, número de operaciones y volumen en 24 horas o en el día UTC, ordenadas por los mayores movimientos en cualquier dirección, y resalta los movimientos que superan el umbral que elijas.",
+      "hi": "Binance स्क्रीनर पैनल हर कॉइन को 24 घंटे या UTC दिन के बदलाव, ट्रेडों की संख्या और वॉल्यूम के साथ दिखाता है, दोनों दिशाओं की सबसे बड़ी चालों के अनुसार क्रमबद्ध करता है, और आपकी चुनी सीमा से बड़ी चालों को हाइलाइट करता है।",
+      "pl": "Panel skanera Binance wyświetla każdą monetę ze zmianą, liczbą transakcji i wolumenem z 24 godzin lub dnia UTC, posortowane według największych ruchów w obu kierunkach; ruchy powyżej wybranego progu są wyróżnione.",
+      "ru": "Панель скринера Binance: все монеты с изменением, числом сделок и объёмом за 24 часа или за UTC-день, с сортировкой по самым сильным движениям в обе стороны и подсветкой движений больше выбранного порога.",
+      "zh": "Binance 筛选器面板列出每个币种在 24 小时或 UTC 日内的涨跌幅、成交笔数和成交量，按两个方向上最大的波动排序，并高亮超过你所设阈值的波动。"
     }
   }
 ]

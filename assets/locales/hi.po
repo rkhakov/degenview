@@ -27263,3 +27263,16 @@ msgstr "स्क्रीनर दिखाएँ"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Screener"
 msgstr "स्क्रीनर छिपाएँ"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less since UTC midnight, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "UTC आधी रात से इससे कम कारोबार (डॉलर में) वाले मार्केट छिपाता है। 50M, 1.5B लिखें, या सभी के लिए 0।"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
+msgstr "इससे हाइलाइट करें"
+
+#: src/ui/screener/mod.rs
+msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
+msgstr "किसी भी दिशा में कम से कम इतने प्रतिशत की चाल को रंग देता है; छोटी चालें ग्रे रहती हैं। हर चाल को रंगने के लिए 0 लिखें।"
