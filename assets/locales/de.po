@@ -26593,3 +26593,13 @@ msgstr "Hervorheben ab"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "Färbt Bewegungen ab so vielen Prozent in beide Richtungen ein; kleinere bleiben grau. Schreibe 0, um jede Bewegung einzufärben."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "Hintergrund der erweiterten Handelszeiten"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "Färbt die Balken einer Aktie außerhalb der regulären Handelssitzung ein, wenn ihr Chart die erweiterten Handelszeiten zeigt."

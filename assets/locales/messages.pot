@@ -8374,6 +8374,10 @@ msgstr ""
 msgid "Extended hours"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr ""
@@ -22414,6 +22418,12 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs

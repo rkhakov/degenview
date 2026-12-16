@@ -176,6 +176,7 @@ mod tests {
             .add_chart_for(&InstrumentId::new(DataSource::Binance, "XRPUSDT"), &ctx)
             .chart_id;
         let untouched = control.charts[0].chart.appearance();
+        let source_look = workspace.charts[0].chart.appearance();
         // The second chart carries a script and a Kagi type of its own.
         workspace.charts[1].chart.add_pine_instance(
             None,
@@ -220,10 +221,7 @@ mod tests {
         assert_eq!(workspace.charts[1].chart.pine_instances().len(), 1);
         assert!(workspace.is_dirty(), "the layout notices the new look");
         // The source chart and the other workspace are untouched.
-        assert_eq!(
-            workspace.charts[0].chart.appearance().bullish,
-            crate::model::ChartAppearance::default().bullish
-        );
+        assert_eq!(workspace.charts[0].chart.appearance(), source_look);
         assert_eq!(control.charts[0].chart.appearance(), untouched);
         assert_eq!(control.charts[0].id, other);
 
