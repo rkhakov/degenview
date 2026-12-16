@@ -100,6 +100,27 @@ fn the_countdown_is_written_only_when_it_is_not_the_default() {
 }
 
 #[test]
+fn session_tints_are_written_only_when_changed_and_default_to_shown() {
+    let key = |canvas: ChartCanvas| {
+        serde_json::to_value(canvas)
+            .expect("serialize")
+            .get("sessions")
+            .cloned()
+    };
+    assert_eq!(key(ChartCanvas::default()), None);
+    let restored: ChartCanvas = serde_json::from_str("{}").expect("decode");
+    assert!(
+        restored.sessions.visible,
+        "a canvas saved before them tints"
+    );
+    let mut changed = ChartCanvas::default();
+    changed.sessions.pre_market = Some([255, 152, 0, 20]);
+    let written = serde_json::to_value(changed).expect("serialize");
+    let back: ChartCanvas = serde_json::from_value(written).expect("decode");
+    assert_eq!(back.sessions, changed.sessions);
+}
+
+#[test]
 fn event_markers_are_written_only_when_changed_and_default_to_shown() {
     let key = |canvas: ChartCanvas| {
         serde_json::to_value(canvas)

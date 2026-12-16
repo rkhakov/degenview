@@ -16,9 +16,9 @@ use crate::i18n::{tr, tr_n};
 use crate::model::ChartAppearance;
 use crate::model::chart::canvas::{
     BackgroundAppearance, BackgroundMode, ChartCanvas, ChartMargins, LineAppearance,
-    ScaleAppearance, ScaleTextSize, WatermarkAppearance, WatermarkMode,
+    ScaleAppearance, ScaleTextSize, SessionShading, WatermarkAppearance, WatermarkMode,
 };
-use crate::model::chart::kind::LineDash;
+use crate::model::chart::kind::{CandleSettings, ChartStyle, LineDash};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
@@ -204,6 +204,61 @@ const fn grey(value: u8, alpha: u8) -> Option<[u8; 4]> {
     Some([value, value, value, alpha])
 }
 
+/// The look new charts start from until the user stars another template: a near-black page,
+/// lime and red candles on grey wicks, and a stock's pre- and post-market tinted orange and blue
+/// at TradingView's 92 % transparency. Sampled from the user's own chart (2026-12-17).
+fn graphite() -> ChartAppearance {
+    let grid = LineAppearance {
+        color: grey(28, 255),
+        ..LineAppearance::default()
+    };
+    let candles = CandleSettings {
+        up_wick: grey(128, 255),
+        down_wick: grey(128, 255),
+        ..CandleSettings::default()
+    };
+    ChartAppearance {
+        bullish: [50, 205, 50],
+        bearish: [255, 0, 0],
+        style: ChartStyle {
+            candles,
+            hollow: candles,
+            heikin_ashi: candles,
+            ..ChartStyle::default()
+        },
+        canvas: ChartCanvas {
+            background: BackgroundAppearance {
+                mode: BackgroundMode::Solid,
+                solid: grey(15, 255),
+                ..BackgroundAppearance::default()
+            },
+            vertical_grid: grid,
+            horizontal_grid: grid,
+            pane_separator: LineAppearance {
+                color: grey(46, 255),
+                ..LineAppearance::default()
+            },
+            crosshair: LineAppearance {
+                color: grey(156, 255),
+                ..LineAppearance::new(LineDash::Solid)
+            },
+            scales: ScaleAppearance {
+                text_color: grey(184, 255),
+                line_color: grey(15, 255),
+                ..ScaleAppearance::default()
+            },
+            sessions: SessionShading {
+                visible: true,
+                pre_market: Some([255, 152, 0, 20]),
+                post_market: Some([41, 98, 255, 20]),
+                overnight: Some([142, 36, 170, 20]),
+            },
+            ..ChartCanvas::default()
+        },
+        ..ChartAppearance::default()
+    }
+}
+
 fn default_dark() -> ChartAppearance {
     ChartAppearance {
         canvas: ChartCanvas {
@@ -359,9 +414,18 @@ fn presentation() -> ChartAppearance {
     }
 }
 
+/// The preset new charts start from while the user has starred no template.
+pub const STARTER_ID: TemplateId = 6;
+
 /// The presets, in the order the menu lists them. Their ids are small and fixed, below any id
 /// [`new_user_id`] hands out.
-pub const BUILT_INS: [BuiltIn; 5] = [
+pub const BUILT_INS: [BuiltIn; 6] = [
+    BuiltIn {
+        id: STARTER_ID,
+        name: "Graphite",
+        description: "Near black, lime and red candles on grey wicks, and a stock's pre- and post-market tinted.",
+        build: graphite,
+    },
     BuiltIn {
         id: 1,
         name: "Default Dark",

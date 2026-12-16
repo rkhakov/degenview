@@ -353,17 +353,20 @@ mod tests {
 
     #[test]
     fn the_default_chart_template_is_reused_until_it_changes() {
-        use crate::model::chart::template::BUILT_INS;
+        use crate::model::chart::template::{BUILT_INS, STARTER_ID};
         let store = Store::open_in_memory().expect("open");
-        let none = store.default_chart_template_cached();
-        assert_eq!(none.id, None);
-        assert!(Arc::ptr_eq(&none, &store.default_chart_template_cached()));
+        let starter = store.default_chart_template_cached();
+        assert_eq!(starter.id, Some(STARTER_ID));
+        assert!(Arc::ptr_eq(
+            &starter,
+            &store.default_chart_template_cached()
+        ));
 
         store
-            .set_default_chart_template(Some(BUILT_INS[0].id))
+            .set_default_chart_template(Some(BUILT_INS[1].id))
             .expect("write");
         let chosen = store.default_chart_template_cached();
-        assert_eq!(chosen.id, Some(BUILT_INS[0].id));
-        assert_eq!(chosen.look, Some(BUILT_INS[0].appearance()));
+        assert_eq!(chosen.id, Some(BUILT_INS[1].id));
+        assert_eq!(chosen.look, Some(BUILT_INS[1].appearance()));
     }
 }

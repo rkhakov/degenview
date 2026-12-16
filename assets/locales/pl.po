@@ -27368,3 +27368,13 @@ msgstr "Wyróżniaj od"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "Koloruje ruchy o co najmniej tyle procent w dowolną stronę; mniejsze zostają szare. Wpisz 0, aby kolorować każdy ruch."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "Tło handlu poza sesją"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "Zabarwia słupki akcji poza regularną sesją, gdy wykres pokazuje handel poza sesją."
