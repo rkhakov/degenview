@@ -155,7 +155,7 @@ fn parse_klines(listing: Listing, body: &str) -> Result<Vec<Kline>, ProviderErro
     rows.iter().map(|row| parse_row(listing, row)).collect()
 }
 
-fn parse_row(listing: Listing, row: &Value) -> Result<Kline, ProviderError> {
+pub(super) fn parse_row(listing: Listing, row: &Value) -> Result<Kline, ProviderError> {
     let value = |index: usize| -> Result<f64, ProviderError> {
         row.get(index)
             .and_then(Value::as_str)

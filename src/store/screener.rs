@@ -1,13 +1,9 @@
-//! The screener's hidden columns, kept as one `setting` every tab shares.
-
 use super::Store;
 use crate::model::screener::Column;
 
 pub const KEY: &str = "screener.hiddenColumns";
 
 impl Store {
-    /// The columns the screener leaves out, in the table's order; none when nothing was saved or
-    /// the saved value cannot be decoded. The ticker is never among them.
     pub fn screener_hidden_columns(&self) -> Vec<Column> {
         let saved = self.setting::<Vec<Column>>(KEY).unwrap_or_default();
         Column::HIDEABLE
@@ -16,7 +12,6 @@ impl Store {
             .collect()
     }
 
-    /// Saves `hidden`; the ticker, which cannot be hidden, is left out of it.
     pub fn set_screener_hidden_columns(&self, hidden: &[Column]) -> rusqlite::Result<()> {
         let hidden: Vec<Column> = Column::HIDEABLE
             .into_iter()

@@ -16,7 +16,6 @@ fn ticker(symbol: &str, base: &str, last: f64, open_24h: f64, quote_volume: f64)
     }
 }
 
-/// Bitcoin moved most, so it leads the default order.
 fn snapshot() -> Snapshot {
     Snapshot {
         market: Market::Perpetual,
@@ -24,7 +23,7 @@ fn snapshot() -> Snapshot {
             ticker("ETHUSDT.P", "ETH", 3_030.0, 3_000.0, 1e9),
             ticker("BTCUSDT.P", "BTC", 110_000.0, 100_000.0, 2e9),
         ]),
-        references: Arc::default(),
+        days: Arc::default(),
         fetched_at_ms: Some(1_765_800_000_000),
         error: None,
         loading: false,
@@ -75,11 +74,14 @@ impl Rig {
         actions
     }
 
-    /// Replaces the volume field's text with `text`, typed.
     fn type_volume(&mut self, text: &str) {
+        self.type_into(volume_field_id(self.state.id), text);
+    }
+
+    fn type_into(&mut self, field: Id, text: &str) {
         self.screen
             .ctx
-            .memory_mut(|memory| memory.request_focus(volume_field_id(self.state.id)));
+            .memory_mut(|memory| memory.request_focus(field));
         self.frame(Vec::new());
         self.frame(vec![
             Event::Key {
@@ -141,7 +143,19 @@ fn a_decimal_comma_sets_the_floor() {
     assert_eq!(rig.state.min_volume, 1.5e6);
 }
 
-/// Whether the row of `symbol` was drawn in the frame before the last.
+#[test]
+fn the_highlight_threshold_is_typed_and_junk_keeps_the_last() {
+    let mut rig = Rig::new();
+    rig.frame(Vec::new());
+    assert_eq!(rig.state.highlight, 5.0, "moves of 5% stand out at first");
+    let field = highlight_field_id(rig.state.id);
+    rig.type_into(field, "2,5%");
+    assert_eq!(rig.state.highlight, 2.5);
+    rig.type_into(field, "abc");
+    assert_eq!(rig.state.highlight_text, "abc");
+    assert_eq!(rig.state.highlight, 2.5, "junk keeps the last threshold");
+}
+
 fn drawn(rig: &Rig, symbol: &str) -> bool {
     rig.screen
         .ctx
@@ -254,22 +268,17 @@ fn two_panels_keep_their_own_volume_field() {
     assert_eq!(panels[1].min_volume, 50e6);
 }
 
-/// A busy market: forty pairs, rising and falling, one without a change.
 fn busy() -> Snapshot {
     let coins = [
         "BTC", "ETH", "SOL", "1000PEPE", "WIF", "DOGE", "XRP", "BNB", "ADA", "AVAX", "LINK", "SUI",
         "TRX", "TON", "LTC", "NEAR", "APT", "ARB", "OP", "FARTCOIN",
     ];
     let mut tickers = Vec::new();
-    for (index, (coin, quote)) in coins
-        .iter()
-        .flat_map(|coin| [(coin, "USDT"), (coin, "USDC")])
-        .enumerate()
-    {
+    for (index, coin) in coins.iter().enumerate() {
         let swing = ((index * 37) % 41) as f64 - 20.0;
         let last = 0.000_012_3 * 10f64.powi((index % 11) as i32);
         tickers.push(ScreenerTicker {
-            symbol: format!("{coin}{quote}.P"),
+            symbol: format!("{coin}USDT.P"),
             base: (*coin).to_owned(),
             last,
             open_24h: if index == 7 {
@@ -294,7 +303,6 @@ fn rate_limited() -> degenview_market::error::ProviderError {
     )
 }
 
-/// [`minimum_width`] with every column, in the language in use.
 fn narrowest() -> f32 {
     narrowest_without(&[])
 }
@@ -321,21 +329,44 @@ fn gallery_of_the_panel() {
         loading: true,
         ..snapshot()
     };
-    let cases: Vec<(&str, Snapshot, f64)> = vec![
-        ("busy", busy(), 0.0),
-        ("failed", failed, 0.0),
-        ("unavailable", unavailable, 0.0),
-        ("loading", loading, 0.0),
-        ("filtered", busy(), 1e12),
+    let utc_day = {
+        let snapshot = busy();
+        let days = snapshot
+            .tickers
+            .iter()
+            .step_by(2)
+            .map(|ticker| {
+                let stats = crate::model::screener::DayStats {
+                    day: TODAY,
+                    reference: ticker.last / 1.031,
+                    quote_volume: ticker.quote_volume / 3.0,
+                    trades: ticker.trades / 3,
+                    read_at_ms: 0,
+                };
+                (ticker.symbol.clone(), stats)
+            })
+            .collect();
+        Snapshot {
+            days: Arc::new(days),
+            ..snapshot
+        }
+    };
+    let cases: Vec<(&str, Snapshot, f64, Basis)> = vec![
+        ("busy", busy(), 0.0, Basis::Rolling24h),
+        ("utc-day", utc_day, 0.0, Basis::UtcDay),
+        ("failed", failed, 0.0, Basis::Rolling24h),
+        ("unavailable", unavailable, 0.0, Basis::Rolling24h),
+        ("loading", loading, 0.0, Basis::Rolling24h),
+        ("filtered", busy(), 1e12, Basis::Rolling24h),
     ];
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (wide, locale) in [(true, Locale::ENGLISH), (false, Locale::PSEUDO)] {
-            for (name, snapshot, floor) in &cases {
+            for (name, snapshot, floor, basis) in &cases {
                 i18n::with_locale(locale, || {
                     let width = if wide { 420.0 } else { narrowest() };
                     let mut screen = Screen::new(egui::vec2(width, 640.0));
                     theme::apply(&screen.ctx, app_theme);
-                    let mut state = ScreenerState::new(Basis::Rolling24h);
+                    let mut state = ScreenerState::new(*basis);
                     state.min_volume = *floor;
                     let mut last = None;
                     for _ in 0..3 {
@@ -413,7 +444,6 @@ fn gallery_of_the_row_menu() {
 }
 
 impl Rig {
-    /// A frame, and what it painted.
     fn frame_output(&mut self) -> egui::FullOutput {
         let Self {
             screen,
@@ -426,7 +456,6 @@ impl Rig {
         })
     }
 
-    /// The words the panel paints, once it has settled.
     fn words(&mut self) -> Vec<String> {
         for _ in 0..2 {
             self.frame(Vec::new());
@@ -615,7 +644,6 @@ fn gallery_of_the_columns_menu() {
     }
 }
 
-/// [`minimum_width`] without `hidden`, in the language in use.
 fn narrowest_without(hidden: &[Column]) -> f32 {
     let mut screen = Screen::new(egui::vec2(400.0, 400.0));
     let mut width = 0.0;
@@ -623,7 +651,6 @@ fn narrowest_without(hidden: &[Column]) -> f32 {
     width.ceil()
 }
 
-/// Where the open change menu shows `sort`'s row (the last text of that name painted).
 fn sort_row(rig: &mut Rig, sort: ChangeSort) -> Pos2 {
     let output = rig.frame_output();
     let shown = change_sort_name(sort);
