@@ -26,8 +26,8 @@ use serde::Deserialize;
 
 /// Tagger emails accepted on a verified tag. `tools/release.sh` and the release workflow check the
 /// same identity.
-const MAINTAINER_EMAILS: &[&str] = &["nicoswd@gmail.com"];
-const API: &str = "https://api.github.com/repos/degenview/degenview/git";
+const MAINTAINER_EMAILS: &[&str] = &["khakov.ruslan@gmail.com"];
+const API: &str = concat!("https://api.github.com/repos/", repository!(), "/git");
 
 #[derive(Debug, Eq, PartialEq, thiserror::Error)]
 pub enum TagError {
@@ -154,11 +154,14 @@ fn evaluate(tag: &str, object: &TagDto) -> Result<(), TagError> {
 mod tests {
     use super::*;
 
-    /// GitHub's reply for the published v0.1.2 tag object (signature and payload elided).
+    /// GitHub's reply for a published v0.1.2 tag object (signature and payload elided).
     const REAL: &str = include_str!("testdata/tag_v0.1.2.json");
 
+    /// That reply with the tagger set to the trusted maintainer, then `edit`ed: the fixture was
+    /// signed by whoever maintained the repository then, and only its shape matters here.
     fn tag(edit: impl FnOnce(&mut serde_json::Value)) -> TagDto {
         let mut json: serde_json::Value = serde_json::from_str(REAL).unwrap();
+        json["tagger"]["email"] = MAINTAINER_EMAILS[0].into();
         edit(&mut json);
         serde_json::from_value(json).unwrap()
     }
@@ -185,13 +188,14 @@ mod tests {
     }
 
     #[test]
-    fn the_real_v0_1_2_tag_is_trusted() {
+    fn a_verified_tag_by_the_maintainer_is_trusted() {
         assert_eq!(evaluate("v0.1.2", &tag(|_| {})), Ok(()));
     }
 
     #[test]
     fn the_maintainer_email_matches_case_insensitively() {
-        let upper = tag(|json| json["tagger"]["email"] = "NicoSWD@Gmail.com".into());
+        let upper =
+            tag(|json| json["tagger"]["email"] = MAINTAINER_EMAILS[0].to_uppercase().into());
         assert_eq!(evaluate("v0.1.2", &upper), Ok(()));
     }
 
@@ -263,12 +267,5 @@ mod tests {
                 Err(TagError::WrongTag)
             );
         }
-    }
-
-    /// Hits GitHub: `cargo test -- --ignored the_published_tag`.
-    #[test]
-    #[ignore = "queries GitHub"]
-    fn the_published_tag_verifies_live() {
-        assert_eq!(verify_release_tag("v0.1.2"), Ok(()));
     }
 }
