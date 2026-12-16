@@ -1,5 +1,5 @@
 //! Settings ▸ About (Swift `AboutSettingsView`): the app icon, name and version, the license, the
-//! update channel and a copyable build summary, the project links, and the copyright line.
+//! update channel and a copyable build summary, the user guide link, and the copyright line.
 
 use crate::build_info::{BUILD_ID, VERSION};
 use crate::host::update::{Phase, UpdateHost, UpdateView};
@@ -15,8 +15,6 @@ use std::time::{Duration, UNIX_EPOCH};
 
 pub const NAME: &str = "DegenView";
 pub const LICENSE: &str = "GPL-3.0-only";
-pub const REPOSITORY_URL: &str = "https://github.com/degenview/degenview";
-pub const DONATION_URL: &str = crate::ui::window::tab_bar::COFFEE_URL;
 pub const DOCS_URL: &str = crate::ui::window::tab_bar::DOCS_URL;
 
 const MAX_WIDTH: f32 = 480.0;
@@ -181,41 +179,30 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                                 tr!("User guide for every feature"),
                                 DOCS_URL,
                             );
-                            divider(ui);
-                            link_row(
-                                ui,
-                                egui::include_image!("../../../assets/brand/github.svg"),
-                                Color32::from_rgb(24, 23, 23),
-                                "GitHub",
-                                tr!("Source code, issues and releases"),
-                                REPOSITORY_URL,
-                            );
-                            divider(ui);
-                            link_row(
-                                ui,
-                                egui::include_image!("../../../assets/brand/buymeacoffee.png"),
-                                Color32::WHITE,
-                                tr!("Support DegenView"),
-                                tr!("Buy me a coffee. It keeps development going"),
-                                DONATION_URL,
-                            );
                         });
                         ui.add_space(24.0);
-                        let copyright = kit::galley(
-                            ui,
-                            tr!("Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."),
-                            kit::size::CAPTION + 0.5,
-                            kit::REGULAR,
-                            theme::text_tertiary(),
-                            width,
-                        );
-                        let (line, _) =
-                            ui.allocate_exact_size(vec2(width, copyright.size().y), Sense::hover());
-                        ui.painter().galley(
-                            pos2(line.center().x - copyright.size().x / 2.0, line.top()),
-                            copyright,
-                            theme::text_tertiary(),
-                        );
+                        // The original author's notice stays (GPL-3.0 keeps it); the fork's
+                        // maintainer is named beside it, and the license under both.
+                        for text in [
+                            tr!("Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."),
+                            tr!("Licensed under GPL-3.0-only."),
+                        ] {
+                            let galley = kit::galley(
+                                ui,
+                                text,
+                                kit::size::CAPTION + 0.5,
+                                kit::REGULAR,
+                                theme::text_tertiary(),
+                                width,
+                            );
+                            let (line, _) = ui
+                                .allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
+                            ui.painter().galley(
+                                pos2(line.center().x - galley.size().x / 2.0, line.top()),
+                                galley,
+                                theme::text_tertiary(),
+                            );
+                        }
                     },
                 );
             });

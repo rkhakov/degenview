@@ -2691,10 +2691,6 @@ msgstr "BTC खरीद"
 msgid "Buy an asset, or import a ledger."
 msgstr "कोई एसेट खरीदें, या लेजर इंपोर्ट करें।"
 
-#: src/ui/settings/about.rs
-msgid "Buy me a coffee. It keeps development going"
-msgstr "मुझे एक कॉफ़ी पिलाएँ। इससे डेवलपमेंट चलता रहता है"
-
 #: src/ui/trade/order_sheet/form.rs
 msgid "Buy {asset}"
 msgstr "{asset} खरीदें"
@@ -4427,8 +4423,12 @@ msgid "Copy with time"
 msgstr "समय सहित कॉपी करें"
 
 #: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."
-msgstr "कॉपीराइट © 2026 Nico Oelgart। GPL-3.0-only के तहत लाइसेंस प्राप्त।"
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr "कॉपीराइट © 2026 Nico Oelgart, © 2026 Ruslan Khakov।"
+
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
+msgstr "GPL-3.0-only के तहत लाइसेंस प्राप्त।"
 
 #: src/ui/portfolio/empty.rs src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
@@ -5285,10 +5285,6 @@ msgstr "DegenView अप-टू-डेट है"
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "DegenView mark"
 msgstr "DegenView का निशान"
-
-#: src/native_bridge.rs
-msgid "DegenView on GitHub"
-msgstr "GitHub पर DegenView"
 
 #: src/ui/setup/words.rs
 msgid "DegenView reads TradingView’s data only when you choose to import."
@@ -7882,10 +7878,6 @@ msgstr "रुकी है: अधिकतम सीमा इसकी अन
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held to the remote ceiling, and every change waits for your approval."
 msgstr "रिमोट सीमा तक सीमित, और हर बदलाव आपकी मंज़ूरी का इंतज़ार करता है।"
-
-#: src/native_bridge.rs
-msgid "Help supporting this project"
-msgstr "इस प्रोजेक्ट को सहयोग दें"
 
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hex color"
@@ -16378,10 +16370,6 @@ msgstr "स्रोत"
 msgid "Source code"
 msgstr "सोर्स कोड"
 
-#: src/ui/settings/about.rs
-msgid "Source code, issues and releases"
-msgstr "सोर्स कोड, इश्यू और रिलीज़"
-
 #: src/ui/portfolio/transactions.rs
 msgid "Source: {source}"
 msgstr "स्रोत: {source}"
@@ -16894,14 +16882,6 @@ msgstr "सुपरसाइकल"
 #: src/ui/chart/card/table.rs
 msgid "Supertrend flip"
 msgstr "Supertrend फ़्लिप"
-
-#: src/ui/settings/about.rs
-msgid "Support DegenView"
-msgstr "DegenView को सपोर्ट करें"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "Support this project by buying me a coffee"
-msgstr "मुझे एक कॉफ़ी पिलाकर इस प्रोजेक्ट का साथ दें"
 
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Swiss Franc"
@@ -20111,10 +20091,6 @@ msgstr "View से DegenView बैलेंस और ऑर्डर पढ�
 #: src/ui/settings/brokers.rs
 msgid "View only"
 msgstr "सिर्फ़ देखना"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "View project on GitHub"
-msgstr "GitHub पर प्रोजेक्ट देखें"
 
 #: src/ui/portfolio/sheets.rs
 msgid "Viewing"

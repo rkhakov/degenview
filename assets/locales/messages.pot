@@ -3248,10 +3248,6 @@ msgstr ""
 msgid "Buy an asset, or import a ledger."
 msgstr ""
 
-#: src/ui/settings/about.rs
-msgid "Buy me a coffee. It keeps development going"
-msgstr ""
-
 #: src/ui/trade/order_sheet/form.rs
 msgid "Buy {asset}"
 msgstr ""
@@ -5341,10 +5337,6 @@ msgstr ""
 msgid "Copy with time"
 msgstr ""
 
-#: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."
-msgstr ""
-
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
@@ -6450,10 +6442,6 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "DegenView never sees your Alpaca password."
-msgstr ""
-
-#: src/native_bridge.rs
-msgid "DegenView on GitHub"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -9495,10 +9483,6 @@ msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held to the remote ceiling, and every change waits for your approval."
-msgstr ""
-
-#: src/native_bridge.rs
-msgid "Help supporting this project"
 msgstr ""
 
 #: src/ui/kit/color_picker/mod.rs
@@ -19248,10 +19232,6 @@ msgstr ""
 msgid "Source code"
 msgstr ""
 
-#: src/ui/settings/about.rs
-msgid "Source code, issues and releases"
-msgstr ""
-
 #: src/ui/portfolio/transactions.rs
 msgid "Source: {source}"
 msgstr ""
@@ -19823,14 +19803,6 @@ msgstr ""
 
 #: src/ui/chart/card/table.rs
 msgid "Supertrend flip"
-msgstr ""
-
-#: src/ui/settings/about.rs
-msgid "Support DegenView"
-msgstr ""
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "Support this project by buying me a coffee"
 msgstr ""
 
 #: src/model/alert/mod.rs
@@ -23677,10 +23649,6 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "View only"
-msgstr ""
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "View project on GitHub"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -28579,4 +28547,12 @@ msgstr ""
 #: src/ui/settings/brokers.rs
 msgctxt "badge on a broker that only takes customers in the United States"
 msgid "US only"
+msgstr ""
+
+#: src/ui/settings/about.rs
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr ""
+
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
 msgstr ""

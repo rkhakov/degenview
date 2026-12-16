@@ -2797,10 +2797,6 @@ msgstr "BTC-Kauf"
 msgid "Buy an asset, or import a ledger."
 msgstr "Erfasse einen Kauf oder importiere ein Transaktionsverzeichnis."
 
-#: src/ui/settings/about.rs
-msgid "Buy me a coffee. It keeps development going"
-msgstr "Spendier mir einen Kaffee. Das hält die Entwicklung am Laufen"
-
 #: src/ui/trade/order_sheet/form.rs
 msgid "Buy {asset}"
 msgstr "{asset} kaufen"
@@ -4410,8 +4406,12 @@ msgid "Copy with time"
 msgstr "Mit Zeit kopieren"
 
 #: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."
-msgstr "Copyright © 2026 Nico Oelgart. Lizenziert unter GPL-3.0-only."
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
+msgstr "Lizenziert unter GPL-3.0-only."
 
 #: src/ui/portfolio/empty.rs src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
@@ -5213,10 +5213,6 @@ msgstr "DegenView ist aktuell"
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "DegenView mark"
 msgstr "DegenView-Logo"
-
-#: src/native_bridge.rs
-msgid "DegenView on GitHub"
-msgstr "DegenView auf GitHub"
 
 #: src/model/webhook/policy.rs
 msgid "DegenView sets this header itself."
@@ -7427,10 +7423,6 @@ msgstr "Zurückgehalten: Das Maximum erlaubt dies nicht"
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held to the remote ceiling, and every change waits for your approval."
 msgstr "Auf die Remote-Obergrenze beschränkt, und jede Änderung wartet auf deine Freigabe."
-
-#: src/native_bridge.rs
-msgid "Help supporting this project"
-msgstr "Dieses Projekt unterstützen"
 
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hex color"
@@ -15201,10 +15193,6 @@ msgstr "Quelle"
 msgid "Source code"
 msgstr "Quellcode"
 
-#: src/ui/settings/about.rs
-msgid "Source code, issues and releases"
-msgstr "Quellcode, Issues und Releases"
-
 #: src/ui/portfolio/transactions.rs
 msgid "Source: {source}"
 msgstr "Quelle: {source}"
@@ -15697,14 +15685,6 @@ msgstr "Superzyklus"
 #: src/ui/chart/card/table.rs
 msgid "Supertrend flip"
 msgstr "Supertrend-Wechsel"
-
-#: src/ui/settings/about.rs
-msgid "Support DegenView"
-msgstr "DegenView unterstützen"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "Support this project by buying me a coffee"
-msgstr "Dieses Projekt unterstützen und mir einen Kaffee spendieren"
 
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Swiss Franc"
@@ -18680,10 +18660,6 @@ msgstr "Mit „View“ kann DegenView Guthaben und Orders lesen. Mit „Trade“
 #: src/ui/settings/brokers.rs
 msgid "View only"
 msgstr "Nur ansehen"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "View project on GitHub"
-msgstr "Projekt auf GitHub ansehen"
 
 #: src/ui/portfolio/sheets.rs
 msgid "Viewing"
