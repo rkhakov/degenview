@@ -27380,3 +27380,16 @@ msgstr "Pokaż skaner"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Screener"
 msgstr "Ukryj skaner"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less since UTC midnight, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "Ukrywa rynki, które od północy UTC obróciły mniej, w dolarach. Wpisz 50M, 1.5B lub 0, aby pokazać wszystkie."
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
+msgstr "Wyróżniaj od"
+
+#: src/ui/screener/mod.rs
+msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
+msgstr "Koloruje ruchy o co najmniej tyle procent w dowolną stronę; mniejsze zostają szare. Wpisz 0, aby kolorować każdy ruch."

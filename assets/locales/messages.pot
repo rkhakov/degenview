@@ -4320,6 +4320,12 @@ msgstr ""
 msgid "Colour {hex}"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid ""
+"Colours moves of at least this many percent either way; smaller ones stay "
+"grey. Write 0 to colour every move."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Column naming the series"
 msgstr ""
@@ -8771,6 +8777,12 @@ msgstr ""
 msgid ""
 "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
 "0 for all."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less since UTC midnight, in dollars. Write 50M, "
+"1.5B, or 0 for all."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -26340,6 +26352,11 @@ msgstr ""
 #: src/ui/screener/mod.rs
 msgctxt "screener columns"
 msgid "Columns"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs

@@ -1,5 +1,6 @@
 use super::*;
-use degenview_market_core::screener::ScreenerTicker;
+use degenview_market_core::Kline;
+use degenview_market_core::screener::{DayCandle, ScreenerTicker};
 
 const TODAY: i64 = 20_000;
 
@@ -14,7 +15,6 @@ fn ticker(symbol: &str, last: f64, open: f64, volume: f64) -> ScreenerTicker {
     }
 }
 
-/// A ticker whose rolling-24h change is `percent`.
 fn moved(symbol: &str, percent: f64) -> ScreenerTicker {
     ticker(symbol, 100.0 + percent, 100.0, 1e9)
 }
@@ -81,32 +81,148 @@ fn rows_without_change_go_last_in_every_change_mode() {
     }
 }
 
+fn day(day: i64, reference: f64, quote_volume: f64, trades: u64) -> DayStats {
+    DayStats {
+        day,
+        reference,
+        quote_volume,
+        trades,
+        read_at_ms: 0,
+    }
+}
+
 #[test]
-fn a_reference_of_another_day_is_not_used() {
+fn a_day_of_another_date_is_not_used() {
     let t = ticker("A", 110.0, 100.0, 1e9);
-    let old = Reference {
-        day: TODAY - 1,
-        price: 100.0,
-    };
-    assert_eq!(change_percent(&t, Basis::UtcDay, Some(&old), TODAY), None);
-    let fresh = Reference {
-        day: TODAY,
-        price: 100.0,
-    };
-    let got = change_percent(&t, Basis::UtcDay, Some(&fresh), TODAY).unwrap();
-    assert!((got - 10.0).abs() < 1e-9);
-    assert_eq!(change_percent(&t, Basis::UtcDay, None, TODAY), None);
+    let old = day(TODAY - 1, 100.0, 5e6, 10);
+    let row = Row::new(&t, Basis::UtcDay, Some(&old), TODAY);
+    assert_eq!(
+        (row.change_percent, row.quote_volume, row.trades),
+        (None, None, None)
+    );
+    let fresh = day(TODAY, 100.0, 5e6, 10);
+    let row = Row::new(&t, Basis::UtcDay, Some(&fresh), TODAY);
+    assert!((row.change_percent.unwrap() - 10.0).abs() < 1e-9);
+    let row = Row::new(&t, Basis::UtcDay, None, TODAY);
+    assert_eq!(row.change_percent, None);
+}
+
+#[test]
+fn volume_and_trades_follow_the_basis() {
+    let t = ticker("A", 110.0, 100.0, 1e9);
+    let today = day(TODAY, 100.0, 5e6, 10);
+    let rolling = Row::new(&t, Basis::Rolling24h, Some(&today), TODAY);
+    assert_eq!((rolling.quote_volume, rolling.trades), (Some(1e9), Some(1)));
+    let utc = Row::new(&t, Basis::UtcDay, Some(&today), TODAY);
+    assert_eq!((utc.quote_volume, utc.trades), (Some(5e6), Some(10)));
 }
 
 #[test]
 fn a_zero_basis_has_no_change() {
     let t = ticker("A", 5.0, 0.0, 1e9);
-    assert_eq!(change_percent(&t, Basis::Rolling24h, None, TODAY), None);
-    let zero = Reference {
-        day: TODAY,
-        price: 0.0,
+    assert_eq!(
+        Row::new(&t, Basis::Rolling24h, None, TODAY).change_percent,
+        None
+    );
+    let zero = day(TODAY, 0.0, 1.0, 1);
+    assert_eq!(
+        Row::new(&t, Basis::UtcDay, Some(&zero), TODAY).change_percent,
+        None
+    );
+}
+
+#[test]
+fn the_utc_day_floor_is_of_the_days_volume() {
+    let tickers = [
+        ticker("A", 1.0, 1.0, 90e6),
+        ticker("B", 1.0, 1.0, 90e6),
+        ticker("C", 1.0, 1.0, 90e6),
+        ticker("D", 1.0, 1.0, 40e6),
+    ];
+    let days = HashMap::from([
+        ("A".to_owned(), day(TODAY, 1.0, 60e6, 1)),
+        ("B".to_owned(), day(TODAY, 1.0, 30e6, 1)),
+    ]);
+    let symbols: Vec<String> = arrange(
+        &tickers,
+        Basis::UtcDay,
+        &days,
+        TODAY,
+        50e6,
+        Sort::Other {
+            column: Column::Volume,
+            descending: true,
+        },
+    )
+    .into_iter()
+    .map(|row| row.ticker.symbol)
+    .collect();
+    // B traded too little today; C is not read yet and stays, after every known volume; D's
+    // 24 hours, never less than its day, are already under the floor.
+    assert_eq!(symbols, ["A", "C"]);
+}
+
+#[test]
+fn day_stats_read_todays_candle() {
+    const DAY_MS: i64 = 86_400_000;
+    let candle = |index: i64, open: f64, close: f64, quote_volume: f64, trades: u64| DayCandle {
+        kline: Kline {
+            open_time: index * DAY_MS,
+            close_time: (index + 1) * DAY_MS - 1,
+            open,
+            high: open.max(close),
+            low: open.min(close),
+            close,
+            volume: 0.0,
+        },
+        quote_volume,
+        trades,
     };
-    assert_eq!(change_percent(&t, Basis::UtcDay, Some(&zero), TODAY), None);
+    let now = TODAY * DAY_MS + 3_600_000;
+    let stats = day_stats(
+        &[
+            candle(TODAY - 1, 90.0, 100.0, 9e6, 900),
+            candle(TODAY, 100.0, 104.0, 2e6, 150),
+        ],
+        now,
+    );
+    assert_eq!(
+        stats,
+        Some(DayStats {
+            day: TODAY,
+            reference: 100.0,
+            quote_volume: 2e6,
+            trades: 150,
+            read_at_ms: now,
+        })
+    );
+    let listed = day_stats(&[candle(TODAY, 50.0, 55.0, 1e6, 10)], now).unwrap();
+    assert_eq!(listed.reference, 50.0);
+    assert_eq!(
+        day_stats(&[candle(TODAY - 1, 90.0, 100.0, 9e6, 900)], now),
+        None
+    );
+}
+
+#[test]
+fn a_move_stands_out_from_the_threshold_either_way() {
+    assert!(stands_out(5.0, 5.0));
+    assert!(stands_out(-7.2, 5.0));
+    assert!(!stands_out(4.99, 5.0));
+    assert!(!stands_out(-4.99, 5.0));
+    assert!(stands_out(0.01, 0.0));
+    assert!(!stands_out(0.0, 0.0));
+}
+
+#[test]
+fn highlight_threshold_parses_percentages_and_rejects_junk() {
+    assert_eq!(parse_threshold("5"), Some(5.0));
+    assert_eq!(parse_threshold(" 2.5 % "), Some(2.5));
+    assert_eq!(parse_threshold(""), Some(0.0));
+    assert_eq!(parse_threshold("%"), Some(0.0));
+    for junk in ["-5", "+5", "abc", "inf", "NaN", "5x"] {
+        assert_eq!(parse_threshold(junk), None, "{junk}");
+    }
 }
 
 #[test]
@@ -207,10 +323,7 @@ fn keep_order_follows_the_previous_list() {
     let rows = |symbols: &[&str]| {
         symbols
             .iter()
-            .map(|s| Row {
-                ticker: moved(s, 1.0),
-                change_percent: Some(1.0),
-            })
+            .map(|s| Row::new(&moved(s, 1.0), Basis::Rolling24h, None, TODAY))
             .collect::<Vec<_>>()
     };
     let previous = ["B".to_owned(), "A".to_owned(), "Z".to_owned()];

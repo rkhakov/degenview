@@ -1,8 +1,3 @@
-//! The screener feeds' owner, shared by every window: one feed per market (spot, perpetuals),
-//! each polling Binance while a panel showing that market is drawn and stopping when none is. Each
-//! frame gets the latest [`Snapshot`] of the market its panel shows, so two panels on two markets
-//! never disturb each other.
-
 use crate::clock::now_ms;
 use crate::model::screener::Basis;
 use crate::service::screener::{self, Fetch, Lease, Lookup, ScreenerFeed, State};
@@ -13,28 +8,23 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// How long a feed runs after a panel last asked: longer than a frame, so a frame that is late
-/// does not stop it, and short enough that a tab in the background does. A panel's want counts as
-/// long.
+/// Long enough that a late frame does not stop the feed, short enough that a background tab does.
 const LEASE: Duration = Duration::from_secs(3);
 /// The panel shows how old its rows are, so it looks again this often even when nothing came.
 const REFRESH: Duration = Duration::from_secs(1);
 
-/// A cheap handle: clones share the feeds.
 #[derive(Clone)]
 pub struct ScreenerHost {
     inner: Arc<Mutex<Inner>>,
 }
 
 struct Inner {
-    /// What fetches a market's tickers and a pair's reference: Binance, or fakes in tests.
     fetch: Fetch,
     lookup: Lookup,
     spot: Slot,
     perpetual: Slot,
 }
 
-/// One market's feed and what its panels asked for.
 #[derive(Default)]
 struct Slot {
     state: Option<Arc<Mutex<State>>>,
@@ -43,16 +33,12 @@ struct Slot {
     wants: Wants,
 }
 
-/// The wants of a market's panels seen within the last lease span, merged into the widest one:
-/// references while any panel measures against the UTC day, down to the lowest floor asked.
 #[derive(Default)]
 struct Wants {
-    /// Each distinct want and when it was last asked, in milliseconds since the epoch.
     seen: Vec<(Want, i64)>,
 }
 
 impl Wants {
-    /// Notes `want` as asked at `now_ms` and answers the widest want of those that still count.
     fn merge(&mut self, want: Want, now_ms: i64) -> Want {
         let span = LEASE.as_millis() as i64;
         self.seen
@@ -72,7 +58,7 @@ impl Wants {
 
 impl Default for ScreenerHost {
     fn default() -> Self {
-        Self::with_sources(screener::binance(), screener::binance_reference())
+        Self::with_sources(screener::binance(), screener::binance_day())
     }
 }
 
@@ -88,9 +74,6 @@ impl ScreenerHost {
         }
     }
 
-    /// Called by a panel each frame it is drawn: keeps the feed of `want.market` running
-    /// (starting it if it is not), tells it what the panels of that market want and returns what
-    /// it has. The other market's feed is left alone.
     pub fn watch(&self, ctx: &egui::Context, want: Want) -> Snapshot {
         let mut inner = lock(&self.inner);
         let fetch = Arc::clone(&inner.fetch);
@@ -139,7 +122,6 @@ mod tests {
         }
     }
 
-    /// Answers each market with one pair named as that market names it.
     fn fake() -> Fetch {
         Arc::new(|market| {
             let symbol = match market {
@@ -179,7 +161,6 @@ mod tests {
         wait_until("a market stayed loading", || {
             let shown_spot = host.watch(&ctx, spot);
             let shown_perpetual = host.watch(&ctx, perpetual);
-            // Neither clears the other: both fill.
             shows_its_own_rows(&shown_spot, Market::Spot)
                 & shows_its_own_rows(&shown_perpetual, Market::Perpetual)
         });
@@ -193,7 +174,6 @@ mod tests {
         wait_until("perpetuals never came", || {
             shows_its_own_rows(&host.watch(&ctx, perpetual), Market::Perpetual)
         });
-        // The panel switches to spot: never the perpetuals' rows under it.
         let spot = want(Market::Spot, Basis::Rolling24h, 50e6);
         let first = host.watch(&ctx, spot);
         shows_its_own_rows(&first, Market::Spot);
@@ -212,7 +192,6 @@ mod tests {
         assert_eq!(merged, want(Market::Perpetual, Basis::UtcDay, 10e6));
         assert_eq!(wants.merge(one, 1_200), merged, "either order");
 
-        // Once a panel stops asking for longer than the lease, its want no longer counts.
         let later = 1_200 + LEASE.as_millis() as i64 + 1;
         assert_eq!(wants.merge(other, later), other);
     }
