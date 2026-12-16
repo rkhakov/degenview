@@ -20,6 +20,10 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
 - Channels: chosen in Settings ▸ About, saved per Mac in local-only `update.channel` (never in
   `sync::record::policy`). **Stable** = tags with no prerelease part; **Release Candidate** = those plus `rc`
   tags (so it moves on to `0.6.0`). Nothing saved: a build starts on its own channel.
+- The updater reads one repository, `update::repository!()` (`rkhakov/degenview`): the release list,
+  tag verification, the download URL prefix and the View Release fallback are all built from it.
+  Moving it also means changing the trusted signer (`tag_signature::MAINTAINER_EMAILS` and
+  `MAINTAINER_EMAIL` in `release.yml`) to whoever signs that repository's tags.
 - `update::check::check` reads `releases?per_page=30`, up to three pages (`/releases/latest` omits
   prereleases; the list is ordered by creation, so RCs can push the newest stable past page one).
   Stops after the page holding the running build's own release (or a short page); skips
