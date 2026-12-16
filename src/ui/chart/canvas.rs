@@ -7,9 +7,12 @@
 //! canvas repaints without reaching the constructed bars, the indicators or Pine.
 
 use crate::model::ChartCanvas;
-use crate::model::chart::canvas::{BackgroundMode, ButtonVisibility, LineAppearance};
+use crate::model::chart::canvas::{
+    BackgroundMode, ButtonVisibility, LineAppearance, SessionShading,
+};
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::ui::theme;
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{Color32, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke};
 
 /// How the chart's backdrop is filled.
@@ -65,6 +68,45 @@ pub struct CanvasStyle {
     pub ohlc_readout: bool,
     /// Whether the last price's tag carries the time the forming bar has left.
     pub bar_countdown: bool,
+    /// The tints behind a stock's bars outside the regular session; `None` when switched off.
+    pub sessions: Option<SessionTints>,
+}
+
+/// How strong a session tint the theme gives is: TradingView's 92 % transparency.
+pub const SESSION_TINT_ALPHA: u8 = 20;
+
+/// The fill behind each extended session, resolved.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SessionTints {
+    pub pre_market: Color32,
+    pub post_market: Color32,
+    pub overnight: Color32,
+}
+
+impl SessionTints {
+    /// What the theme gives a session whose colour is left unset.
+    pub fn theme_default(session: ExtendedSession) -> Color32 {
+        let colour = theme::extended_session(session);
+        Color32::from_rgba_unmultiplied(colour.r(), colour.g(), colour.b(), SESSION_TINT_ALPHA)
+    }
+
+    fn resolve(shading: &SessionShading) -> Option<Self> {
+        let pick =
+            |slot: Option<Rgba>, session| slot.map_or_else(|| Self::theme_default(session), rgba);
+        shading.visible.then(|| Self {
+            pre_market: pick(shading.pre_market, ExtendedSession::Pre),
+            post_market: pick(shading.post_market, ExtendedSession::Post),
+            overnight: pick(shading.overnight, ExtendedSession::Overnight),
+        })
+    }
+
+    pub fn of(&self, session: ExtendedSession) -> Color32 {
+        match session {
+            ExtendedSession::Pre => self.pre_market,
+            ExtendedSession::Post => self.post_market,
+            ExtendedSession::Overnight => self.overnight,
+        }
+    }
 }
 
 /// What a picture of the chart changes in its canvas without touching the chart's settings.
@@ -197,6 +239,7 @@ impl CanvasStyle {
             pane_buttons: canvas.buttons.pane,
             ohlc_readout: canvas.ohlc_readout,
             bar_countdown: canvas.bar_countdown,
+            sessions: SessionTints::resolve(&canvas.sessions),
         }
     }
 
@@ -606,6 +649,32 @@ mod tests {
             assert_eq!(style.time_size, 11.0);
             assert_eq!(style.crosshair.dash, LineDash::Dashed);
         }
+    }
+
+    #[test]
+    fn session_tints_follow_the_theme_until_picked_and_vanish_when_off() {
+        let mut canvas = ChartCanvas::default();
+        let tints = CanvasStyle::resolve_with(&canvas, dark())
+            .sessions
+            .expect("on by default");
+        assert_eq!(
+            tints.of(ExtendedSession::Pre),
+            SessionTints::theme_default(ExtendedSession::Pre)
+        );
+        assert_eq!(tints.pre_market.a(), SESSION_TINT_ALPHA);
+
+        canvas.sessions.post_market = Some([1, 2, 3, 40]);
+        let tints = CanvasStyle::resolve_with(&canvas, dark())
+            .sessions
+            .expect("on");
+        assert_eq!(tints.of(ExtendedSession::Post), rgba([1, 2, 3, 40]));
+        assert_eq!(
+            tints.of(ExtendedSession::Overnight),
+            SessionTints::theme_default(ExtendedSession::Overnight)
+        );
+
+        canvas.sessions.visible = false;
+        assert_eq!(CanvasStyle::resolve_with(&canvas, dark()).sessions, None);
     }
 
     #[test]

@@ -134,6 +134,14 @@ opacity. Every row writes straight into the chart, which repaints at once.
   off, the chart the page was checked on had it on). Persisted in the canvas, so templates and
   layouts carry it; a row with the setting on is written without the key, so a build that predates
   it reads and writes the row unchanged.
+- **Extended hours background.** On/off and a colour (with opacity) each for the pre-market, the
+  post-market and the night, painted behind a stock's bars outside the regular session while its
+  chart shows Extended, 24 or 23 hours (`ui/chart/card/session_shade.rs`); a chart of regular hours,
+  and any other market, has none. Unset colours follow the theme: TradingView's orange `#FF9800`,
+  blue `#2962FF` and purple at its 92 % transparency (alpha 20, `SESSION_TINT_ALPHA`), the
+  first two measured on the user's TradingView chart (2026-12-17), the purple recalled. The tint
+  spans the price chart and every script pane, under the grid. Kept in the canvas as `sessions`,
+  written only when changed, so templates and layouts carry it.
 - **Watermark.** Hidden, Symbol (market and timeframe, with the source) or Replay mode. Centred in
   the plot, sized to the plot (at most 72 pt, never above 70 % of its width or 24 % of its height
   for the title) and left out when it would be under 16 pt. It is painted behind everything the
@@ -463,26 +471,32 @@ market, not the look.
   `set_chart_type`, which resets the scroll and rebuilds the constructed bars exactly as the
   toolbar's chart-type menu does. Nothing is replaced wholesale, so scripts, indicators, drawings and alerts
   stay.
-- **Presets** (Default Dark, Default Light, Minimal, High Contrast, Presentation) are built from
-  code, never stored, cannot be changed and can be duplicated into editable templates.
+- **Presets** (Graphite, Default Dark, Default Light, Minimal, High Contrast, Presentation) are
+  built from code, never stored, cannot be changed and can be duplicated into editable templates.
+  Graphite was sampled from the user's TradingView chart (2026-12-17): background `#0F0F0F`, solid
+  grid `#1C1C1C`, candles `#32CD32`/`#FF0000` on `#808080` wicks, a solid `#9C9C9C` crosshair,
+  scale text `#B8B8B8`, scale lines the background's, and the session tints above set explicitly.
+  Volume colours are an indicator setting, not part of a look, so it leaves them alone.
 - **Manage**: apply, duplicate (`<name> copy`, numbered), rename (with description), update from
   this chart (asks first, never silent), delete (asks first), created/updated time.
 - **New charts** start from one template, chosen with the star on its row in Manage (a preset
-  can be chosen). Until a choice is made it is the Default Dark preset (`DEFAULT_PRESET`), so a
-  new chart's background, grid and scales are Default Dark's; the star on that row again goes
-  back to the app's own look, which is then remembered as the choice (the setting holds `0`; no
-  setting is the factory Default Dark). The choice is the setting
-  `chart.defaultTemplate`, an id, so updating or renaming the template changes what new charts get,
-  and deleting it puts the factory choice back. It applies where a chart is added (Add Chart, ⌘K, a
-  watchlist row, MCP `add_chart`, a new tab), through `ChartWorkspace::new_chart`, with the same
-  rule as Apply to all: a market that cannot draw the template's chart type, or is drawn as a
-  line, takes its colors and canvas only (`scope_for_new_chart`). Charts that already exist, saved
-  layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
-  the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
-  charts from the app's look until it arrives. Default Dark keeps its colours in a light app, so
-  new charts there are dark until the user stars another look.
-  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
-  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
+  can be chosen). Until a choice is made it is the Graphite preset (`DEFAULT_PRESET`), so a new
+  chart's background, grid, scales and session tints are Graphite's; under the light app theme a
+  chart with no choice made keeps the app's own look instead, since the header over the plot is
+  written in the theme's ink (`DefaultTemplate::look_for`; a starred Graphite applies under either
+  theme). The star on that row again goes back to the app's own look, which is then remembered as
+  the choice (the setting holds `0`, which no template has; no setting is the factory Graphite).
+  The choice is the setting `chart.defaultTemplate`, an id, so updating or renaming the template
+  changes what new charts get, and deleting it puts the factory choice back. It applies where a
+  chart is added (Add Chart, ⌘K, a watchlist row, MCP `add_chart`, a new tab), through
+  `ChartWorkspace::new_chart`, with the same rule as Apply to all: a market that cannot draw the
+  template's chart type, or is drawn as a line, takes its colors and canvas only
+  (`scope_for_new_chart`). Charts that already exist, saved layouts and duplicated charts keep their
+  own look, and *Reset chart appearance* still returns to the app's own defaults. A Mac that has
+  the choice but not yet the template (iCloud) starts charts from the app's look until it arrives.
+  The Pine Studio preview chart follows the same rule (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice, the template or the
+  app theme changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it

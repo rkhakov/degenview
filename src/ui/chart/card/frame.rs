@@ -540,7 +540,7 @@ impl ChartCard {
             let half = width_for(index) / 2.0;
             (x_for(index) - half, x_for(index) + half)
         };
-        self.paint_session_shade(painter, &areas, shown, &column);
+        self.paint_session_shade(painter, style.sessions, &areas, shown, &column);
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
             painter,

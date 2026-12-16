@@ -136,10 +136,12 @@ pub struct PreviewState {
     older: OlderHistory,
     backfill: Option<history::Backfill>,
     card: ChartCard,
-    /// The default chart template the card was last given, to restyle it when the choice or the
-    /// template changes (see `follow_default_look`).
-    followed_look:
-        Option<std::sync::Arc<crate::store::chart::template::default_look::DefaultTemplate>>,
+    /// The default chart template the card was last given and whether the theme was light then,
+    /// to restyle it when the choice, the template or the theme changes (see `follow_default_look`).
+    followed_look: Option<(
+        std::sync::Arc<crate::store::chart::template::default_look::DefaultTemplate>,
+        bool,
+    )>,
     script_id: Option<String>,
     script_type: Option<ScriptType>,
     /// The editor text last seen, and when it last changed.

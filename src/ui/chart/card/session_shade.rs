@@ -1,13 +1,12 @@
 //! The tints behind the bars traded outside the regular session, TradingView's: orange before the
-//! open, blue after the close, purple through the night. A chart of regular hours has none.
+//! open, blue after the close, purple through the night, unless the canvas gives other colours
+//! or turns them off ([`SessionTints`]). A chart of regular hours has none.
 
 use super::*;
+use crate::ui::chart::canvas::SessionTints;
 use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::session;
 use std::ops::Range;
-
-/// How strong the tint is: TradingView's 92 % transparency.
-const ALPHA: u8 = 20;
 
 /// The stretches of bars of one extended session, by index.
 fn runs(bars: &[Kline]) -> Vec<(Range<usize>, ExtendedSession)> {
@@ -31,17 +30,20 @@ impl ChartCard {
     pub(super) fn paint_session_shade(
         &self,
         painter: &egui::Painter,
+        tints: Option<SessionTints>,
         areas: &[Rect],
         shown: &[Kline],
         column: &dyn Fn(usize) -> (f32, f32),
     ) {
-        if self.session.is_regular() {
+        let Some(tints) = tints.filter(|_| !self.session.is_regular()) else {
             return;
-        }
+        };
         for (range, session) in runs(shown) {
             let (left, right) = (column(range.start).0, column(range.end - 1).1);
-            let colour = theme::extended_session(session);
-            let fill = Color32::from_rgba_unmultiplied(colour.r(), colour.g(), colour.b(), ALPHA);
+            let fill = tints.of(session);
+            if fill.a() == 0 {
+                continue;
+            }
             for area in areas {
                 let tint = Rect::from_x_y_ranges(left..=right, area.y_range()).intersect(*area);
                 if tint.is_positive() {

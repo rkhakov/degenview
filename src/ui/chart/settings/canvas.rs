@@ -6,19 +6,21 @@
 //! A colour left unset follows the app theme (the swatch shows what it follows); once picked it
 //! stays through theme changes until "Reset" hands it back.
 
-use super::style::{color_control, int_row, number_field};
+use super::style::{color_control, color_sub_row, int_row, number_field};
 use crate::i18n::tr;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::{
     BackgroundMode, ButtonVisibility, ChartMargins, LINE_WIDTHS, LineAppearance, ScaleTextSize,
-    WatermarkMode,
+    SessionShading, WatermarkMode,
 };
 use crate::model::chart::kind::{LineDash, Rgba};
-use crate::ui::chart::canvas::{self, CanvasStyle, Fill};
+use crate::model::labels;
+use crate::ui::chart::canvas::{self, CanvasStyle, Fill, SessionTints};
 use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Id, Sense, Stroke, StrokeKind, Ui, vec2};
 
 /// The width of a switch: the column rows without one keep free (or put a preview in), so the
@@ -108,6 +110,7 @@ pub fn show(
         swatch(defaults.crosshair.stroke.color),
     );
     watermark_row(ui, canvas, swatch(defaults.watermark));
+    sessions_row(ui, &mut canvas.sessions);
 
     ui.add_space(16.0);
     section_title(ui, tr!("Scales"), Some(tr!("The price and time axes.")));
@@ -345,6 +348,41 @@ fn crosshair_row(ui: &mut Ui, id: Id, line: &mut LineAppearance, default: Rgba) 
             color_control(ui, tr!("Crosshair"), &mut line.color, default);
         },
     );
+}
+
+/// The tints behind a stock's pre-market, post-market and night bars, with their colours under
+/// the switch while it is on.
+fn sessions_row(ui: &mut Ui, sessions: &mut SessionShading) {
+    let colours = sessions.visible.then_some(|ui: &mut Ui| {
+        let slots = [
+            (ExtendedSession::Pre, &mut sessions.pre_market),
+            (ExtendedSession::Post, &mut sessions.post_market),
+            (ExtendedSession::Overnight, &mut sessions.overnight),
+        ];
+        for (session, slot) in slots {
+            color_sub_row(
+                ui,
+                labels::extended_session(session),
+                slot,
+                swatch(SessionTints::theme_default(session)),
+            );
+        }
+    });
+    let mut visible = sessions.visible;
+    card::card_below(
+        ui,
+        Icon::Clock,
+        tr!("Extended hours background"),
+        Some(tr!(
+            "Tints a stock's bars outside the regular session while its chart shows the extended hours."
+        )),
+        card::CONTROL_RESERVE,
+        |ui| {
+            card::switch(ui, &mut visible);
+        },
+        colours,
+    );
+    sessions.visible = visible;
 }
 
 /// The thickness in points, a number field with its stepper.
@@ -603,6 +641,7 @@ mod tests {
             canvas.watermark.mode = WatermarkMode::Symbol;
             canvas.ohlc_readout = false;
             canvas.bar_countdown = false;
+            canvas.sessions.visible = false;
         }
         assert!(draw(&mut card) > 600.0);
         assert!(

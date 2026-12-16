@@ -43,7 +43,11 @@ pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
                 .into_iter()
                 .map(|view| view.name)
                 .collect(),
-            store.default_chart_template().look.unwrap_or_default(),
+            store
+                .default_chart_template()
+                .look_for(crate::ui::theme::is_light())
+                .copied()
+                .unwrap_or_default(),
             store.known_synced_ids().unwrap_or_default(),
         )
     };

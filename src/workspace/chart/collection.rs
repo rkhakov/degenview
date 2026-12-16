@@ -266,8 +266,10 @@ impl ChartWorkspace {
     }
 
     /// A chart on `symbol` that starts fetching, in the look the user chose for new charts (see
-    /// `default_chart_template`), or the app's own when none is chosen. Charts that are restored
-    /// or duplicated keep their own look and do not come through here.
+    /// `default_chart_template`). With none chosen it takes Graphite, except under the light app
+    /// theme, where it keeps the app's own look: the header over the plot is written in the
+    /// theme's ink.
+    /// Charts that are restored or duplicated keep their own look and do not come through here.
     pub(in crate::workspace) fn new_chart(
         &self,
         id: u64,
@@ -280,7 +282,7 @@ impl ChartWorkspace {
         let mut chart = Chart::new(id, symbol, source, timeframe, ctx);
         chart.own_timeframe = (timeframe != self.shared_timeframe).then_some(timeframe);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
-        if let Some(look) = &chosen.look {
+        if let Some(look) = chosen.look_for(crate::ui::theme::is_light()) {
             let has_volume = chart.chart.has_volume(source);
             let scope =
                 crate::model::chart::template::scope_for_new_chart(look, source, has_volume);
@@ -631,6 +633,10 @@ mod tests {
         let before =
             workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
         let app_look = crate::model::ChartAppearance::default();
+        let starter =
+            crate::model::chart::template::built_in(crate::model::chart::template::DEFAULT_PRESET)
+                .expect("a preset")
+                .appearance();
         let look_of = |workspace: &ChartWorkspace, id: u64| {
             workspace
                 .charts
@@ -640,11 +646,10 @@ mod tests {
                 .chart
                 .appearance()
         };
-        let default_dark = crate::model::chart::template::BUILT_INS[0].appearance();
         assert_eq!(
-            look_of(&workspace, before.chart_id).canvas,
-            default_dark.canvas,
-            "none chosen yet: Default Dark"
+            look_of(&workspace, before.chart_id),
+            starter,
+            "none chosen: Graphite"
         );
 
         let preset = &crate::model::chart::template::BUILT_INS[3];
@@ -659,8 +664,8 @@ mod tests {
         );
         assert_ne!(preset.appearance().canvas, app_look.canvas);
         assert_eq!(
-            look_of(&workspace, before.chart_id).canvas,
-            default_dark.canvas,
+            look_of(&workspace, before.chart_id),
+            starter,
             "an open chart is left alone"
         );
 
