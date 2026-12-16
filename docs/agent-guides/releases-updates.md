@@ -20,6 +20,10 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
 - Channels: chosen in Settings ▸ About, saved per Mac in local-only `update.channel` (never in
   `sync::record::policy`). **Stable** = tags with no prerelease part; **Release Candidate** = those plus `rc`
   tags (so it moves on to `0.6.0`). Nothing saved: a build starts on its own channel.
+- The updater reads one repository, `update::repository!()` (`rkhakov/degenview`): the release list,
+  tag verification, the download URL prefix and the View Release fallback are all built from it.
+  Moving it also means changing the trusted signer (`tag_signature::MAINTAINER_EMAILS` and
+  `MAINTAINER_EMAIL` in `release.yml`) to whoever signs that repository's tags.
 - `update::check::check` reads `releases?per_page=30`, up to three pages (`/releases/latest` omits
   prereleases; the list is ordered by creation, so RCs can push the newest stable past page one).
   Stops after the page holding the running build's own release (or a short page); skips
@@ -162,9 +166,6 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   path without a reason.
 - **Permissions per job.** Default `contents: read`; only `release` gets `contents: write` (plus
   `id-token`, `attestations` for provenance). Checkouts use `persist-credentials: false`.
-  `notify-flatpak` has no repository permissions at all: it holds a GitHub App key (environment
-  `flatpak-notify`) whose token can only run workflows in `degenview/flatpak`
-  ([Flatpak](../flatpak.md#hosted-repo)).
 - **One commit.** `verify` resolves the signed tag to a commit in `main`'s history; later jobs check
   out that hash, not the tag name; `release` checks the tag still names it.
 - **Signing material last.** macOS compiles the dependency graph (`Build macOS release binaries`) and
@@ -205,8 +206,7 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   too, so bumping a pin right after a publish fails to resolve; that update, or an urgent security
   fix, runs with `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`.
 - **Repository settings** (not settable by workflows): a `release` environment with the signing
-  secrets, deploying only from `v*` tags; a `flatpak-notify` environment, also `v*` tags only, with the
-  Flatpak GitHub App's id and private key (App installed on `degenview/flatpak` only, `Actions: write`); a ruleset blocking creating/moving `v*` tags except by the
+  secrets, deploying only from `v*` tags; a ruleset blocking creating/moving `v*` tags except by the
   maintainer; required status checks on `main`; "Require actions to be pinned to a full-length commit
   SHA". Public side: `SECURITY.md`.
 

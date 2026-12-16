@@ -2777,10 +2777,6 @@ msgstr "买入 BTC"
 msgid "Buy an asset, or import a ledger."
 msgstr "买入一个资产，或导入账本。"
 
-#: src/ui/settings/about.rs
-msgid "Buy me a coffee. It keeps development going"
-msgstr "给我买杯咖啡，支持持续开发"
-
 #: src/ui/trade/order_sheet/form.rs
 msgid "Buy {asset}"
 msgstr "买入 {asset}"
@@ -4370,8 +4366,12 @@ msgid "Copy with time"
 msgstr "复制并带时间"
 
 #: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."
-msgstr "版权所有 © 2026 Nico Oelgart。基于 GPL-3.0-only 许可。"
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr "版权所有 © 2026 Nico Oelgart，© 2026 Ruslan Khakov。"
+
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
+msgstr "基于 GPL-3.0-only 许可。"
 
 #: src/ui/portfolio/empty.rs src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
@@ -5164,10 +5164,6 @@ msgstr "DegenView 已是最新版本"
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "DegenView mark"
 msgstr "DegenView 标记"
-
-#: src/native_bridge.rs
-msgid "DegenView on GitHub"
-msgstr "GitHub 上的 DegenView"
 
 #: src/model/webhook/policy.rs
 msgid "DegenView sets this header itself."
@@ -7394,10 +7390,6 @@ msgstr "受限：最大权限不允许此项"
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held to the remote ceiling, and every change waits for your approval."
 msgstr "受远程权限上限限制，每项更改都需等待你批准。"
-
-#: src/native_bridge.rs
-msgid "Help supporting this project"
-msgstr "支持本项目"
 
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hex color"
@@ -15212,10 +15204,6 @@ msgstr "来源"
 msgid "Source code"
 msgstr "源代码"
 
-#: src/ui/settings/about.rs
-msgid "Source code, issues and releases"
-msgstr "源代码、问题和发布版本"
-
 #: src/ui/portfolio/transactions.rs
 msgid "Source: {source}"
 msgstr "来源：{source}"
@@ -15706,14 +15694,6 @@ msgstr "超级周期"
 #: src/ui/chart/card/table.rs
 msgid "Supertrend flip"
 msgstr "超级趋势翻转"
-
-#: src/ui/settings/about.rs
-msgid "Support DegenView"
-msgstr "支持 DegenView"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "Support this project by buying me a coffee"
-msgstr "请我喝杯咖啡，支持这个项目"
 
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Swiss Franc"
@@ -18710,10 +18690,6 @@ msgstr "View 允许 DegenView 读取余额和订单。Trade 允许它下单和�
 #: src/ui/settings/brokers.rs
 msgid "View only"
 msgstr "仅查看"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "View project on GitHub"
-msgstr "在 GitHub 上查看项目"
 
 #: src/ui/portfolio/sheets.rs
 msgid "Viewing"

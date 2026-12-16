@@ -17,10 +17,6 @@ pub enum NativeCommand {
     OpenSetupAssistant,
     /// Help ▸ DegenView Documentation.
     OpenDocs,
-    /// Help ▸ DegenView on GitHub.
-    OpenGitHub,
-    /// Help ▸ Buy Me a Coffee.
-    OpenCoffee,
     SaveCurrentLayout,
     /// File ▸ Close Tab.
     CloseTab,
@@ -164,8 +160,6 @@ mod menu_titles {
             // Help.
             "openSetupAssistant:" => tr!("Setup Assistant…").to_string(),
             "openDocs:" => tr!("DegenView Documentation").to_string(),
-            "openGitHub:" => tr!("DegenView on GitHub").to_string(),
-            "openCoffee:" => tr!("Help supporting this project").to_string(),
             _ => return None,
         })
     }
@@ -333,14 +327,6 @@ mod platform {
 
     extern "C-unwind" fn open_docs(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
         push(NativeCommand::OpenDocs);
-    }
-
-    extern "C-unwind" fn open_github(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
-        push(NativeCommand::OpenGitHub);
-    }
-
-    extern "C-unwind" fn open_coffee(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
-        push(NativeCommand::OpenCoffee);
     }
 
     extern "C-unwind" fn save_current_layout(
@@ -618,8 +604,6 @@ mod platform {
         );
         install_action(delegate_class, sel!(openDocs:), open_docs);
         install_action(delegate_class, sel!(importTradingView:), import_tradingview);
-        install_action(delegate_class, sel!(openGitHub:), open_github);
-        install_action(delegate_class, sel!(openCoffee:), open_coffee);
         // The View menu's `NSMenuDelegate` method.
         install_action(
             delegate_class,
@@ -809,15 +793,9 @@ mod platform {
         menubar.addItem(&top_level(mtm, menu_titles::WINDOW, &window_menu));
         app.setWindowsMenu(Some(&window_menu));
 
-        // Help: the Setup Assistant, then the user guide, the project's GitHub organisation and the
-        // maintainer's Buy Me a Coffee page.
+        // Help: the Setup Assistant, then the user guide.
         let help_menu = submenu(mtm, menu_titles::HELP);
-        for selector in [
-            sel!(openSetupAssistant:),
-            sel!(openDocs:),
-            sel!(openGitHub:),
-            sel!(openCoffee:),
-        ] {
+        for selector in [sel!(openSetupAssistant:), sel!(openDocs:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             help_menu.addItem(&item);
@@ -1452,7 +1430,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 27] = [
+    const ACTIONS: [&str; 25] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1478,8 +1456,6 @@ mod menu_title_tests {
         "selectPreviousTab:",
         "openSetupAssistant:",
         "openDocs:",
-        "openGitHub:",
-        "openCoffee:",
     ];
 
     #[test]
