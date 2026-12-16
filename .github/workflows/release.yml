@@ -53,7 +53,7 @@ jobs:
         id: signed
         env:
           GH_TOKEN: ${{ github.token }}
-          MAINTAINER_EMAIL: nicoswd@gmail.com
+          MAINTAINER_EMAIL: khakov.ruslan@gmail.com
         run: |
           for attempt in 1 2 3 4 5; do
             kind=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq .object.type)
