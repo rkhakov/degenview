@@ -29125,3 +29125,20 @@ msgstr ""
 #: src/ui/settings/about.rs
 msgid "Licensed under GPL-3.0-only."
 msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Colours moves of at least this many percent either way; smaller ones stay "
+"grey. Write 0 to colour every move."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less since UTC midnight, in dollars. Write 50M, "
+"1.5B, or 0 for all."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
+msgstr ""

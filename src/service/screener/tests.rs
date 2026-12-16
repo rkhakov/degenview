@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::screener::DAY_STATS_FRESH_MS;
 use degenview_market::error::ErrorKind;
 use degenview_market::ports::http::Error;
 use degenview_market_core::{DataSource, Listing};
@@ -54,7 +55,6 @@ fn transport(status: u16) -> ProviderError {
 
 #[test]
 fn a_ban_backs_off_longer() {
-    // A 429, a 418 or a 403: Binance wants fewer requests, for minutes.
     for ban in [rate_limited(), blocked(), transport(418), transport(403)] {
         let state = Mutex::new(State::new(want(Market::Perpetual)));
         let mut now = NOON;
@@ -73,18 +73,16 @@ fn a_ban_backs_off_longer() {
             "a success resets the backoff"
         );
     }
-    // Any other failure keeps the short ladder.
     let state = Mutex::new(State::new(want(Market::Perpetual)));
     assert_eq!(
         poll_step(&state, NOON, |_| Err(transport(502))).as_secs(),
         30
     );
 
-    // A lookup that is refused for asking too often backs off as long.
     let state = utc_day_state(&["BTCUSDT.P"]);
     let (banned, _) = counted(|| Err(blocked()));
     assert_eq!(
-        reference_step(&state, &*banned, NOON).wait,
+        day_step(&state, &*banned, NOON).wait,
         Duration::from_secs(120)
     );
 }
@@ -98,14 +96,12 @@ fn a_restarted_feed_waits_out_the_backoff() {
     }));
     poll_step(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     let (refused, _) = counted(|| Err(rate_limited()));
-    assert_eq!(reference_step(&state, &*refused, NOON).wait.as_secs(), 120);
+    assert_eq!(day_step(&state, &*refused, NOON).wait.as_secs(), 120);
 
     // The panel is closed and opened a minute later: the state is the same, the threads new.
     let (answering, answered) = counted(|| Ok(Some(1.0)));
     assert_eq!(
-        reference_step(&state, &*answering, NOON + minute)
-            .wait
-            .as_secs(),
+        day_step(&state, &*answering, NOON + minute).wait.as_secs(),
         60,
         "the rest of the backoff"
     );
@@ -114,10 +110,9 @@ fn a_restarted_feed_waits_out_the_backoff() {
         0,
         "not asked before it is over"
     );
-    reference_step(&state, &*answering, NOON + 2 * minute);
+    day_step(&state, &*answering, NOON + 2 * minute);
     assert_eq!(answered.load(Ordering::SeqCst), 1, "asked once it is");
 
-    // The poll too.
     let polls = AtomicUsize::new(0);
     let failing = |_| {
         polls.fetch_add(1, Ordering::SeqCst);
@@ -142,34 +137,40 @@ fn a_restarted_feed_waits_out_the_backoff() {
     assert_eq!(polls.load(Ordering::SeqCst), 2, "asked once it is");
 }
 
+fn stats(reference: f64, now_ms: i64) -> DayStats {
+    DayStats {
+        day: day_of(Grid::Utc, now_ms),
+        reference,
+        quote_volume: 1e6,
+        trades: 10,
+        read_at_ms: now_ms,
+    }
+}
+
 #[test]
-fn references_due_are_those_missing_for_today() {
+fn days_due_are_the_missing_then_the_stale() {
+    let now = TODAY * DAY_MS + DAY_MS / 2;
     let tickers = vec![
         ticker("FRESHUSDT", 300e6),
         ticker("STALEUSDT", 200e6),
+        ticker("STALERUSDT", 100e6),
+        ticker("YESTERDAYUSDT", 150e6),
         ticker("NEWUSDT", 400e6),
         ticker("THINUSDT", 1e6),
     ];
-    let references = HashMap::from([
+    let days = HashMap::from([
+        ("FRESHUSDT".to_owned(), stats(1.0, now - 1_000)),
+        ("STALEUSDT".to_owned(), stats(1.0, now - DAY_STATS_FRESH_MS)),
         (
-            "FRESHUSDT".to_owned(),
-            Reference {
-                day: TODAY,
-                price: 1.0,
-            },
+            "STALERUSDT".to_owned(),
+            stats(1.0, now - 2 * DAY_STATS_FRESH_MS),
         ),
-        (
-            "STALEUSDT".to_owned(),
-            Reference {
-                day: TODAY - 1,
-                price: 1.0,
-            },
-        ),
+        ("YESTERDAYUSDT".to_owned(), stats(1.0, now - DAY_MS)),
     ]);
     assert_eq!(
-        references_due(&tickers, &references, 50e6, TODAY),
-        ["NEWUSDT", "STALEUSDT"],
-        "missing or of another day, above the floor, highest volume first"
+        days_due(&tickers, &days, 50e6, TODAY, now),
+        ["NEWUSDT", "YESTERDAYUSDT", "STALERUSDT", "STALEUSDT"],
+        "missing or of another day, busiest first, then read longest ago first; above the floor"
     );
 }
 
@@ -253,10 +254,8 @@ fn the_feed_stops_when_the_lease_lapses() {
 }
 
 const DAY_MS: i64 = 86_400_000;
-/// Noon of `TODAY`, UTC.
 const NOON: i64 = TODAY * DAY_MS + DAY_MS / 2;
 
-/// A perpetuals feed measuring against the UTC day, showing `symbols` at 1B each.
 fn utc_day_state(symbols: &[&str]) -> Mutex<State> {
     let state = Mutex::new(State::new(Want {
         basis: Basis::UtcDay,
@@ -267,52 +266,72 @@ fn utc_day_state(symbols: &[&str]) -> Mutex<State> {
     state
 }
 
-/// A lookup that answers `answer` and counts its calls.
 fn counted(
     answer: impl Fn() -> Result<Option<f64>, ProviderError> + Send + Sync + 'static,
 ) -> (Lookup, Arc<AtomicUsize>) {
     let calls = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&calls);
-    let lookup: Lookup = Arc::new(move |_, _| {
+    let lookup: Lookup = Arc::new(move |_, now_ms| {
         counter.fetch_add(1, Ordering::SeqCst);
-        answer()
+        answer().map(|found| found.map(|price| stats(price, now_ms)))
     });
     (lookup, calls)
 }
 
 #[test]
-fn a_looked_up_reference_is_kept_for_today() {
+fn a_looked_up_day_is_kept_and_read_again_once_stale() {
     let state = utc_day_state(&["BTCUSDT.P"]);
     let (lookup, calls) = counted(|| Ok(Some(42.0)));
-    let step = reference_step(&state, &*lookup, NOON);
+    let step = day_step(&state, &*lookup, NOON);
     assert!(step.changed);
     assert_eq!(step.wait, LOOKUP_EVERY);
     assert_eq!(
-        lock(&state).snapshot().references.get("BTCUSDT.P"),
-        Some(&Reference {
-            day: TODAY,
-            price: 42.0
-        })
+        lock(&state).snapshot().days.get("BTCUSDT.P"),
+        Some(&stats(42.0, NOON))
     );
-    let step = reference_step(&state, &*lookup, NOON + 1_000);
-    assert_eq!(calls.load(Ordering::SeqCst), 1, "nothing is due any more");
+    let fresh_until = NOON + DAY_STATS_FRESH_MS;
+    let step = day_step(&state, &*lookup, fresh_until - 1);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "nothing is due while fresh"
+    );
     assert!(!step.changed);
+    let step = day_step(&state, &*lookup, fresh_until);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(step.changed);
+    assert_eq!(
+        lock(&state).snapshot().days["BTCUSDT.P"].read_at_ms,
+        fresh_until
+    );
+}
+
+#[test]
+fn a_failed_reread_keeps_what_was_read() {
+    let state = utc_day_state(&["BTCUSDT.P"]);
+    let (found, _) = counted(|| Ok(Some(42.0)));
+    day_step(&state, &*found, NOON);
+    let (failing, _) = counted(|| Err(transport(502)));
+    day_step(&state, &*failing, NOON + DAY_STATS_FRESH_MS);
+    assert_eq!(
+        lock(&state).snapshot().days.get("BTCUSDT.P"),
+        Some(&stats(42.0, NOON))
+    );
 }
 
 #[test]
 fn a_failed_lookup_backs_off() {
     let state = utc_day_state(&["BTCUSDT.P"]);
     let (failing, calls) = counted(|| Err(transport(502)));
-    // The worker pauses the step's wait before the next lookup.
     let mut now = NOON;
     for failures in 1..=3 {
-        let wait = reference_step(&state, &*failing, now).wait;
+        let wait = day_step(&state, &*failing, now).wait;
         assert_eq!(wait, backoff(failures, false));
         now += wait.as_millis() as i64;
     }
     assert_eq!(calls.load(Ordering::SeqCst), 3);
     let (answering, _) = counted(|| Ok(Some(1.0)));
-    assert_eq!(reference_step(&state, &*answering, now).wait, LOOKUP_EVERY);
+    assert_eq!(day_step(&state, &*answering, now).wait, LOOKUP_EVERY);
     assert_eq!(
         lock(&state).lookups.failures,
         0,
@@ -331,7 +350,7 @@ fn a_pair_that_fails_steps_aside() {
     });
     let asked = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&asked);
-    let lookup: Lookup = Arc::new(move |symbol: &str, _| {
+    let lookup: Lookup = Arc::new(move |symbol: &str, now_ms| {
         lock(&seen).push(symbol.to_owned());
         if symbol == "BUSIESTUSDT.P" {
             Err(ProviderError::malformed(
@@ -339,24 +358,24 @@ fn a_pair_that_fails_steps_aside() {
                 "not candles",
             ))
         } else {
-            Ok(Some(3.0))
+            Ok(Some(stats(3.0, now_ms)))
         }
     });
-    assert_eq!(reference_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
-    assert_eq!(reference_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(day_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(day_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
     assert_eq!(*lock(&asked), ["BUSIESTUSDT.P", "NEXTUSDT.P"]);
-    assert!(
-        lock(&state)
-            .snapshot()
-            .references
-            .contains_key("NEXTUSDT.P")
-    );
+    assert!(lock(&state).snapshot().days.contains_key("NEXTUSDT.P"));
     assert_eq!(lock(&state).lookups.failures, 0, "no backoff for one pair");
 
     let soon = NOON + NOT_FOUND_AGAIN_AFTER.as_millis() as i64 - 1;
-    assert_eq!(reference_step(&state, &*lookup, soon).wait, IDLE);
-    reference_step(&state, &*lookup, soon + 1);
-    assert_eq!(lock(&asked).len(), 3, "asked again after ten minutes");
+    day_step(&state, &*lookup, soon);
+    assert_eq!(lock(&asked)[2], "NEXTUSDT.P");
+    day_step(&state, &*lookup, soon + 1);
+    assert_eq!(
+        lock(&asked)[3],
+        "BUSIESTUSDT.P",
+        "asked again after ten minutes"
+    );
 }
 
 #[test]
@@ -365,51 +384,50 @@ fn a_miss_just_after_midnight_retries_soon() {
     let (lookup, calls) = counted(|| Ok(None));
     // Five minutes into the day Binance may not have the closed day's candle yet.
     let just_after = TODAY * DAY_MS + 5 * 60_000;
-    reference_step(&state, &*lookup, just_after);
+    day_step(&state, &*lookup, just_after);
     let minute = 60_000;
     assert_eq!(
-        reference_step(&state, &*lookup, just_after + minute - 1).wait,
+        day_step(&state, &*lookup, just_after + minute - 1).wait,
         IDLE
     );
     assert_eq!(calls.load(Ordering::SeqCst), 1, "not within the minute");
-    reference_step(&state, &*lookup, just_after + minute);
+    day_step(&state, &*lookup, just_after + minute);
     assert_eq!(calls.load(Ordering::SeqCst), 2, "asked again after it");
 }
 
 #[test]
-fn a_pair_without_a_reference_is_not_asked_again_soon() {
+fn a_pair_without_a_day_is_not_asked_again_soon() {
     let state = utc_day_state(&["NEWUSDT.P"]);
     let (lookup, calls) = counted(|| Ok(None));
-    assert_eq!(reference_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
+    assert_eq!(day_step(&state, &*lookup, NOON).wait, LOOKUP_EVERY);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 
     let soon = NOON + NOT_FOUND_AGAIN_AFTER.as_millis() as i64 - 1;
-    assert_eq!(reference_step(&state, &*lookup, soon).wait, IDLE);
+    assert_eq!(day_step(&state, &*lookup, soon).wait, IDLE);
     assert_eq!(
         calls.load(Ordering::SeqCst),
         1,
         "not asked within ten minutes"
     );
 
-    reference_step(&state, &*lookup, soon + 1);
+    day_step(&state, &*lookup, soon + 1);
     assert_eq!(calls.load(Ordering::SeqCst), 2, "asked again after");
 }
 
 #[test]
-fn old_day_references_are_dropped() {
+fn old_days_are_dropped() {
     let state = utc_day_state(&["BTCUSDT.P", "NEWUSDT.P"]);
     let (found, _) = counted(|| Ok(Some(5.0)));
-    reference_step(&state, &*found, NOON);
+    day_step(&state, &*found, NOON);
     let (missing, _) = counted(|| Ok(None));
-    reference_step(&state, &*missing, NOON);
-    assert_eq!(lock(&state).snapshot().references.len(), 1);
+    day_step(&state, &*missing, NOON);
+    assert_eq!(lock(&state).snapshot().days.len(), 1);
     assert_eq!(lock(&state).not_before.len(), 1);
 
-    // UTC midnight passes: yesterday's basis goes, and every pair may be asked again.
     let (lookup, calls) = counted(|| Ok(None));
-    let step = reference_step(&state, &*lookup, NOON + DAY_MS / 2);
+    let step = day_step(&state, &*lookup, NOON + DAY_MS / 2);
     assert!(step.changed);
-    assert!(lock(&state).snapshot().references.is_empty());
+    assert!(lock(&state).snapshot().days.is_empty());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
     assert_eq!(
         lock(&state).not_before.len(),
@@ -423,11 +441,11 @@ fn no_lookups_while_the_poll_is_failing() {
     let state = utc_day_state(&["BTCUSDT.P"]);
     round(&state, NOON, |_| Err(rate_limited()));
     let (lookup, calls) = counted(|| Ok(Some(1.0)));
-    assert_eq!(reference_step(&state, &*lookup, NOON).wait, IDLE);
+    assert_eq!(day_step(&state, &*lookup, NOON).wait, IDLE);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 
     round(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
-    reference_step(&state, &*lookup, NOON);
+    day_step(&state, &*lookup, NOON);
     assert_eq!(
         calls.load(Ordering::SeqCst),
         1,
@@ -440,7 +458,7 @@ fn no_lookups_under_the_rolling_basis() {
     let state = Mutex::new(State::new(want(Market::Perpetual)));
     round(&state, NOON, |_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     let (lookup, calls) = counted(|| Ok(Some(1.0)));
-    assert_eq!(reference_step(&state, &*lookup, NOON).wait, IDLE);
+    assert_eq!(day_step(&state, &*lookup, NOON).wait, IDLE);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
 }
 
@@ -452,7 +470,6 @@ fn a_clock_set_back_does_not_stall_the_feed() {
         basis: Basis::UtcDay,
         ..want(Market::Perpetual)
     }));
-    // A ban is read at NOON: 2 minutes.
     assert_eq!(poll_step(&state, NOON, |_| Err(blocked())).as_secs(), 120);
 
     // The clock is then set back an hour: the poll goes out at once, and its wait is the usual one.
@@ -465,13 +482,9 @@ fn a_clock_set_back_does_not_stall_the_feed() {
     assert_eq!(wait, POLL_EVERY);
     assert_eq!(lock(&state).snapshot().fetched_at_ms, Some(set_back));
 
-    // The same for the reference lookups.
     let (refused, _) = counted(|| Err(rate_limited()));
-    assert_eq!(
-        reference_step(&state, &*refused, set_back).wait.as_secs(),
-        120
-    );
+    assert_eq!(day_step(&state, &*refused, set_back).wait.as_secs(), 120);
     let (answering, answered) = counted(|| Ok(Some(1.0)));
-    reference_step(&state, &*answering, set_back - hour);
+    day_step(&state, &*answering, set_back - hour);
     assert_eq!(answered.load(Ordering::SeqCst), 1, "looked up, not stalled");
 }

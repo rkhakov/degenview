@@ -1,8 +1,3 @@
-//! The screener panel of a tab: whether it shows, its controls, and drawing it at the right of
-//! the window. The feed is the app's (`host::screener`), shared by every tab; a panel that is not
-//! drawn stops renewing its lease, so a closed one costs no requests. What it asks for is carried
-//! out as the watchlist's own actions.
-
 use super::ChartWorkspace;
 use crate::host::screener::ScreenerHost;
 use crate::model::screener::Basis;
@@ -15,15 +10,11 @@ use degenview_market_core::market::bucket::Grid;
 use eframe::egui;
 use std::sync::Arc;
 
-/// What a tab holds of the panel. A tab always starts with it closed, and nothing of it is saved
-/// but the hidden columns, an app setting every tab shares.
 #[derive(Default)]
 pub(super) struct ScreenerPane {
     visible: bool,
-    /// Made when the panel first shows, on the daily change chosen in Settings.
     state: Option<ScreenerState>,
     host: Option<ScreenerHost>,
-    /// The frame of its window the panel was last drawn in (`Context::cumulative_frame_nr`).
     drawn_in: Option<u64>,
 }
 
@@ -38,14 +29,12 @@ impl ScreenerPane {
 }
 
 impl ChartWorkspace {
-    /// Gives the tab the feed every window shares. Cheap to call every frame.
     pub fn set_screener(&mut self, host: &ScreenerHost) {
         if self.screener.host.is_none() {
             self.screener.host = Some(host.clone());
         }
     }
 
-    /// The panel at the right while it is shown.
     pub(super) fn show_screener_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if !self.screener.visible || self.screener.host.is_none() {
             return;
@@ -85,10 +74,8 @@ impl ChartWorkspace {
         self.apply_screener_actions(actions, ctx);
     }
 
-    /// Makes the panel's state the first time it shows, on the daily change chosen in Settings,
-    /// and gives it the saved hidden columns whenever it opens (first shown, shown again, or its
-    /// tab back in front): another tab may have hidden or shown some since. `frame` is its
-    /// window's frame (`Context::cumulative_frame_nr`).
+    /// The hidden columns are read again whenever the panel opens: another tab may have changed
+    /// them since.
     fn prepare_screener(&mut self, id: egui::Id, frame: u64) {
         let pane = &mut self.screener;
         let state = pane.state.get_or_insert_with(|| {
@@ -118,7 +105,6 @@ impl ChartWorkspace {
                 ScreenerAction::AddToList { list, item } => {
                     watchlist_actions.push(WatchlistAction::AddToList { list, item });
                 }
-                // The panel already shows the new set; the other tabs read it when theirs opens.
                 ScreenerAction::SetHiddenColumns(hidden) => {
                     let _ = lock(&self.store).set_screener_hidden_columns(&hidden);
                 }
@@ -128,8 +114,6 @@ impl ChartWorkspace {
     }
 }
 
-/// Whether a panel drawn now, in its window's frame `frame`, was not on screen in the frame before
-/// (or ever, when `drawn_in` is `None`).
 fn opens(drawn_in: Option<u64>, frame: u64) -> bool {
     drawn_in.is_none_or(|last| last + 1 < frame)
 }
@@ -140,7 +124,6 @@ mod tests {
     use crate::model::screener::Column;
     use crate::workspace::test_support::empty_workspace;
 
-    /// The hidden columns of `tab`'s panel.
     fn hidden(tab: &ChartWorkspace) -> &[Column] {
         &tab.screener.state.as_ref().expect("shown").hidden
     }
