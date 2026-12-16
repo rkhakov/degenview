@@ -27314,3 +27314,69 @@ msgstr "Zminimalizuj"
 
 msgid "Autoscale"
 msgstr "Autoskalowanie"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "Skaner"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener column, number of trades"
+msgid "Trades"
+msgstr "Transakcje"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "Kolumny"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "Zamknij skaner"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "Dzień UTC"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "Min. wolumen"
+
+#: src/ui/screener/mod.rs
+msgid "Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or 0 for all."
+msgstr "Ukrywa rynki, które w ciągu 24 godzin obróciły mniej, w dolarach. Wpisz 50M, 1.5B lub 0, aby pokazać wszystkie."
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "Największy ruch"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "Najmniejszy ruch"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "Najpierw wzrosty"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "Najpierw spadki"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "Rynki niedostępne"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "Brak rynków powyżej tego wolumenu"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "Zmniejsz minimalny wolumen, aby zobaczyć więcej."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "Pokaż skaner"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "Ukryj skaner"

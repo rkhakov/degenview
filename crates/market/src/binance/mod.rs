@@ -11,6 +11,7 @@ mod endpoints;
 mod klines;
 mod liquidations;
 mod quotes;
+mod screener;
 mod taker_flow;
 
 use super::catalog::Catalog;
@@ -55,7 +56,7 @@ impl Binance {
             ),
             perpetual_catalog: Catalog::new(
                 Listing::BINANCE_PERPETUAL,
-                "catalog_binance_futures",
+                "catalog_binance_futures_v2",
                 context,
             ),
         }

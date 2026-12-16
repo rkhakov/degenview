@@ -43,7 +43,7 @@ impl Binance {
         Ok(step_of(&pairs, pair))
     }
 
-    fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
+    pub(super) fn download_pairs(&self, endpoints: &Endpoints) -> Result<Vec<Pair>, ProviderError> {
         let body = self.http.fetch(
             endpoints.listing,
             &Request::get(endpoints.exchange_info_url).max_body_bytes(EXCHANGE_INFO_MAX_BYTES),
@@ -70,12 +70,16 @@ fn matching_pairs(pairs: &[Pair], needle: &str, market: Market) -> Vec<SearchRes
 /// One tradable market from `exchangeInfo`: all the search needs of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(crate) struct Pair {
-    symbol: String,
-    base: String,
-    quote: String,
+    pub(super) symbol: String,
+    pub(super) base: String,
+    pub(super) quote: String,
     /// The smallest step the price moves in, as written.
     #[serde(default)]
     tick: Option<String>,
+    /// A perpetual on a traditional asset (`TRADIFI_PERPETUAL`), not a coin. A list saved before
+    /// this field existed reads as `false`; its cache namespace was renamed so none is read.
+    #[serde(default)]
+    pub(super) tradfi: bool,
 }
 
 /// What this one download may read: six times the spot list of today, so listings can grow
@@ -143,6 +147,8 @@ fn parse_pairs(
                 base: symbol.get("baseAsset")?.as_str()?.to_owned(),
                 quote: symbol.get("quoteAsset")?.as_str()?.to_owned(),
                 tick: price_step(symbol),
+                tradfi: symbol.get("contractType").and_then(Value::as_str)
+                    == Some("TRADIFI_PERPETUAL"),
             })
         })
         .collect())
@@ -165,12 +171,14 @@ mod tests {
                 base: "BTC".into(),
                 quote: "USDT".into(),
                 tick: None,
+                tradfi: false,
             },
             Pair {
                 symbol: "ETHBTC".into(),
                 base: "ETH".into(),
                 quote: "BTC".into(),
                 tick: None,
+                tradfi: false,
             },
         ];
         for query in ["btcusdt", "BTC-USDT", "btc/usdt", "BTC USDT"] {
@@ -310,6 +318,7 @@ mod tests {
             base: "BTC".into(),
             quote: "USDT".into(),
             tick: None,
+            tradfi: false,
         }];
         for query in ["btc", "btcusdt", "BTCUSDT.P", "btc/usdt"] {
             let found = matching_pairs(&pairs, &normalize(query), Market::Perpetual);
