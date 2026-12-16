@@ -100,19 +100,10 @@ flatpak remote-add --if-not-exists degenview https://flatpak.degenview.app/degen
 flatpak install degenview es.nico.degenview//stable   # or //beta
 ```
 
-**When it runs.** Right after a release is published, and on a schedule as a backup. `release.yml`'s
-last job, `notify-flatpak`, asks the repo to run its `Publish` workflow (`gh workflow run`), so a new
-release is in the repo within a few minutes. The ask carries nothing: `Publish` picks the releases
-and verifies them itself, so the ping only says "look now". The credential is a GitHub App
-installation token (`actions/create-github-app-token`), limited to `degenview/flatpak` with
-`Actions: write` and nothing else, minted per run. It lives in the `flatpak-notify` environment of this
-repo (restricted to `v*` tags, like `release`; variable `FLATPAK_NOTIFY_APP_ID`, secret
-`FLATPAK_NOTIFY_APP_KEY`), not in `release`, so the signing secrets and this key never share a job.
-The job is `continue-on-error` and runs only after the `release` job succeeds, so a failed ping, a
-missing or expired key, or a release whose own verification step failed never turns a published
-release red. The hourly schedule in `degenview/flatpak` then picks the release up, though GitHub
-delays and drops scheduled runs (rc.48 waited over 11 hours on one). A leaked key can start publish
-runs of releases that are already verified and nothing more. If a release is missing from the repo, check the `notify-flatpak` job first, then the repo's runs.
+**When it runs.** This fork does not publish to that repo: `release.yml` no longer asks
+`degenview/flatpak` to run its `Publish` workflow (the job, `notify-flatpak`, and its
+`flatpak-notify` environment are gone). The release still builds and attaches the `.flatpak`
+bundles; nothing puts them into a Flatpak repo.
 
 The runtime still comes from Flathub, so it must be a configured remote (or the `.flatpakref`, which
 names it, is used). **Not verified:** none of this has run on Linux: the published repo, copying a final
