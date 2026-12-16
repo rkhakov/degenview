@@ -1,20 +1,14 @@
-//! The screener's table: each pair's daily change, the volume floor and the sort orders.
-//!
-//! Pure logic over a snapshot of 24-hour tickers. The service fetches them and the UTC-day
-//! references, the view draws what [`arrange`] returns.
-
-use crate::model::watchlist::daily_change::DailyChange;
-use degenview_market_core::screener::ScreenerTicker;
+use crate::model::watchlist::daily_change::{DailyChange, day_of, day_reference};
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::screener::{DayCandle, ScreenerTicker};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-/// What a pair's change is measured against.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Basis {
-    /// The price 24 hours ago, as the ticker carries it.
     Rolling24h,
-    /// The previous UTC day's close, fetched per pair as a [`Reference`].
     UtcDay,
 }
 
@@ -27,57 +21,98 @@ impl Basis {
     }
 }
 
-/// The basis price of one UTC day.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Reference {
-    /// Days since the epoch, UTC, of the day this price is the basis for.
+pub struct DayStats {
     pub day: i64,
-    /// The previous UTC day's close.
-    pub price: f64,
+    /// The previous UTC day's close, or today's open for a pair listed today.
+    pub reference: f64,
+    pub quote_volume: f64,
+    pub trades: u64,
+    pub read_at_ms: i64,
 }
 
-/// A table row: a ticker with its change under the chosen basis.
+pub const DAY_STATS_FRESH_MS: i64 = 60_000;
+
+impl DayStats {
+    pub fn is_stale(&self, now_ms: i64) -> bool {
+        now_ms - self.read_at_ms >= DAY_STATS_FRESH_MS
+    }
+}
+
+pub fn day_stats(candles: &[DayCandle], now_ms: i64) -> Option<DayStats> {
+    let klines: Vec<Kline> = candles.iter().map(|candle| candle.kline.clone()).collect();
+    let reference = day_reference(Grid::Utc, &klines, now_ms)?;
+    // `day_reference` has already checked that the newest candle is today's.
+    let today = candles.last()?;
+    Some(DayStats {
+        day: day_of(Grid::Utc, now_ms),
+        reference,
+        quote_volume: today.quote_volume,
+        trades: today.trades,
+        read_at_ms: now_ms,
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub ticker: ScreenerTicker,
-    /// `None` where there is no usable basis; the view shows "—".
     pub change_percent: Option<f64>,
+    pub quote_volume: Option<f64>,
+    pub trades: Option<u64>,
 }
 
-/// The change of `ticker` in percent, or `None` where it cannot be told. A reference of another
-/// day is never used, so after UTC midnight a row shows "—" until its new basis arrives.
-pub fn change_percent(
-    ticker: &ScreenerTicker,
-    basis: Basis,
-    reference: Option<&Reference>,
-    today: i64,
-) -> Option<f64> {
-    let base = match basis {
-        Basis::Rolling24h => ticker.open_24h,
-        Basis::UtcDay => reference.filter(|r| r.day == today)?.price,
-    };
+impl Row {
+    /// Figures of another day are never used: after UTC midnight a row shows "—" until its new
+    /// day is read.
+    pub fn new(
+        ticker: &ScreenerTicker,
+        basis: Basis,
+        stats: Option<&DayStats>,
+        today: i64,
+    ) -> Self {
+        let stats = stats.filter(|stats| stats.day == today);
+        let (base, quote_volume, trades) = match basis {
+            Basis::Rolling24h => (
+                Some(ticker.open_24h),
+                Some(ticker.quote_volume),
+                Some(ticker.trades),
+            ),
+            Basis::UtcDay => (
+                stats.map(|stats| stats.reference),
+                stats.map(|stats| stats.quote_volume),
+                stats.map(|stats| stats.trades),
+            ),
+        };
+        Self {
+            ticker: ticker.clone(),
+            change_percent: base.and_then(|base| change_percent(ticker.last, base)),
+            quote_volume,
+            trades,
+        }
+    }
+}
+
+fn change_percent(last: f64, base: f64) -> Option<f64> {
     if base.is_nan() || base <= 0.0 {
         return None;
     }
-    let percent = (ticker.last / base - 1.0) * 100.0;
+    let percent = (last / base - 1.0) * 100.0;
     percent.is_finite().then_some(percent)
 }
 
-/// How the change column orders its rows; a click on its header steps through them.
+pub fn stands_out(percent: f64, threshold: f64) -> bool {
+    percent != 0.0 && percent.abs() >= threshold
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ChangeSort {
-    /// Largest move either way first.
     MovedMost,
-    /// Smallest move first.
     MovedLeast,
-    /// Biggest gain first.
     RiseFirst,
-    /// Biggest loss first.
     FallFirst,
 }
 
 impl ChangeSort {
-    /// Every order, in the order a menu lists them (the order a click steps through).
     pub const ALL: [ChangeSort; 4] = [
         Self::MovedMost,
         Self::MovedLeast,
@@ -94,7 +129,6 @@ impl ChangeSort {
         }
     }
 
-    /// The mark shown beside the column title.
     pub fn symbol(self) -> &'static str {
         match self {
             Self::MovedMost => "|↓|",
@@ -105,8 +139,6 @@ impl ChangeSort {
     }
 }
 
-/// A column of the table, left to right. Saved by name among the hidden ones
-/// (`store::screener`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Column {
     Ticker,
@@ -117,18 +149,13 @@ pub enum Column {
 }
 
 impl Column {
-    /// The columns that can be hidden, in the table's order: all but the ticker.
     pub const HIDEABLE: [Column; 4] = [Self::Price, Self::Change, Self::Trades, Self::Volume];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sort {
     Change(ChangeSort),
-    /// Any column but [`Column::Change`], which has its own four orders.
-    Other {
-        column: Column,
-        descending: bool,
-    },
+    Other { column: Column, descending: bool },
 }
 
 impl Default for Sort {
@@ -138,7 +165,6 @@ impl Default for Sort {
 }
 
 impl Sort {
-    /// The order after a click on `column`'s header.
     pub fn clicked(self, column: Column) -> Self {
         match (self, column) {
             (Self::Change(current), Column::Change) => Self::Change(current.next()),
@@ -162,13 +188,12 @@ impl Sort {
     }
 }
 
-/// The rows to show: pairs at or above `min_volume`, their change under `basis`, in `sort` order.
-/// Ties break by symbol, so the order is the same on every poll; rows without a change come last
-/// in every change order.
+/// A pair whose UTC day is not read yet is filtered by its 24 h volume, which is never less than
+/// the day's. Ties break by symbol so the order is stable between polls.
 pub fn arrange(
     tickers: &[ScreenerTicker],
     basis: Basis,
-    references: &HashMap<String, Reference>,
+    days: &HashMap<String, DayStats>,
     today: i64,
     min_volume: f64,
     sort: Sort,
@@ -176,10 +201,8 @@ pub fn arrange(
     let mut rows: Vec<Row> = tickers
         .iter()
         .filter(|t| t.quote_volume >= min_volume)
-        .map(|t| Row {
-            change_percent: change_percent(t, basis, references.get(&t.symbol), today),
-            ticker: t.clone(),
-        })
+        .map(|t| Row::new(t, basis, days.get(&t.symbol), today))
+        .filter(|row| row.quote_volume.is_none_or(|volume| volume >= min_volume))
         .collect();
     rows.sort_by(|a, b| compare(a, b, sort).then_with(|| a.ticker.symbol.cmp(&b.ticker.symbol)));
     rows
@@ -187,37 +210,44 @@ pub fn arrange(
 
 fn compare(a: &Row, b: &Row, sort: Sort) -> Ordering {
     match sort {
-        Sort::Change(mode) => match (a.change_percent, b.change_percent) {
-            (Some(x), Some(y)) => match mode {
-                ChangeSort::MovedMost => y.abs().total_cmp(&x.abs()),
-                ChangeSort::MovedLeast => x.abs().total_cmp(&y.abs()),
-                ChangeSort::RiseFirst => y.total_cmp(&x),
-                ChangeSort::FallFirst => x.total_cmp(&y),
-            },
-            (Some(_), None) => Ordering::Less,
-            (None, Some(_)) => Ordering::Greater,
-            (None, None) => Ordering::Equal,
-        },
+        Sort::Change(mode) => known_first(a.change_percent, b.change_percent, |x, y| match mode {
+            ChangeSort::MovedMost => y.abs().total_cmp(&x.abs()),
+            ChangeSort::MovedLeast => x.abs().total_cmp(&y.abs()),
+            ChangeSort::RiseFirst => y.total_cmp(&x),
+            ChangeSort::FallFirst => x.total_cmp(&y),
+        }),
         Sort::Other { column, descending } => {
-            let (a, b) = (&a.ticker, &b.ticker);
-            let ascending = match column {
-                Column::Ticker => a.symbol.cmp(&b.symbol),
-                Column::Price => a.last.total_cmp(&b.last),
-                Column::Trades => a.trades.cmp(&b.trades),
-                // The change column never reaches here; volume is the only figure left.
-                Column::Volume | Column::Change => a.quote_volume.total_cmp(&b.quote_volume),
+            let toward = |ascending: Ordering| {
+                if descending {
+                    ascending.reverse()
+                } else {
+                    ascending
+                }
             };
-            if descending {
-                ascending.reverse()
-            } else {
-                ascending
+            match column {
+                Column::Ticker => toward(a.ticker.symbol.cmp(&b.ticker.symbol)),
+                Column::Price => toward(a.ticker.last.total_cmp(&b.ticker.last)),
+                Column::Trades => known_first(a.trades, b.trades, |x, y| toward(x.cmp(&y))),
+                Column::Volume | Column::Change => {
+                    known_first(a.quote_volume, b.quote_volume, |x, y| {
+                        toward(x.total_cmp(&y))
+                    })
+                }
             }
         }
     }
 }
 
-/// `rows` in the order `previous` listed their symbols, so a table the user is reading does not
-/// reshuffle on every poll. New symbols follow in their given order; vanished ones are dropped.
+fn known_first<T>(a: Option<T>, b: Option<T>, order: impl Fn(T, T) -> Ordering) -> Ordering {
+    match (a, b) {
+        (Some(x), Some(y)) => order(x, y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+/// Keeps a table the user is reading from reshuffling on every poll.
 pub fn keep_order(previous: &[String], rows: Vec<Row>) -> Vec<Row> {
     let position: HashMap<&str, usize> = previous
         .iter()
@@ -232,8 +262,6 @@ pub fn keep_order(previous: &[String], rows: Vec<Row>) -> Vec<Row> {
     known
 }
 
-/// The volume floor typed by the user: `50M`, `1.5k`, `$2B` or a plain number. Empty means no
-/// floor (`0`); a negative or unreadable entry is `None`, so the caller keeps its last good value.
 pub fn parse_volume(text: &str) -> Option<f64> {
     let text = text.trim();
     if text.is_empty() {
@@ -252,6 +280,19 @@ pub fn parse_volume(text: &str) -> Option<f64> {
         return None;
     }
     let value = digits.parse::<f64>().ok()? * scale;
+    value.is_finite().then_some(value)
+}
+
+pub fn parse_threshold(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let digits = text.strip_suffix('%').unwrap_or(text).trim();
+    if digits.is_empty() {
+        return Some(0.0);
+    }
+    if !digits.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let value = digits.parse::<f64>().ok()?;
     value.is_finite().then_some(value)
 }
 

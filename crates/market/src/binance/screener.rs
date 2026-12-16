@@ -1,38 +1,30 @@
-//! The screener's feed: every crypto dollar pair of a market with its 24-hour ticker, in one
-//! request for the whole exchange.
-
 use super::{Binance, endpoints};
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Request, Retry};
-use crate::venue::screener::ScreenerTicker;
+use crate::url::encode_component;
+use crate::venue::screener::{DayCandle, ScreenerTicker};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::currency::is_dollar_quote;
-use degenview_market_core::market::grammar::perpetual::join_market;
+use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::{DataSource, Listing};
 use serde_json::Value;
 use std::time::Duration;
 
-/// How old the pair list may be: a pair listed since shows within the hour, where the symbol
-/// picker's day would hide it until the next.
+/// Shorter than the symbol picker's day, so a new listing shows within the hour.
 const PAIRS_MAX_AGE: Duration = Duration::from_secs(3_600);
 
-/// What the whole ticker's statuses mean: Binance answers 418 to an address it has banned for
-/// asking on through 429s, and 403 when its firewall's limit was broken. It names no market, so a
-/// 400 says nothing about any.
+/// 418 is Binance's ban after repeated 429s, 403 its firewall's.
 const TICKER_STATUSES: Statuses = &[(403, ErrorKind::Blocked), (418, ErrorKind::Blocked)];
 
 impl Binance {
-    /// The 24-hour ticker of every crypto pair quoted in a dollar: perpetuals on USDT or USDC
-    /// that are coins (not `TRADIFI_PERPETUAL`), spot pairs on USDT. One request answers all; the
-    /// pair list it is matched against is at most `PAIRS_MAX_AGE` old.
     pub fn screener_tickers(&self, market: Market) -> Result<Vec<ScreenerTicker>, ProviderError> {
         let endpoints = endpoints(market);
         let listing = Listing::new(DataSource::Binance, market);
         let pairs = self
             .catalog(market)
             .get_within(PAIRS_MAX_AGE, || self.download_pairs(endpoints))?;
-        // The caller owns backoff: a refused round is not asked again here.
+        // The screener feed owns backoff, so neither request is retried here.
         let request = Request::get(endpoints.ticker_url)
             .statuses(TICKER_STATUSES)
             .retry(Retry::Never);
@@ -48,7 +40,7 @@ impl Binance {
         Ok(pairs
             .iter()
             .filter(|pair| {
-                !pair.tradfi && is_listed_quote(market, &pair.quote) && !is_dollar_quote(&pair.base)
+                !pair.tradfi && pair.quote == LISTED_QUOTE && !is_dollar_quote(&pair.base)
             })
             .filter_map(|pair| {
                 let ticker = listed.get(pair.symbol.as_str())?;
@@ -69,15 +61,55 @@ impl Binance {
             })
             .collect())
     }
+
+    pub fn screener_days(&self, symbol: &str) -> Result<Vec<DayCandle>, ProviderError> {
+        let (pair, market) = split_market(symbol);
+        let endpoints = endpoints(market);
+        let listing = Listing::new(DataSource::Binance, market);
+        let url = format!(
+            "{}?symbol={}&interval=1d&limit=2",
+            endpoints.klines_url,
+            encode_component(pair)
+        );
+        let request = Request::get(&url)
+            .statuses(DAY_STATUSES)
+            .retry(Retry::Never);
+        let body = self.http.fetch(listing, &request)?;
+        let value = json(listing, &body)?;
+        let rows = value
+            .as_array()
+            .ok_or_else(|| ProviderError::malformed(listing, "expected a candle array"))?;
+        rows.iter().map(|row| day_candle(listing, row)).collect()
+    }
 }
 
-/// The quotes a screener lists: the dollar ones of each market. A pair whose base is itself a
-/// dollar (USDC, USD1, FDUSD, …) is left out by the caller: it only trades one dollar for another.
-fn is_listed_quote(market: Market, quote: &str) -> bool {
-    match market {
-        Market::Perpetual => matches!(quote, "USDT" | "USDC"),
-        Market::Spot => quote == "USDT",
-    }
+/// USDC perpetuals are left out: most of their coins have a USDT one, and the duplicates crowd
+/// the list.
+const LISTED_QUOTE: &str = "USDT";
+
+const DAY_STATUSES: Statuses = &[
+    (400, ErrorKind::UnknownSymbol),
+    (403, ErrorKind::Blocked),
+    (418, ErrorKind::Blocked),
+];
+
+fn day_candle(listing: Listing, row: &Value) -> Result<DayCandle, ProviderError> {
+    let kline = super::klines::parse_row(listing, row)?;
+    let quote_volume = row
+        .get(7)
+        .and_then(Value::as_str)
+        .and_then(|text| text.parse::<f64>().ok())
+        .filter(|volume| volume.is_finite() && *volume >= 0.0)
+        .ok_or_else(|| ProviderError::malformed(listing, "invalid field 7"))?;
+    let trades = row
+        .get(8)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| ProviderError::malformed(listing, "invalid field 8"))?;
+    Ok(DayCandle {
+        kline,
+        quote_volume,
+        trades,
+    })
 }
 
 #[cfg(test)]
@@ -123,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn perpetual_tickers_are_crypto_dollar_perpetuals_only() {
+    fn perpetual_tickers_are_crypto_usdt_perpetuals_only() {
         let rig = perpetual_rig();
         let mut symbols: Vec<String> = tickers(&rig, Market::Perpetual)
             .expect("tickers")
@@ -131,7 +163,7 @@ mod tests {
             .map(|ticker| ticker.symbol)
             .collect();
         symbols.sort();
-        assert_eq!(symbols, ["BTCUSDT.P", "ETHUSDC.P"]);
+        assert_eq!(symbols, ["BTCUSDT.P"]);
     }
 
     #[test]
@@ -274,7 +306,6 @@ mod tests {
             .filter(|sent| sent.url.contains("ticker"))
             .collect();
         assert_eq!(asked.len(), 1);
-        // The transport retries what is not `Never`: the caller owns backoff.
         assert_eq!(asked[0].retry, Retry::Never);
     }
 
@@ -317,7 +348,6 @@ mod tests {
         let rig = spot_rig(SPOT_TICKER);
         tickers(&rig, Market::Spot).expect("tickers");
         rig.clock.advance(Duration::from_secs(61 * 60));
-        // Listed since: a pair the old list lacks.
         rig.http.on(
             "api/v3/exchangeInfo",
             r#"{"symbols":[
@@ -349,5 +379,62 @@ mod tests {
             let failure = tickers(&rig, Market::Spot).expect_err("banned");
             assert_eq!(failure.kind, ErrorKind::Blocked, "{status}");
         }
+    }
+
+    const DAYS: &str = r#"[
+        [1765756800000,"100","110","95","105","1000",1765843199999,"104000",5000,"500","52000","0"],
+        [1765843200000,"105","108","101","107","400",1765929599999,"42500",1700,"200","21000","0"]]"#;
+
+    #[test]
+    fn days_carry_their_traded_value_and_trades() {
+        let rig = Rig::new();
+        rig.http.on("fapi/v1/klines", DAYS);
+        let days = Binance::new(&rig.context())
+            .screener_days("BTCUSDT.P")
+            .expect("days");
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[1].kline.open_time, 1_765_843_200_000);
+        assert_eq!(days[1].kline.close, 107.0);
+        assert_eq!(days[1].quote_volume, 42_500.0);
+        assert_eq!(days[1].trades, 1700);
+        assert_eq!(
+            rig.http.urls(),
+            ["https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=2"]
+        );
+    }
+
+    #[test]
+    fn days_are_asked_once_and_read_bans_as_the_ticker_does() {
+        let rig = Rig::new();
+        rig.http.on_raw("api/v3/klines", 429, "", &[]);
+        let binance = Binance::new(&rig.context());
+        let failure = binance.screener_days("BTCUSDT").expect_err("refused");
+        assert!(failure.is_rate_limited(), "{failure:?}");
+        assert_eq!(rig.http.sent().len(), 1);
+        assert_eq!(rig.http.sent()[0].retry, Retry::Never);
+        for status in [403, 418] {
+            let rig = Rig::new();
+            rig.http.fail("api/v3/klines", Error::Status(status));
+            let failure = Binance::new(&rig.context())
+                .screener_days("BTCUSDT")
+                .expect_err("banned");
+            assert_eq!(failure.kind, ErrorKind::Blocked, "{status}");
+        }
+    }
+
+    #[test]
+    fn a_day_without_its_traded_value_is_malformed() {
+        let rig = Rig::new();
+        rig.http.on(
+            "api/v3/klines",
+            r#"[[1765843200000,"105","108","101","107","400",1765929599999]]"#,
+        );
+        let failure = Binance::new(&rig.context())
+            .screener_days("BTCUSDT")
+            .expect_err("malformed");
+        assert!(
+            matches!(failure.kind, ErrorKind::Malformed(_)),
+            "{failure:?}"
+        );
     }
 }
