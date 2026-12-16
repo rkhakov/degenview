@@ -75,12 +75,6 @@ impl DegenViewApp {
                 NativeCommand::OpenDocs => {
                     ctx.open_url(egui::OpenUrl::new_tab(tab_bar::DOCS_URL));
                 }
-                NativeCommand::OpenGitHub => {
-                    ctx.open_url(egui::OpenUrl::new_tab(tab_bar::GITHUB_URL));
-                }
-                NativeCommand::OpenCoffee => {
-                    ctx.open_url(egui::OpenUrl::new_tab(tab_bar::COFFEE_URL));
-                }
                 NativeCommand::Quit => self.request_quit(ctx),
                 NativeCommand::SaveCurrentLayout => {
                     let focused = self.tabs.focused_tab();

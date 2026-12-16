@@ -124,9 +124,8 @@
 - A window left maximized is built maximized (`Placement::apply`), at its saved place, so its first frame is drawn at the size it is shown at and the OS puts it on the display it was left on; `degenview-eframe` holds it hidden until that frame is painted. A window left fullscreen is built as an ordinary window and switched into fullscreen after it has drawn (one made fullscreen from the start opens on the main display; `Opening`). Where the OS ignores a hidden window's maximized state (X11 window managers), the same switch maximizes it after the first draw. A window manager may also maximize a large new window by itself (GNOME does), so a maximized window opening fullscreen is still switched (`Opening::reached`).
 - macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
   so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
-- GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
-  left of the window buttons, every platform; also in macOS's Help menu. User guide
-  (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.
+- User guide (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About
+  everywhere. The app links to no repository or donation page.
 - First window: the last one the user worked in, as it was left (`model::tab::saved_window`, setting
   `window.frame`, device-local): ordinary frame, display layout and mode (normal, maximized,
   fullscreen). `TabWindowHost::restore_frames` notes the focused window every root tick
