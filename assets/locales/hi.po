@@ -27276,3 +27276,13 @@ msgstr "इससे हाइलाइट करें"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "किसी भी दिशा में कम से कम इतने प्रतिशत की चाल को रंग देता है; छोटी चालें ग्रे रहती हैं। हर चाल को रंगने के लिए 0 लिखें।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "विस्तारित घंटों का बैकग्राउंड"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "जब चार्ट विस्तारित घंटे दिखाता है, तब नियमित सेशन के बाहर स्टॉक के बार हल्के रंग से रंगता है।"

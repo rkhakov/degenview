@@ -271,7 +271,7 @@ fn duplicating_makes_an_editable_copy_with_a_free_name() {
 #[test]
 fn a_preset_can_be_duplicated_but_never_changed() {
     let mut book = TemplateBook::default();
-    let preset = BUILT_INS[3];
+    let preset = *built_in(4).expect("High Contrast");
     let copy = book.duplicate(preset.id, FIRST_USER_ID, 1).expect("copy");
     let saved = book.saved().iter().find(|t| t.id == copy).expect("saved");
     assert_eq!(saved.name, "High Contrast copy");

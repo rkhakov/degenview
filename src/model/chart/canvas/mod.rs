@@ -338,6 +338,38 @@ pub struct ChartCanvas {
     /// What the status line and the indicator legend write. Written only when changed.
     #[serde(skip_serializing_if = "StatusLine::is_default")]
     pub status_line: StatusLine,
+    /// The tints behind a stock's bars outside its regular session. Written only when changed.
+    #[serde(skip_serializing_if = "SessionShading::is_default")]
+    pub sessions: SessionShading,
+}
+
+/// The tints behind the bars a stock's chart of extended hours draws outside the regular session,
+/// as TradingView's: one colour before the open, one after the close, one through the night. A
+/// colour left `None` follows the app theme's, at its faint default opacity.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct SessionShading {
+    pub visible: bool,
+    pub pre_market: Option<Rgba>,
+    pub post_market: Option<Rgba>,
+    pub overnight: Option<Rgba>,
+}
+
+impl Default for SessionShading {
+    fn default() -> Self {
+        Self {
+            visible: true,
+            pre_market: None,
+            post_market: None,
+            overnight: None,
+        }
+    }
+}
+
+impl SessionShading {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// TradingView's status-line switches, beside "Chart values" (`ohlc_readout`).
@@ -456,6 +488,7 @@ impl Default for ChartCanvas {
             scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
+            sessions: SessionShading::default(),
         }
     }
 }

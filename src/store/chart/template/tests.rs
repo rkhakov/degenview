@@ -1,6 +1,6 @@
 use super::*;
 use crate::model::chart::canvas::BackgroundMode;
-use crate::model::chart::template::BUILT_INS;
+use crate::model::chart::template::{BUILT_INS, DEFAULT_PRESET};
 use std::sync::{Arc, Mutex};
 
 fn shared() -> SharedStore {
@@ -183,7 +183,7 @@ fn a_row_that_turns_bad_after_the_sheet_opened_blocks_the_next_change() {
 }
 
 #[test]
-fn deleting_the_template_new_charts_use_puts_them_back_to_default_dark() {
+fn deleting_the_template_new_charts_use_puts_them_back_to_graphite() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     let id = templates.save("Mine", "", &look()).expect("saved");
@@ -201,8 +201,8 @@ fn deleting_the_template_new_charts_use_puts_them_back_to_default_dark() {
     templates.delete(id).expect("deleted");
     assert_eq!(
         lock(&store).default_chart_template().id,
-        None,
-        "back to the app's look"
+        Some(DEFAULT_PRESET),
+        "back to Graphite"
     );
 }
 

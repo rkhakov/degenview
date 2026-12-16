@@ -26948,3 +26948,13 @@ msgstr "高亮阈值"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "任一方向涨跌幅达到此百分比的会着色，较小的保持灰色。输入 0 为所有涨跌着色。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "盘前盘后背景"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "当图表显示盘前盘后时，为股票常规交易时段以外的K线着色。"

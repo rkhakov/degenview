@@ -27178,3 +27178,13 @@ msgstr "Resaltar desde"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "Colorea los movimientos de al menos este porcentaje en cualquier dirección; los menores quedan en gris. Escribe 0 para colorear todos."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "Fondo del horario ampliado"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "Colorea las barras de una acción fuera de la sesión regular cuando su gráfico muestra el horario ampliado."

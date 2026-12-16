@@ -28882,3 +28882,13 @@ msgstr "Подсветка от"
 #: src/ui/screener/mod.rs
 msgid "Colours moves of at least this many percent either way; smaller ones stay grey. Write 0 to colour every move."
 msgstr "Выделяет цветом движения не меньше этого числа процентов в любую сторону; меньшие остаются серыми. Введите 0, чтобы выделять все движения."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "Фон расширенных торгов"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "Подкрашивает бары акции вне основной сессии, когда график показывает расширенные торги."

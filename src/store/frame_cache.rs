@@ -375,12 +375,12 @@ mod tests {
 
     #[test]
     fn the_default_chart_template_is_reused_until_it_changes() {
-        use crate::model::chart::template::BUILT_INS;
+        use crate::model::chart::template::{BUILT_INS, DEFAULT_PRESET};
         let store = Store::open_in_memory().expect("open");
-        let factory = store.default_chart_template_cached();
-        assert_eq!(factory.id, None);
+        let starter = store.default_chart_template_cached();
+        assert_eq!(starter.id, Some(DEFAULT_PRESET));
         assert!(Arc::ptr_eq(
-            &factory,
+            &starter,
             &store.default_chart_template_cached()
         ));
 

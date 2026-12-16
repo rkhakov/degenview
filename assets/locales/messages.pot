@@ -29417,3 +29417,13 @@ msgstr ""
 msgctxt "screener, colour moves of at least"
 msgid "Highlight from"
 msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr ""

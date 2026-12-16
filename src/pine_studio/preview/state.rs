@@ -28,27 +28,31 @@ use degenview_market_core::DataSource;
 use degenview_pine::compiler::program::InputValue;
 
 impl PreviewState {
-    /// Dresses the preview chart in the look new charts get (the app's unless the user chose a
-    /// template), so it matches the charts beside it, and again whenever that choice or the
-    /// template changes. Only the colours and the canvas: the preview keeps its own chart type.
+    /// Dresses the preview chart in the look new charts get (Graphite unless the user chose
+    /// otherwise, the app's own under a light theme), so it matches the charts beside it, and
+    /// again whenever that choice, the template or the theme changes. Only the colours and the
+    /// canvas: the preview keeps its own chart type.
     pub(super) fn follow_default_look(&mut self) {
         let Some(shared) = &self.shared else {
             return;
         };
         let chosen = degenview_market_core::lock::lock(shared).default_chart_template_cached();
+        let light = crate::ui::theme::is_light();
         if self
             .followed_look
             .as_ref()
-            .is_some_and(|seen| std::sync::Arc::ptr_eq(seen, &chosen))
+            .is_some_and(|(seen, seen_light)| {
+                std::sync::Arc::ptr_eq(seen, &chosen) && *seen_light == light
+            })
         {
             return;
         }
-        let look = chosen.look.unwrap_or_default();
+        let look = chosen.look_for(light).copied().unwrap_or_default();
         self.card.apply_template(
             &look,
             crate::model::chart::template::ApplyScope::ColorsAndCanvas,
         );
-        self.followed_look = Some(chosen);
+        self.followed_look = Some((chosen, light));
     }
 
     pub fn load(shared: &SharedStore) -> Self {
