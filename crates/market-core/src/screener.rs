@@ -17,3 +17,14 @@ pub struct DayCandle {
     pub quote_volume: f64,
     pub trades: u64,
 }
+
+/// One pair's UTC day so far, as a venue reports many pairs at once (a bulk request or a socket).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScreenerDay {
+    /// As the app names it.
+    pub symbol: String,
+    pub open_time: i64,
+    pub open: f64,
+    pub quote_volume: f64,
+    pub trades: u64,
+}

@@ -1,6 +1,6 @@
 use super::*;
 use degenview_market_core::Kline;
-use degenview_market_core::screener::{DayCandle, ScreenerTicker};
+use degenview_market_core::screener::{DayCandle, ScreenerDay, ScreenerTicker};
 
 const TODAY: i64 = 20_000;
 
@@ -84,11 +84,83 @@ fn rows_without_change_go_last_in_every_change_mode() {
 fn day(day: i64, reference: f64, quote_volume: f64, trades: u64) -> DayStats {
     DayStats {
         day,
-        reference,
+        reference: Some(reference),
+        open: reference,
         quote_volume,
         trades,
-        read_at_ms: 0,
     }
+}
+
+#[test]
+fn todays_open_stands_in_until_the_reference_is_read() {
+    let t = ticker("A", 110.0, 100.0, 1e9);
+    let tally = DayStats {
+        reference: None,
+        open: 100.0,
+        ..day(TODAY, 0.0, 5e6, 10)
+    };
+    let row = Row::new(&t, Basis::UtcDay, Some(&tally), TODAY);
+    assert!((row.change_percent.unwrap() - 10.0).abs() < 1e-9);
+    let read = DayStats {
+        reference: Some(110.0),
+        ..tally
+    };
+    let row = Row::new(&t, Basis::UtcDay, Some(&read), TODAY);
+    assert_eq!(row.change_percent, Some(0.0));
+}
+
+#[test]
+fn a_recorded_day_keeps_its_reference_and_its_most_trades() {
+    let mut days = HashMap::new();
+    let tally = |trades: u64, volume: f64| DayStats {
+        reference: None,
+        open: 99.0,
+        ..day(TODAY, 0.0, volume, trades)
+    };
+    record(&mut days, "A".into(), tally(10, 1e6));
+    record(&mut days, "A".into(), day(TODAY, 100.0, 0.5e6, 5));
+    assert_eq!(
+        days["A"],
+        DayStats {
+            reference: Some(100.0),
+            ..tally(10, 1e6)
+        },
+        "an older read gives its reference, not its figures"
+    );
+    record(&mut days, "A".into(), tally(20, 2e6));
+    assert_eq!(days["A"].reference, Some(100.0), "kept");
+    assert_eq!((days["A"].quote_volume, days["A"].trades), (2e6, 20));
+
+    record(&mut days, "A".into(), day(TODAY - 1, 90.0, 9e6, 900));
+    assert_eq!(days["A"].day, TODAY, "an older day is not taken");
+    let tomorrow = DayStats {
+        day: TODAY + 1,
+        ..tally(1, 1.0)
+    };
+    record(&mut days, "A".into(), tomorrow);
+    assert_eq!((days["A"].day, days["A"].reference), (TODAY + 1, None));
+}
+
+#[test]
+fn a_tallied_day_is_dated_by_its_open() {
+    const DAY_MS: i64 = 86_400_000;
+    let stats = tallied(&ScreenerDay {
+        symbol: "BTCUSDT".into(),
+        open_time: TODAY * DAY_MS,
+        open: 44_000.0,
+        quote_volume: 1e9,
+        trades: 7,
+    });
+    assert_eq!(
+        stats,
+        DayStats {
+            day: TODAY,
+            reference: None,
+            open: 44_000.0,
+            quote_volume: 1e9,
+            trades: 7,
+        }
+    );
 }
 
 #[test]
@@ -190,14 +262,14 @@ fn day_stats_read_todays_candle() {
         stats,
         Some(DayStats {
             day: TODAY,
-            reference: 100.0,
+            reference: Some(100.0),
+            open: 100.0,
             quote_volume: 2e6,
             trades: 150,
-            read_at_ms: now,
         })
     );
     let listed = day_stats(&[candle(TODAY, 50.0, 55.0, 1e6, 10)], now).unwrap();
-    assert_eq!(listed.reference, 50.0);
+    assert_eq!(listed.reference, Some(50.0));
     assert_eq!(
         day_stats(&[candle(TODAY - 1, 90.0, 100.0, 9e6, 900)], now),
         None

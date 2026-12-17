@@ -338,10 +338,10 @@ fn gallery_of_the_panel() {
             .map(|ticker| {
                 let stats = crate::model::screener::DayStats {
                     day: TODAY,
-                    reference: ticker.last / 1.031,
+                    reference: Some(ticker.last / 1.031),
+                    open: ticker.last / 1.031,
                     quote_volume: ticker.quote_volume / 3.0,
                     trades: ticker.trades / 3,
-                    read_at_ms: 0,
                 };
                 (ticker.symbol.clone(), stats)
             })

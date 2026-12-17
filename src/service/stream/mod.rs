@@ -73,6 +73,19 @@ impl Worker {
         });
     }
 
+    /// Like [`Self::run`], for a socket whose subscriptions `changes` adds to while it is open;
+    /// see [`ws::run_changing`].
+    pub fn run_changing(
+        &self,
+        session: &Session,
+        changes: &ws::Changes,
+        mut on_text: impl FnMut(&str) -> bool,
+    ) {
+        ws::run_changing(session, changes, &self.shutdown, |text| {
+            self.is_wanted() && on_text(text)
+        });
+    }
+
     /// Like [`Self::run`], and `on_link` hears when the socket is up or down; see
     /// [`ws::run_linked`].
     pub fn run_linked(
@@ -100,6 +113,14 @@ impl Worker {
         sleep_unless_stopped(&self.shutdown, span)
     }
 
+    /// A worker on no stream that was shut down while its lease is still held.
+    #[cfg(test)]
+    pub fn stopped_while_wanted() -> Self {
+        let worker = Self::detached(true);
+        worker.lease.renew(Duration::from_secs(60));
+        worker
+    }
+
     /// A worker on no stream, shut down already or not, for tests of what runs on one.
     #[cfg(test)]
     pub fn detached(stopped: bool) -> Self {
@@ -116,6 +137,12 @@ impl Worker {
     /// Whether anybody still wants the feed.
     pub fn is_wanted(&self) -> bool {
         self.lease.is_held()
+    }
+
+    /// Whether the stream was shut down. A lease renewed afterwards does not bring it back: the
+    /// viewer has started another stream by then.
+    pub fn is_stopped(&self) -> bool {
+        self.shutdown.load(Ordering::Acquire)
     }
 
     /// Asks for a repaint, at most every 250 ms however many messages arrive.

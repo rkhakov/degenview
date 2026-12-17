@@ -2,7 +2,8 @@ use super::{Binance, endpoints};
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Request, Retry};
 use crate::url::encode_component;
-use crate::venue::screener::{DayCandle, ScreenerTicker};
+use crate::venue::screener::{DayCandle, ScreenerDay, ScreenerTicker};
+use crate::venue::socket::{Keepalive, Session};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::currency::is_dollar_quote;
@@ -13,6 +14,19 @@ use std::time::Duration;
 
 /// Shorter than the symbol picker's day, so a new listing shows within the hour.
 const PAIRS_MAX_AGE: Duration = Duration::from_secs(3_600);
+
+/// Spot only: the futures API has no calendar-day ticker.
+const TRADING_DAY_URL: &str = "https://api.binance.com/api/v3/ticker/tradingDay";
+
+/// How many pairs one `ticker/tradingDay` request takes. Its weight is 4 a pair, 200 at most.
+const TRADING_DAY_BATCH: usize = 100;
+
+/// How many streams one connection carries; Binance allows 1024.
+const DAY_STREAMS: usize = 1000;
+
+/// Streams named in one SUBSCRIBE message. Futures takes 10 messages a second, spot 5, so a full
+/// connection subscribes within a second either way.
+const SUBSCRIBE_BATCH: usize = 200;
 
 /// 418 is Binance's ban after repeated 429s, 403 its firewall's.
 const TICKER_STATUSES: Statuses = &[(403, ErrorKind::Blocked), (418, ErrorKind::Blocked)];
@@ -80,6 +94,139 @@ impl Binance {
             .as_array()
             .ok_or_else(|| ProviderError::malformed(listing, "expected a candle array"))?;
         rows.iter().map(|row| day_candle(listing, row)).collect()
+    }
+
+    /// Today's UTC figures of spot `symbols`, [`TRADING_DAY_BATCH`] to a request; a pair that has
+    /// not traded today is left out, as is an unreadable entry. A failure of the network or a ban
+    /// ends the round.
+    pub fn screener_trading_days(
+        &self,
+        symbols: &[String],
+    ) -> Result<Vec<ScreenerDay>, ProviderError> {
+        let mut days = Vec::with_capacity(symbols.len());
+        for batch in symbols.chunks(TRADING_DAY_BATCH) {
+            days.extend(self.screener_trading_day_without_refused(batch)?);
+        }
+        Ok(days)
+    }
+
+    fn screener_trading_day_without_refused(
+        &self,
+        symbols: &[String],
+    ) -> Result<Vec<ScreenerDay>, ProviderError> {
+        match self.screener_trading_day(symbols) {
+            Err(error) if error.kind == ErrorKind::UnknownSymbol => self.leave_out_refused(symbols),
+            answer => answer,
+        }
+    }
+
+    /// Binance refuses a whole batch for one pair it no longer lists, which the hourly pair list
+    /// can still hold: the refused batch is halved until that pair stands alone and is left out.
+    /// When both halves are refused the cause is no one pair, and the refusal is the answer.
+    fn leave_out_refused(&self, refused: &[String]) -> Result<Vec<ScreenerDay>, ProviderError> {
+        if refused.len() == 1 {
+            return Ok(Vec::new());
+        }
+        let (left, right) = refused.split_at(refused.len() / 2);
+        let is_refusal = |answer: &Result<_, ProviderError>| matches!(answer, Err(error) if error.kind == ErrorKind::UnknownSymbol);
+        let (first, second) = (
+            self.screener_trading_day(left),
+            self.screener_trading_day(right),
+        );
+        match (is_refusal(&first), is_refusal(&second)) {
+            (true, true) => first,
+            (true, false) => Ok([self.leave_out_refused(left)?, second?].concat()),
+            (false, true) => Ok([first?, self.leave_out_refused(right)?].concat()),
+            (false, false) => Ok([first?, second?].concat()),
+        }
+    }
+
+    fn screener_trading_day(&self, symbols: &[String]) -> Result<Vec<ScreenerDay>, ProviderError> {
+        let listing = Listing::new(DataSource::Binance, Market::Spot);
+        let names = serde_json::to_string(symbols)
+            .map_err(|_| ProviderError::malformed(listing, "unnamed symbols"))?;
+        let url = format!("{TRADING_DAY_URL}?symbols={}", encode_component(&names));
+        let request = Request::get(&url)
+            .statuses(DAY_STATUSES)
+            .retry(Retry::Never);
+        let body = self.http.fetch(listing, &request)?;
+        let value = json(listing, &body)?;
+        let days = value
+            .as_array()
+            .ok_or_else(|| ProviderError::malformed(listing, "expected a ticker list"))?;
+        Ok(days
+            .iter()
+            .filter_map(|day| {
+                Some(ScreenerDay {
+                    symbol: day.get("symbol")?.as_str()?.to_owned(),
+                    open_time: day.get("openTime")?.as_i64()?,
+                    // A pair that has not traded yet today reports an open of 0.
+                    open: number(day.get("openPrice"))
+                        .filter(|open| open.is_finite() && *open > 0.0)?,
+                    quote_volume: number(day.get("quoteVolume"))
+                        .filter(|v| v.is_finite() && *v >= 0.0)?,
+                    trades: day.get("count")?.as_u64()?,
+                })
+            })
+            .collect())
+    }
+
+    /// How many pairs one day socket follows.
+    pub fn screener_day_capacity(&self) -> usize {
+        DAY_STREAMS
+    }
+
+    /// The socket of `market`'s daily candles. What it carries is subscribed with
+    /// [`Self::screener_day_subscription`].
+    pub fn screener_day_socket(&self, market: Market, symbols: &[String]) -> Session {
+        let endpoints = endpoints(market);
+        Session {
+            url: endpoints.kline_stream_url.to_owned(),
+            host: endpoints.stream_host.to_owned(),
+            port: 443,
+            subscribe: self.screener_day_subscription(symbols),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        }
+    }
+
+    /// The messages that subscribe a day socket to `symbols`, named as the app names them.
+    pub fn screener_day_subscription(&self, symbols: &[String]) -> Vec<String> {
+        debug_assert!(symbols.len() <= DAY_STREAMS);
+        symbols
+            .chunks(SUBSCRIBE_BATCH)
+            .enumerate()
+            .map(|(id, chunk)| {
+                let params: Vec<String> = chunk
+                    .iter()
+                    .map(|symbol| format!("{}@kline_1d", split_market(symbol).0.to_lowercase()))
+                    .collect();
+                serde_json::json!({"method": "SUBSCRIBE", "params": params, "id": id + 1})
+                    .to_string()
+            })
+            .collect()
+    }
+
+    /// `{"stream":"btcusdt@kline_1d","data":{"k":{"t","o","q","n",…}}}`; `None` for any other
+    /// message (a subscription's answer).
+    pub fn parse_screener_day(&self, market: Market, text: &str) -> Option<ScreenerDay> {
+        let value: Value = serde_json::from_str(text).ok()?;
+        let pair = value.get("stream")?.as_str()?.strip_suffix("@kline_1d")?;
+        let k = value.pointer("/data/k")?;
+        let parsed = |key: &str| -> Option<f64> {
+            k.get(key)?
+                .as_str()?
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite() && *v >= 0.0)
+        };
+        Some(ScreenerDay {
+            symbol: join_market(&pair.to_uppercase(), market),
+            open_time: k.get("t")?.as_i64()?,
+            open: parsed("o").filter(|open| *open > 0.0)?,
+            quote_volume: parsed("q")?,
+            trades: k.get("n")?.as_u64()?,
+        })
     }
 }
 
@@ -420,6 +567,131 @@ mod tests {
                 .expect_err("banned");
             assert_eq!(failure.kind, ErrorKind::Blocked, "{status}");
         }
+    }
+
+    #[test]
+    fn a_trading_day_names_its_pairs_and_skips_unreadable_entries() {
+        let rig = Rig::new();
+        rig.http.on(
+            "api/v3/ticker/tradingDay",
+            r#"[
+                {"symbol":"BTCUSDT","openPrice":"44306.36","lastPrice":"43990.4","quoteVolume":"1526711102.36","openTime":1797379200000,"closeTime":1797465599999,"count":5272406},
+                {"symbol":"ETHUSDT","openPrice":"abc","quoteVolume":"5","openTime":1797379200000,"count":1},
+                {"symbol":"XUSDT","openPrice":"0.00","quoteVolume":"0","openTime":1797379200000,"count":0}]"#,
+        );
+        let symbols = ["BTCUSDT".to_owned(), "ETHUSDT".to_owned()];
+        let days = Binance::new(&rig.context())
+            .screener_trading_days(&symbols)
+            .expect("days");
+        assert_eq!(
+            days,
+            [ScreenerDay {
+                symbol: "BTCUSDT".into(),
+                open_time: 1_797_379_200_000,
+                open: 44_306.36,
+                quote_volume: 1_526_711_102.36,
+                trades: 5_272_406,
+            }]
+        );
+        assert_eq!(
+            rig.http.urls(),
+            [
+                "https://api.binance.com/api/v3/ticker/tradingDay?symbols=%5B%22BTCUSDT%22%2C%22ETHUSDT%22%5D"
+            ]
+        );
+        assert_eq!(rig.http.sent()[0].retry, Retry::Never);
+    }
+
+    #[test]
+    fn a_pair_binance_no_longer_lists_is_halved_out_of_its_batch() {
+        const REFUSED: &str = r#"{"code":-1121,"msg":"Invalid symbol."}"#;
+        const ONE_DAY: &str = r#"[{"symbol":"OKUSDT","openPrice":"1","quoteVolume":"5","openTime":1797379200000,"count":1}]"#;
+        let rig = Rig::new();
+        // Binance refuses every batch that names the pair, whatever else it names.
+        for _ in 0..12 {
+            rig.http.on_raw("%22GONEUSDT%22", 400, REFUSED, &[]);
+        }
+        for _ in 0..12 {
+            rig.http.on("api/v3/ticker/tradingDay", ONE_DAY);
+        }
+        let mut symbols: Vec<String> = (0..149).map(|i| format!("P{i}USDT")).collect();
+        symbols.insert(30, "GONEUSDT".to_owned());
+        let days = Binance::new(&rig.context())
+            .screener_trading_days(&symbols)
+            .expect("every other pair");
+        let urls = rig.http.urls();
+        let answered = urls.iter().filter(|url| !url.contains("GONEUSDT")).count();
+        assert_eq!(days.len(), answered, "every batch without it answers");
+        assert_eq!(
+            urls.iter().rfind(|url| url.contains("GONEUSDT")).unwrap(),
+            "https://api.binance.com/api/v3/ticker/tradingDay?symbols=%5B%22GONEUSDT%22%5D",
+            "halved until it stands alone"
+        );
+        assert!(urls.len() <= 16, "{}", urls.len());
+    }
+
+    #[test]
+    fn a_refusal_of_no_one_pair_and_a_rate_limit_end_the_round() {
+        let rig = Rig::new();
+        for _ in 0..3 {
+            rig.http.on_raw(
+                "api/v3/ticker/tradingDay",
+                400,
+                r#"{"code":-1100,"msg":"Illegal characters."}"#,
+                &[],
+            );
+        }
+        let symbols: Vec<String> = (0..150).map(|i| format!("P{i}USDT")).collect();
+        let failure = Binance::new(&rig.context())
+            .screener_trading_days(&symbols)
+            .expect_err("refused");
+        assert_eq!(failure.kind, ErrorKind::UnknownSymbol);
+        assert_eq!(rig.http.sent().len(), 3, "the batch and its two halves");
+
+        let rig = Rig::new();
+        rig.http.on_raw("api/v3/ticker/tradingDay", 429, "", &[]);
+        let failure = Binance::new(&rig.context())
+            .screener_trading_days(&symbols)
+            .expect_err("refused");
+        assert!(failure.is_rate_limited(), "{failure:?}");
+        assert_eq!(rig.http.sent().len(), 1, "the round ends");
+    }
+
+    #[test]
+    fn a_day_socket_subscribes_in_batches() {
+        let symbols: Vec<String> = (0..450).map(|i| format!("P{i}USDT.P")).collect();
+        let session =
+            Binance::new(&Rig::new().context()).screener_day_socket(Market::Perpetual, &symbols);
+        assert_eq!(session.url, "wss://fstream.binance.com/market/stream");
+        assert_eq!(session.subscribe.len(), 3);
+        let first: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
+        assert_eq!(first["method"], "SUBSCRIBE");
+        assert_eq!(first["params"][0], "p0usdt@kline_1d");
+        assert_eq!(first["params"].as_array().unwrap().len(), SUBSCRIBE_BATCH);
+        let last: Value = serde_json::from_str(&session.subscribe[2]).unwrap();
+        assert_eq!(last["params"].as_array().unwrap().len(), 50);
+    }
+
+    #[test]
+    fn a_day_message_carries_the_days_figures() {
+        let binance = Binance::new(&Rig::new().context());
+        let text = r#"{"stream":"btcusdt@kline_1d","data":{"e":"kline","s":"BTCUSDT","k":{"t":1797379200000,"T":1797465599999,"i":"1d","o":"44281.30","c":"43976.00","v":"364488.401","n":8091004,"x":false,"q":"15945288965.95960"}}}"#;
+        assert_eq!(
+            binance.parse_screener_day(Market::Perpetual, text),
+            Some(ScreenerDay {
+                symbol: "BTCUSDT.P".into(),
+                open_time: 1_797_379_200_000,
+                open: 44_281.3,
+                quote_volume: 15_945_288_965.959_6,
+                trades: 8_091_004,
+            })
+        );
+        assert_eq!(
+            binance.parse_screener_day(Market::Perpetual, r#"{"result":null,"id":1}"#),
+            None
+        );
+        let hourly = text.replace("@kline_1d", "@kline_1h");
+        assert_eq!(binance.parse_screener_day(Market::Perpetual, &hourly), None);
     }
 
     #[test]
