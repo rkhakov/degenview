@@ -213,7 +213,7 @@ impl Previews {
             scripts,
             Arc::clone(bars()),
             symbol(),
-            ctx.clone(),
+            ctx.into(),
         ));
     }
 

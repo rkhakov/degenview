@@ -238,20 +238,20 @@ impl DegenViewApp {
 
         let watchlist = Arc::new(Mutex::new(WatchlistStore::new(store.clone())));
         let quote_book = WatchlistQuoteBook::default();
-        let repaint_ctx = creation.egui_ctx.clone();
+        // Made before any window draws, these wake the root: its frame reads what changed and asks
+        // the windows that show it for theirs.
         let quote_coordinator = WatchlistQuoteCoordinator::new(
             quote_book.clone(),
-            Arc::new(move || repaint_ctx.request_repaint()),
+            crate::host::waker(&creation.egui_ctx),
         );
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
         ));
-        let portfolio_repaint = creation.egui_ctx.clone();
         let portfolio_quotes = PortfolioQuoteFeed::new(
             quote_book.clone(),
             quote_coordinator.clone(),
             fx_rates.clone(),
-            Arc::new(move || portfolio_repaint.request_repaint()),
+            crate::host::waker(&creation.egui_ctx),
         );
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
@@ -271,19 +271,18 @@ impl DegenViewApp {
         {
             // The secure storage is asked off the window's thread; a window that showed "checking"
             // is drawn again when it answers.
-            let repaint = creation.egui_ctx.clone();
             snapshots
                 .secrets()
-                .set_on_ready(Arc::new(move || repaint.request_repaint()));
+                .set_on_ready(crate::host::waker(&creation.egui_ctx));
         }
         let tab_title_host = TabTitleHost::load(store.clone());
         let tab_link_host = TabLinkHost::load(store.clone());
         let editor_themes = {
             let loaded = lock(&store).load_editor_themes();
-            let repaint = creation.egui_ctx.clone();
+            let repaint = crate::host::waker(&creation.egui_ctx);
             let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
                 crate::service::editor_theme::fonts::system_font_dirs(),
-                move || repaint.request_repaint(),
+                move || repaint(),
             );
             let host = EditorThemeHost::new(loaded, catalog);
             host.attach(&creation.egui_ctx);
@@ -315,10 +314,9 @@ impl DegenViewApp {
             }
         }
         let mcp = {
-            let ctx = creation.egui_ctx.clone();
             McpState::load(
                 store.clone(),
-                Arc::new(move || ctx.request_repaint()),
+                crate::host::waker(&creation.egui_ctx),
                 crate::mcp::state::QuoteAccess {
                     book: quote_book.clone(),
                     coordinator: quote_coordinator.clone(),
@@ -346,7 +344,7 @@ impl DegenViewApp {
                 // The sync page lives in the Settings window, a viewport of its own: waking only the
                 // root one leaves that page showing stale state until the mouse moves.
                 Arc::new(move || {
-                    ctx.request_repaint();
+                    ctx.request_repaint_of(egui::ViewportId::ROOT);
                     ctx.request_repaint_of(settings_viewport_id());
                 }),
             )
@@ -548,6 +546,8 @@ impl eframe::App for DegenViewApp {
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs
             .each_chart(|workspace| workspace.follow_shared_drawings());
+        let now = std::time::Instant::now();
+        self.tabs.each_chart(|workspace| workspace.rest_unseen(now));
         self.tabs.tick_quotes(
             ctx,
             &self.quote_book,

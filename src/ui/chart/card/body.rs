@@ -653,7 +653,7 @@ impl ChartCard {
         self.begin_sync_frame();
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
-        let outputs = frame::split_forced_overlays(placed, line);
+        let outputs = self.forced_splits.split(placed, line);
         self.feed_table(
             bars,
             chart_type,

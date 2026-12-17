@@ -11,9 +11,28 @@ use degenview_market_core::market::live::LiveMark;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// How long a tab keeps its candle streams after the last frame that drew it.
+const UNSEEN_AFTER: Duration = Duration::from_secs(3);
 
 impl ChartWorkspace {
+    /// Lets the candle streams of a tab no window draws go: one in the background, or in a window
+    /// that is covered or minimized. The next frame that draws it asks for them again, and the
+    /// charts' refresh, due by then, fetches what came meanwhile; until it answers the charts say
+    /// candles may be missing, as after a broken connection.
+    pub fn rest_unseen(&mut self, now: Instant) {
+        if self.live_feeds.is_empty() || now.saturating_duration_since(self.drawn_at) < UNSEEN_AFTER
+        {
+            return;
+        }
+        self.live_feeds.clear();
+        let now_ms = crate::clock::now_ms();
+        for chart in &mut self.charts {
+            chart.series_gap_since_ms = Some(now_ms);
+        }
+    }
+
     /// Brings the charts' data up to date: takes finished fetches, starts the ones due and reads
     /// the live feeds. Needs no window, so it serves a tab that is drawn and one that is only
     /// watched (a script alert on a tab that is not on screen).
@@ -1109,5 +1128,36 @@ mod tests {
             workspace.charts[1].series_gap_since_ms.is_none(),
             "a market the connection did not break is no gap"
         );
+    }
+
+    /// A tab in the background has nobody to show a live candle to. What it misses is a gap until
+    /// the refresh of the frame that draws it again answers.
+    #[test]
+    fn a_tab_nobody_draws_lets_its_candle_streams_go() {
+        let listing = Listing::spot(DataSource::Binance);
+        let symbols = vec![VenueSymbol::new(DataSource::Binance, "BTCUSDT")];
+        let feed = LiveFeed::connect(
+            crate::service::live::idle_stream(),
+            listing,
+            symbols,
+            Timeframe::MINUTE_1,
+            crate::service::notify::Notify::new(|| {}),
+        );
+        let mut workspace = empty_workspace(1);
+        workspace
+            .charts
+            .push(Chart::blank(1, "BTCUSDT", DataSource::Binance));
+        workspace
+            .live_feeds
+            .insert((listing, Timeframe::MINUTE_1), feed.expect("connects"));
+
+        let drawn = workspace.drawn_at;
+        workspace.rest_unseen(drawn + Duration::from_secs(1));
+        assert_eq!(workspace.live_feeds.len(), 1, "it was drawn a second ago");
+        assert!(workspace.charts[0].series_gap_since_ms.is_none());
+
+        workspace.rest_unseen(drawn + UNSEEN_AFTER);
+        assert!(workspace.live_feeds.is_empty());
+        assert!(workspace.charts[0].series_gap_since_ms.is_some());
     }
 }

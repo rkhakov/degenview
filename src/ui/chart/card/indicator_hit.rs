@@ -8,9 +8,9 @@ use eframe::egui::{Color32, Painter, Pos2, Rect, Shape};
 /// What of a source's shapes can be hit, and how near the pointer has to come.
 #[derive(Clone, Copy)]
 pub(super) struct Targets {
-    /// Whether the meshes painted count: a script's histogram, columns and area plots are
-    /// meshes, and so are the tints inside Bollinger's bands and under an area chart, which are
-    /// not targets.
+    /// Whether the meshes painted count: candles, volume and a script's histogram, columns and
+    /// area plots are meshes, and so are the tints inside Bollinger's bands and under an area
+    /// chart, which are not targets.
     meshes: bool,
     /// How far (px) from a line or an outline still counts.
     reach: f32,
@@ -30,11 +30,17 @@ impl Targets {
         meshes: true,
         ..Self::LINES
     };
-    /// The candles: only what they paint, or they would take every line that runs beside them.
+    /// The chart's own line, area or bars: only what they paint, or they would take every line
+    /// that runs beside them.
     pub const SERIES: Self = Self {
         meshes: false,
         reach: 1.0,
         solid_reach: 0.5,
+    };
+    /// The same for candles, which are one mesh.
+    pub const CANDLES: Self = Self {
+        meshes: true,
+        ..Self::SERIES
     };
 }
 
@@ -95,8 +101,11 @@ fn hits(shape: &Shape, at: Pos2, targets: Targets) -> bool {
                 && mesh.indices.as_chunks::<3>().0.iter().any(|triangle| {
                     let corners =
                         [0, 1, 2].map(|corner| mesh.vertices[triangle[corner] as usize].pos);
-                    geo::polygon_contains(&corners, at)
-                        || geo::distance_to_polyline(at, &corners, true) <= solid_reach
+                    // Thousands of triangles on a chart of candles, and few near the point.
+                    let near = Rect::from_points(&corners).expand(solid_reach);
+                    near.contains(at)
+                        && (geo::polygon_contains(&corners, at)
+                            || geo::distance_to_polyline(at, &corners, true) <= solid_reach)
                 })
         }
         _ => false,

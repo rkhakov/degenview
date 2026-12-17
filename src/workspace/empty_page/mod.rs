@@ -9,7 +9,6 @@ use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState}
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use eframe::egui;
-use std::sync::Arc;
 use std::time::Duration;
 
 /// The slow inputs of the empty page: the recents setting, every saved layout and whether
@@ -127,10 +126,9 @@ impl ChartWorkspace {
             animation_paused,
         };
         let output = empty_state::show(ui, &input, &mut self.empty_page.state);
-        let repaint = ctx.clone();
         self.empty_page
             .trends
-            .request(&output.wanted, Arc::new(move || repaint.request_repaint()));
+            .request(&output.wanted, crate::host::waker(&ctx));
         for action in output.actions {
             match action {
                 EmptyStateAction::AddChart => self.open_add_picker(),

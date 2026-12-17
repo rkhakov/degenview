@@ -506,7 +506,7 @@ impl Chart {
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
-        let repaint = ctx.clone();
+        let repaint = service::notify::Notify::from(ctx);
 
         let generation = self.fetch_generation.fetch_add(1, Ordering::AcqRel) + 1;
         let current = Arc::downgrade(&self.fetch_generation);
@@ -530,7 +530,7 @@ impl Chart {
                 )
             };
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         });
 
         self.inbox = Some(receiver);
@@ -789,12 +789,12 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let (source, symbol) = (self.source, self.symbol.clone());
         let session = self.shown_session;
-        let repaint = ctx.clone();
+        let repaint = service::notify::Notify::from(ctx);
         let asked = self.venue_symbol();
         service::work_queue::submit_for_older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         });
         self.older.started();
         self.older_inbox = Some(OlderRequest {

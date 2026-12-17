@@ -491,7 +491,7 @@ impl TabState {
     /// animating would not show a change made elsewhere.
     pub(super) fn repaint_windows(&self, ctx: &egui::Context) {
         for (window, _) in self.shared.windows.snapshot() {
-            ctx.request_repaint_of(TabWindowHost::viewport_id(window.id));
+            crate::host::repaint_once(ctx, TabWindowHost::viewport_id(window.id));
         }
     }
 

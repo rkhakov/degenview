@@ -469,24 +469,66 @@ pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle)
 
 /// A horizontal line across `x_range` at `y`, pixel-aligned.
 pub fn horizontal(painter: &Painter, x_range: (f32, f32), y: f32, style: LineStyle) {
-    let y = crisp(y, style.stroke.width, painter.ctx().pixels_per_point());
-    stroke_segment(
-        painter,
-        Pos2::new(x_range.0, y),
-        Pos2::new(x_range.1, y),
-        style,
-    );
+    let ppp = painter.ctx().pixels_per_point();
+    let y = crisp(y, style.stroke.width, ppp);
+    let (from, to) = (Pos2::new(x_range.0, y), Pos2::new(x_range.1, y));
+    if !level_dashes(painter, (from, to), style, ppp) {
+        stroke_segment(painter, from, to, style);
+    }
 }
 
 /// A vertical line down `y_range` at `x`, pixel-aligned.
 pub fn vertical(painter: &Painter, x: f32, y_range: (f32, f32), style: LineStyle) {
-    let x = crisp(x, style.stroke.width, painter.ctx().pixels_per_point());
-    stroke_segment(
-        painter,
-        Pos2::new(x, y_range.0),
-        Pos2::new(x, y_range.1),
-        style,
-    );
+    let ppp = painter.ctx().pixels_per_point();
+    let x = crisp(x, style.stroke.width, ppp);
+    let (from, to) = (Pos2::new(x, y_range.0), Pos2::new(x, y_range.1));
+    if !level_dashes(painter, (from, to), style, ppp) {
+        stroke_segment(painter, from, to, style);
+    }
+}
+
+/// A broken line that runs level or upright from `ends.0` to `ends.1`, across a pixel line that
+/// [`crisp`] chose, as one mesh of dashes on whole pixels; `false` for a solid line, which is left
+/// to the caller. A chart's last price is a dotted line hundreds of dots long, on every chart and
+/// every frame: as shapes of their own, each would be tessellated and anti-aliased apart, and a
+/// dot astride two pixels would show as two faint ones.
+fn level_dashes(painter: &Painter, ends: (Pos2, Pos2), style: LineStyle, ppp: f32) -> bool {
+    let Some((dash, gap)) = dash_pattern(style.dash, style.stroke.width) else {
+        return false;
+    };
+    let (from, to) = ends;
+    if !(from.is_finite() && to.is_finite()) {
+        return true;
+    }
+    let ppp = ppp.max(0.5);
+    let level = from.y == to.y;
+    let pixels = |points: f32| (points * ppp).round().max(1.0);
+    let thick = pixels(style.stroke.width) / ppp;
+    let (across, start, end) = if level {
+        (from.y, from.x.min(to.x), from.x.max(to.x))
+    } else {
+        (from.x, from.y.min(to.y), from.y.max(to.y))
+    };
+    // The pitch rounded as a whole keeps the line's rhythm at a fractional scale.
+    let (dash, pitch) = (pixels(dash), pixels(dash + gap).max(pixels(dash) + 1.0));
+    let (start, end) = ((start * ppp).round(), (end * ppp).round());
+    let mut mesh = Mesh::default();
+    let mut at = start;
+    while at < end {
+        let (near, far) = (at / ppp, (at + dash).min(end) / ppp);
+        let (low, high) = (across - thick / 2.0, across + thick / 2.0);
+        mesh.add_colored_rect(
+            if level {
+                Rect::from_min_max(Pos2::new(near, low), Pos2::new(far, high))
+            } else {
+                Rect::from_min_max(Pos2::new(low, near), Pos2::new(high, far))
+            },
+            style.stroke.color,
+        );
+        at += pitch;
+    }
+    painter.add(Shape::mesh(mesh));
+    true
 }
 
 // MARK: Painters
@@ -597,7 +639,16 @@ mod tests {
     use eframe::egui::{self, Vec2};
 
     fn ctx_with<R>(run: impl FnOnce(&Painter) -> R) -> (R, Vec<egui::epaint::ClippedShape>) {
+        ctx_at(1.0, run)
+    }
+
+    /// [`ctx_with`] on a display of `pixels_per_point`.
+    fn ctx_at<R>(
+        pixels_per_point: f32,
+        run: impl FnOnce(&Painter) -> R,
+    ) -> (R, Vec<egui::epaint::ClippedShape>) {
         let ctx = egui::Context::default();
+        ctx.set_pixels_per_point(pixels_per_point);
         let mut result = None;
         let mut run = Some(run);
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -970,38 +1021,29 @@ mod tests {
         let (_, shapes) = ctx_with(|painter| {
             horizontal(painter, (0.0, 100.0), 20.0, style);
         });
-        let pieces: Vec<Vec<Pos2>> = shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                Shape::Path(path) => Some(path.points.clone()),
-                _ => None,
-            })
-            .collect();
+        let pieces = dashes(&shapes);
         assert!(pieces.len() > 5, "{} pieces", pieces.len());
         for piece in pieces {
-            assert!(piece.iter().all(|point| (0.0..=100.001).contains(&point.x)));
+            assert!((0.0..=100.001).contains(&piece.left()));
+            assert!((0.0..=100.001).contains(&piece.right()));
         }
     }
 
-    /// Whether the shape puts any area on screen once egui has tessellated it.
-    fn leaves_ink(shape: Shape, pixels_per_point: f32) -> bool {
-        let mut tessellator = egui::epaint::Tessellator::new(
-            pixels_per_point,
-            Default::default(),
-            [1, 1],
-            Vec::new(),
-        );
-        let mut mesh = Mesh::default();
-        tessellator.tessellate_shape(shape, &mut mesh);
-        mesh.indices.as_chunks::<3>().0.iter().any(|triangle| {
-            let [a, b, c] = triangle.map(|index| mesh.vertices[index as usize].pos);
-            let (ab, ac) = (b - a, c - a);
-            (ab.x * ac.y - ab.y * ac.x).abs() > 1e-3
-        })
+    /// The dashes of the level and upright broken lines among `shapes`.
+    fn dashes(shapes: &[egui::epaint::ClippedShape]) -> Vec<Rect> {
+        shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Mesh(mesh) => crate::ui::chart::series::mesh_rects(mesh),
+                _ => None,
+            })
+            .flatten()
+            .map(|(rect, _)| rect)
+            .collect()
     }
 
     /// The last price is a one-point dotted line: on a 1× display each dot is a single pixel,
-    /// and every one of them has to reach the screen wherever the plot happens to start.
+    /// and every one of them has to reach the screen, whole, wherever the plot happens to start.
     #[test]
     fn every_dot_of_a_dotted_line_shows_at_every_scale() {
         let style = LineStyle {
@@ -1010,16 +1052,21 @@ mod tests {
         };
         for pixels_per_point in [1.0, 1.5, 2.0] {
             for start in [0.0, 0.25, 0.5, 0.75] {
-                let (_, shapes) = ctx_with(|painter| {
+                let (_, shapes) = ctx_at(pixels_per_point, |painter| {
                     horizontal(painter, (start, start + 40.0), 20.0, style);
                     vertical(painter, 20.0, (start, start + 40.0), style);
                 });
-                assert!(shapes.len() >= 20, "{} dots", shapes.len());
-                let lost = shapes
-                    .into_iter()
-                    .filter(|clipped| !leaves_ink(clipped.shape.clone(), pixels_per_point))
-                    .count();
-                assert_eq!(lost, 0, "at {pixels_per_point}×, starting at {start}");
+                let dots = dashes(&shapes);
+                assert!(dots.len() >= 20, "{} dots", dots.len());
+                let at = format!("at {pixels_per_point}×, starting at {start}");
+                for dot in dots {
+                    let size = dot.size() * pixels_per_point;
+                    assert!(size.min_elem() >= 1.0 - 1e-3, "{at}: {dot:?}");
+                    for edge in [dot.left(), dot.right(), dot.top(), dot.bottom()] {
+                        let pixels = edge * pixels_per_point;
+                        assert!((pixels - pixels.round()).abs() < 1e-3, "{at}: {dot:?}");
+                    }
+                }
             }
         }
     }

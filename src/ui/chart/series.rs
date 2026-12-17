@@ -102,6 +102,20 @@ fn with_alpha(rgba: Rgba, alpha: f32) -> Rgba {
     ]
 }
 
+/// Whether the series is drawn as candles, all of them one mesh ([`candles`]).
+pub fn draws_candles(chart_type: ChartType, style: &ChartStyle) -> bool {
+    match chart_type {
+        ChartType::Candles
+        | ChartType::HollowCandles
+        | ChartType::VolumeCandles
+        | ChartType::HeikinAshi
+        | ChartType::Renko
+        | ChartType::LineBreak => true,
+        ChartType::Range => style.range.look == RangeLook::Candles,
+        _ => false,
+    }
+}
+
 pub fn paint(frame: &SeriesFrame) {
     if frame.bars.is_empty() {
         return;
@@ -433,7 +447,11 @@ impl Candle {
 
 /// Zoomed out far enough, several bars share a pixel column. Painting each would stack up to four
 /// shapes per bar on top of one another, the later hiding the earlier; a column is painted once
-/// instead, so the shapes of a frame never outnumber the plot's pixel columns.
+/// instead, so the rectangles of a frame never outnumber the plot's pixel columns.
+///
+/// Every candle goes into one mesh of plain rectangles: they lie on whole pixels already, so the
+/// tessellator's rounding and anti-aliased edges would add nothing but its work, for each of a few
+/// thousand rectangles on every chart.
 fn candles(frame: &SeriesFrame) {
     let style = frame.style;
     let settings = style.candle_settings().copied().unwrap_or_default();
@@ -441,6 +459,7 @@ fn candles(frame: &SeriesFrame) {
     let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let wick_px = wick_pixels(WICK_WIDTH, ppp);
     let mut open: Option<(f32, Candle)> = None;
+    let mut mesh = Mesh::default();
     for (index, bar) in frame.bars.iter().enumerate() {
         let look = frame.candle_look_of(&settings, index);
         let half = if brick {
@@ -466,27 +485,29 @@ fn candles(frame: &SeriesFrame) {
             Some((open_column, merged)) if *open_column == column => merged.absorb(candle),
             _ => {
                 if let Some((_, done)) = open.replace((column, candle)) {
-                    paint_candle(frame, done.index, done.x, done.half, done.ohlc, &done.look);
+                    candle_into(&mut mesh, frame, &done);
                 }
             }
         }
     }
     if let Some((_, last)) = open {
-        paint_candle(frame, last.index, last.x, last.half, last.ohlc, &last.look);
+        candle_into(&mut mesh, frame, &last);
+    }
+    if !mesh.is_empty() {
+        frame.painter.add(Shape::mesh(mesh));
     }
 }
 
 /// One candle: wicks above and below the body (never through a hollow one), then the body.
-pub(crate) fn paint_candle(
-    frame: &SeriesFrame,
-    index: usize,
-    x: f32,
-    half_width: f32,
-    ohlc: [f64; 4],
-    look: &CandleLook,
-) {
-    let painter = frame.painter;
-    let ppp = painter.ctx().pixels_per_point();
+fn candle_into(mesh: &mut Mesh, frame: &SeriesFrame, candle: &Candle) {
+    let Candle {
+        index,
+        x,
+        half: half_width,
+        ohlc,
+        look,
+    } = *candle;
+    let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let [open, high, low, close] = ohlc;
     let rows = snap_rows(
         frame.y(open),
@@ -501,9 +522,8 @@ pub(crate) fn paint_candle(
         let (left, right) = snapped.wick;
         for (top, bottom) in [(rows.wick.0, rows.body.0), (rows.body.1, rows.wick.1)] {
             if bottom > top {
-                painter.rect_filled(
+                mesh.add_colored_rect(
                     Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom)),
-                    0.0,
                     tint,
                 );
             }
@@ -514,15 +534,71 @@ pub(crate) fn paint_candle(
         Pos2::new(snapped.body.1, rows.body.1),
     );
     if let Fill::Solid(fill) = look.body {
-        painter.rect_filled(body, 0.5, frame.fade(index, color(fill)));
+        mesh.add_colored_rect(body, frame.fade(index, color(fill)));
     }
     if let Some(border) = look.border {
-        painter.rect_stroke(
+        outline_into(
+            mesh,
             body,
-            0.5,
-            Stroke::new(1.0, frame.fade(index, color(border))),
-            StrokeKind::Inside,
+            wick_pixels(BORDER_WIDTH, ppp) / ppp,
+            frame.fade(index, color(border)),
         );
+    }
+}
+
+/// The width of a candle body's outline, in points.
+const BORDER_WIDTH: f32 = 1.0;
+
+/// The rectangles of a mesh made of nothing but [`Mesh::add_colored_rect`] (candles, volume), with
+/// their colours, in the order they were added; `None` for any other mesh. How a test reads a
+/// painted frame.
+#[cfg(test)]
+pub(crate) fn mesh_rects(mesh: &Mesh) -> Option<Vec<(Rect, Color32)>> {
+    if !mesh.vertices.len().is_multiple_of(4) || mesh.indices.len() != mesh.vertices.len() / 4 * 6 {
+        return None;
+    }
+    mesh.indices
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .zip(mesh.vertices.as_chunks::<4>().0)
+        .zip((0..).step_by(4))
+        .map(|((indices, quad), at)| {
+            let [top_left, top_right, bottom_left, bottom_right] = [0, 1, 2, 3].map(|n| quad[n]);
+            let rect = Rect::from_min_max(top_left.pos, bottom_right.pos);
+            (*indices == [at, at + 1, at + 2, at + 2, at + 1, at + 3]
+                && top_right.pos == rect.right_top()
+                && bottom_left.pos == rect.left_bottom()
+                && quad.iter().all(|vertex| vertex.color == top_left.color))
+            .then_some((rect, top_left.color))
+        })
+        .collect()
+}
+
+/// The outline of `rect`, `width` thick, inside it: four sides that never overlap, so a
+/// translucent outline is one shade. A rectangle too small for a hole is all outline.
+///
+/// Always four, however small: a candle is the same rectangles at every display scale, as a
+/// snapshot's preview and its export are one painting.
+fn outline_into(mesh: &mut Mesh, rect: Rect, width: f32, tint: Color32) {
+    let (left, right, top, bottom) = (rect.left(), rect.right(), rect.top(), rect.bottom());
+    let inner_top = (top + width).min(bottom);
+    let inner_bottom = (bottom - width).max(inner_top);
+    let inner_left = (left + width).min(right);
+    let inner_right = (right - width).max(inner_left);
+    for edge in [
+        Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, inner_top)),
+        Rect::from_min_max(Pos2::new(left, inner_bottom), Pos2::new(right, bottom)),
+        Rect::from_min_max(
+            Pos2::new(left, inner_top),
+            Pos2::new(inner_left, inner_bottom),
+        ),
+        Rect::from_min_max(
+            Pos2::new(inner_right, inner_top),
+            Pos2::new(right, inner_bottom),
+        ),
+    ] {
+        mesh.add_colored_rect(edge, tint);
     }
 }
 
@@ -999,7 +1075,6 @@ mod tests {
     use super::*;
     use crate::model::chart::kind::CandleSettings;
     use crate::model::chart::synthetic::{Construction, build_with};
-    use eframe::egui::epaint::RectShape;
     use eframe::egui::{self, pos2};
 
     fn bar(index: usize, open: f64, high: f64, low: f64, close: f64, volume: f64) -> Kline {
@@ -1088,15 +1163,18 @@ mod tests {
         painted(chart_type, style, source, bars, (slot, 1.0)).len()
     }
 
-    /// The rectangles of `shapes` that are filled, and the ones that are only outlined.
-    fn rects(shapes: &[Shape]) -> (Vec<RectShape>, Vec<RectShape>) {
+    /// The filled rectangles of `shapes`, those of a mesh of rectangles included, in order.
+    fn rects(shapes: &[Shape]) -> Vec<(Rect, Color32)> {
         shapes
             .iter()
-            .filter_map(|shape| match shape {
-                Shape::Rect(rect) => Some(rect.clone()),
-                _ => None,
+            .flat_map(|shape| match shape {
+                Shape::Rect(rect) if rect.fill != Color32::TRANSPARENT => {
+                    vec![(rect.rect, rect.fill)]
+                }
+                Shape::Mesh(mesh) => mesh_rects(mesh).unwrap_or_default(),
+                _ => Vec::new(),
             })
-            .partition(|rect| rect.fill != Color32::TRANSPARENT)
+            .collect()
     }
 
     fn styled(chart_type: ChartType) -> ChartStyle {
@@ -1205,18 +1283,17 @@ mod tests {
     #[test]
     fn a_hollow_candle_leaves_its_body_unfilled_and_a_filled_one_does_not() {
         let rising = vec![bar(0, 100.0, 104.0, 98.0, 103.0, 1.0)];
-        let filled = shapes(
-            ChartType::Candles,
-            &styled(ChartType::Candles),
-            &rising,
-            &rising,
-        );
-        let hollow = shapes(
-            ChartType::HollowCandles,
-            &styled(ChartType::HollowCandles),
-            &rising,
-            &rising,
-        );
+        let count = |chart_type| {
+            rects(&painted(
+                chart_type,
+                &styled(chart_type),
+                &rising,
+                &rising,
+                (400.0, 1.0),
+            ))
+            .len()
+        };
+        let (filled, hollow) = (count(ChartType::Candles), count(ChartType::HollowCandles));
         // Both draw two wick halves and the body's border; only the filled one paints the body.
         assert_eq!(filled, hollow + 1);
         let look = chart::look::hollow_look(
@@ -1302,25 +1379,17 @@ mod tests {
                     one,
                     (12.0, ppp),
                 );
-                let (filled, _) = rects(&shapes);
-                let [upper, lower, body] = &filled[..] else {
-                    panic!("two wicks and a body, got {}", filled.len());
+                // Then the body's outline.
+                let [(upper, _), (lower, _), (body, _), ..] = rects(&shapes)[..] else {
+                    panic!("two wicks and a body");
                 };
-                assert_eq!(upper.rect.max.y, body.rect.min.y, "ppp {ppp}");
-                assert_eq!(body.rect.max.y, lower.rect.min.y, "ppp {ppp}");
-                for edge in [
-                    upper.rect.min.y,
-                    body.rect.min.y,
-                    body.rect.max.y,
-                    lower.rect.max.y,
-                ] {
+                assert_eq!(upper.max.y, body.min.y, "ppp {ppp}");
+                assert_eq!(body.max.y, lower.min.y, "ppp {ppp}");
+                for edge in [upper.min.y, body.min.y, body.max.y, lower.max.y] {
                     assert!(on_grid(edge, ppp), "ppp {ppp}: {edge}");
                 }
-                assert!(body.rect.height() * ppp >= 1.0 - 1e-3);
-                assert_eq!(
-                    upper.rect.min.x + upper.rect.max.x,
-                    body.rect.min.x + body.rect.max.x
-                );
+                assert!(body.height() * ppp >= 1.0 - 1e-3);
+                assert_eq!(upper.min.x + upper.max.x, body.min.x + body.max.x);
             }
         }
     }
@@ -1421,18 +1490,13 @@ mod tests {
             &bars,
             (0.25, 1.0),
         );
-        let (filled, _) = rects(&shapes);
-        let [upper, lower, body] = &filled[..] else {
-            panic!("one candle, got {} filled shapes", filled.len());
+        // Two wicks, the body, and its outline.
+        let [(upper, _), (lower, _), (_, body), _, _, _, _] = rects(&shapes)[..] else {
+            panic!("one candle, got {} rectangles", rects(&shapes).len());
         };
-        assert_eq!(upper.rect.min.y, scale.y(112.0).round());
-        assert_eq!(lower.rect.max.y, scale.y(88.0).round());
-        assert_eq!(
-            body.fill,
-            Color32::from_rgb(200, 0, 0),
-            "the later bar falls"
-        );
-        assert_eq!(shapes.len(), 4);
+        assert_eq!(upper.min.y, scale.y(112.0).round());
+        assert_eq!(lower.max.y, scale.y(88.0).round());
+        assert_eq!(body, Color32::from_rgb(200, 0, 0), "the later bar falls");
     }
 
     #[test]
@@ -1452,11 +1516,9 @@ mod tests {
                 (0.25, ppp),
             );
             let columns = (400.0 * ppp) as usize + 1;
-            assert!(
-                shapes.len() <= 4 * columns,
-                "ppp {ppp}: {} shapes",
-                shapes.len()
-            );
+            // A candle is two wick halves, a body and the body's four sides at most.
+            let painted = rects(&shapes).len();
+            assert!(painted <= 7 * columns, "ppp {ppp}: {painted} rectangles");
         }
     }
 

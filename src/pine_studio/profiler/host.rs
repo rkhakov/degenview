@@ -2,8 +2,6 @@
 //! open script and the preview chart's bars, and routing the toolbar, the drawer and the keyboard
 //! to the [`Profiler`](super::Profiler).
 
-use std::sync::Arc;
-
 use eframe::egui;
 
 use super::ProfileKey;
@@ -134,8 +132,7 @@ impl PineStudio {
         config.security_data = Some(Box::new(
             crate::host::pine::KlineSecurityDataProvider::default(),
         ));
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let wake = crate::host::waker(ctx);
         // A refusal to start is kept by the profiler and shown in its place.
         let _ = self.profiler.begin(key, &source, feed.label, config, wake);
     }

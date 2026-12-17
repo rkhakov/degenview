@@ -14,6 +14,7 @@ use crate::model::Tool;
 use crate::model::annotation::image_content::{Content, ImageContent, MAX_NAME_CHARS};
 use crate::service::annotation::asset_host;
 use crate::service::annotation::ingest::{self, IngestError};
+use crate::service::notify::Notify;
 use crate::service::{system::file_dialog, work_queue};
 use crate::store::SharedStore;
 use crate::ui::drawing::content::sheet::{self, ImageSheet, ImageSheetAction};
@@ -212,10 +213,10 @@ impl ChartWorkspace {
         self.content.inbox = Some(receiver);
         self.content.target = Some(target);
         self.content.error = None;
-        let (store, ctx) = (self.store.clone(), ctx.clone());
+        let (store, wake) = (self.store.clone(), Notify::from(ctx));
         work_queue::ASSETS.submit(move || {
             let _ = sender.send(work(source, &store));
-            ctx.request_repaint();
+            wake.notify();
         });
     }
 

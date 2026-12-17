@@ -316,7 +316,6 @@ impl PortfolioImportFlow {
                 } => match inbox.poll() {
                     Some(Ok(Some(text))) => {
                         let preview = portfolio::csv::preview_coinmarketcap(&text);
-                        let repaint_ctx = ctx.clone();
                         self.cmc = Some(CmcFlow::start(
                             preview,
                             &host.snapshot().transactions,
@@ -324,7 +323,7 @@ impl PortfolioImportFlow {
                             currency,
                             Arc::clone(&self.fx),
                             Arc::clone(&self.resolver),
-                            Arc::new(move || repaint_ctx.request_repaint()),
+                            crate::host::waker(ctx),
                         ));
                     }
                     Some(Ok(None)) => {}

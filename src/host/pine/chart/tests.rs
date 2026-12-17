@@ -340,6 +340,32 @@ fn the_same_series_keeps_its_output_through_new_bars() {
     assert!(runs.has_valid_output(1));
 }
 
+/// A script nobody restyled is drawn from its run's own output, not from a copy of it made for
+/// each new bar; a style choice makes the copy it needs, and dropping it gives the run's back.
+#[test]
+fn an_unstyled_output_is_the_runs_own() {
+    use degenview_pine::outputs::style_overrides::{StyleAttribute, StyleKind, StyleOverrides};
+    let ctx = egui::Context::default();
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let mut instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(30);
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let own = wait_for_plots(&mut runs, &chart, &instances);
+
+    instances[0].style_overrides.insert(
+        StyleOverrides::key(StyleKind::Plot, own.plots[0].id, StyleAttribute::Width),
+        "3".into(),
+    );
+    let styled = runs.update(&ctx, &chart, &instances).remove(0).0;
+    assert!(!Arc::ptr_eq(&own, &styled));
+    assert_eq!(styled.plots[0].line_width, 3);
+
+    instances[0].style_overrides.clear();
+    let unstyled = runs.update(&ctx, &chart, &instances).remove(0).0;
+    assert!(Arc::ptr_eq(&own, &unstyled));
+}
+
 #[test]
 fn the_pane_stays_through_switches_no_run_has_answered_yet() {
     let ctx = egui::Context::default();

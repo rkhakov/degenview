@@ -20,6 +20,7 @@ use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::net::dns::DohConfig;
 use crate::service::net::proxy::ProxyConfig;
 use crate::service::net::proxy::{self, ApplyReport};
+use crate::service::notify::Notify;
 use crate::service::webhook::delivery::{self, Mode, UreqTransport, WebhookSecretStore};
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
@@ -428,12 +429,7 @@ impl SettingsHost {
     fn apply_network(&mut self, action: NetworkAction, store: &Store, ctx: &egui::Context) {
         let saved = match action {
             NetworkAction::SaveProxy { config, password } => config.save(store).map(|()| {
-                let repaint = ctx.clone();
-                proxy::submit(
-                    config,
-                    password,
-                    Arc::new(move || repaint.request_repaint()),
-                );
+                proxy::submit(config, password, crate::host::waker(ctx));
             }),
             NetworkAction::SaveDns(config) => config
                 .save(store)
@@ -567,16 +563,16 @@ impl SettingsHost {
     /// report back through `storage_events`.
     fn apply_storage(&mut self, action: StorageAction, ctx: &egui::Context) {
         let sender = self.storage_events.sender.clone();
-        let repaint = ctx.clone();
+        let repaint = Notify::from(ctx);
         match action {
             StorageAction::Refresh => control::stats_in_background(move |stats| {
                 let _ = sender.send(StorageEvent::Stats(stats));
-                repaint.request_repaint();
+                repaint.notify();
             }),
             StorageAction::Clear => control::clear_in_background(ctx, move |outcome| {
                 let _ = sender.send(StorageEvent::Cleared(outcome));
                 let _ = sender.send(StorageEvent::Stats(control::stats()));
-                repaint.request_repaint();
+                repaint.notify();
             }),
         }
     }
@@ -611,10 +607,10 @@ impl SettingsHost {
             TiingoAction::Delete => {
                 // Rewriting a large file takes a while: off the UI thread.
                 let sender = self.tiingo_deletion.sender.clone();
-                let repaint = ctx.clone();
+                let repaint = Notify::from(ctx);
                 archive::delete_history_in_background(move |result| {
                     let _ = sender.send(result);
-                    repaint.request_repaint();
+                    repaint.notify();
                 });
             }
         }
