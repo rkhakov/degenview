@@ -531,6 +531,7 @@ pub struct ChartCard {
     series_epoch: u64,
     /// The construction the card last drew, to notice one being edited. View state.
     drawn_series: Option<Construction>,
+    forced_splits: frame::ForcedSplits,
     /// Table view is open on this chart: build its feed each frame something changes.
     table_wanted: bool,
     table_feed: Option<Arc<crate::model::chart::table::TableFeed>>,
@@ -680,6 +681,7 @@ impl Default for ChartCard {
             arrivals: 0,
             series_epoch: 0,
             drawn_series: None,
+            forced_splits: Default::default(),
             table_wanted: false,
             table_feed: None,
             table_stamp: 0,

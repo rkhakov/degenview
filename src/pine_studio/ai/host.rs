@@ -26,7 +26,6 @@ use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Room for a whole script and for a reasoning model's thinking, which counts against the limit.
@@ -376,8 +375,7 @@ impl PineStudio {
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
         let system = prompt::agent_system_prompt(mode);
-        let repaint = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let wake = crate::host::waker(ctx);
         match answered_by {
             AnsweredBy::Claude(path) => {
                 let Some(link) = self.ai.claude.clone() else {

@@ -202,27 +202,29 @@ impl ChartCard {
             return;
         }
         let pane_height = plot.height() * 0.22;
-        let pane_bottom = plot.bottom();
         let ppp = painter.ctx().pixels_per_point();
+        // On whole pixel rows, as the columns are on whole pixel columns: the bars are one mesh of
+        // plain rectangles, with no anti-aliased edge to soften a row cut through.
+        let row = |y: f32| (y * ppp).round() / ppp;
+        let pane_bottom = row(plot.bottom());
         // Zoomed out far enough, several bars share a pixel column. Translucent bars painted over
         // each other would darken it, so a column shows its tallest bar once.
         let mut column: Option<(Rect, Color32)> = None;
-        let paint = |(bar, color): (Rect, Color32)| painter.rect_filled(bar, 0.0, color);
+        let mut mesh = egui::epaint::Mesh::default();
+        let mut paint = |(bar, color): (Rect, Color32)| mesh.add_colored_rect(bar, color);
         for (index, candle) in candles.iter().enumerate() {
             if candle.volume <= 0.0 {
                 continue;
             }
             let height = (pane_height * (candle.volume / peak) as f32).max(1.0);
+            let top = row(pane_bottom - height).min(pane_bottom - 1.0 / ppp);
             let (left, right) = snap_column(x_for(index), width_for(index), ppp);
             let last_close = index
                 .checked_sub(1)
                 .map_or(previous_close, |before| Some(candles[before].close));
             let rising = chart::look::is_rising(candle, last_close, by_previous_close);
             let color = if rising { up } else { down };
-            let bar = Rect::from_min_max(
-                Pos2::new(left, pane_bottom - height),
-                Pos2::new(right, pane_bottom),
-            );
+            let bar = Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, pane_bottom));
             match column.as_mut() {
                 Some(shared) if shared.0.left() == left => {
                     if bar.height() > shared.0.height() {
@@ -239,6 +241,7 @@ impl ChartCard {
         if let Some(last) = column {
             paint(last);
         }
+        painter.add(egui::Shape::mesh(mesh));
     }
 
     pub(super) fn draw_ema(

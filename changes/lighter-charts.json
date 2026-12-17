@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Open charts use less processor time, and a tab in the background stops streaming its charts until you return to it.",
+      "de": "Offene Charts brauchen weniger Prozessorzeit, und ein Tab im Hintergrund streamt seine Charts erst wieder, wenn du zu ihm zurückkehrst.",
+      "es": "Los gráficos abiertos consumen menos tiempo de procesador, y una pestaña en segundo plano deja de transmitir sus gráficos hasta que vuelvas a ella.",
+      "hi": "खुले चार्ट अब कम प्रोसेसर समय लेते हैं, और बैकग्राउंड का टैब अपने चार्ट की स्ट्रीमिंग तब तक रोक देता है जब तक आप उस पर वापस नहीं आते।",
+      "pl": "Otwarte wykresy zużywają mniej czasu procesora, a karta w tle wstrzymuje strumieniowanie swoich wykresów, dopóki do niej nie wrócisz.",
+      "ru": "Открытые графики меньше нагружают процессор, а вкладка в фоне не получает поток данных для своих графиков, пока вы к ней не вернётесь.",
+      "zh": "打开的图表占用更少的处理器时间；后台标签页会暂停其图表的实时数据流，直到你回到该标签页。",
+      "zh-Hant": "開啟的圖表占用更少的處理器時間；背景分頁會暫停其圖表的即時資料串流，直到你回到該分頁。"
+    }
+  }
+]

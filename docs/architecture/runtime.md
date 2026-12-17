@@ -24,8 +24,11 @@ every six hours, then exposes availability, byte progress, failure, and restart 
   calls its `Notify` (a repaint) when it ends. Picker searches go through `start_search` (CoinGecko and
   GeckoTerminal on their rate-limit lanes, the rest on search workers apart from candle fetches);
   other provider requests through `start_for`; dialogs and Keychain reads use `SNAPSHOTS`.
-- `LiveFeed` (candle sockets), `WatchlistQuoteCoordinator` and its ticker sockets own reconnecting
-  threads and channels. Hidden/occluded workspaces suspend feeds.
+- `LiveFeed` (candle sockets, shared through `service::live::hub`), `WatchlistQuoteCoordinator` and
+  its ticker sockets own reconnecting threads and channels. A tab no window has drawn for 3 s drops
+  its feeds (`ChartWorkspace::rest_unseen`, from the root's tick), and the hub closes what no other
+  reader wants; the frame that draws it again asks for them anew, and the charts' refresh, due by
+  then, fetches what came meanwhile. Candles ask for a frame within 250 ms, so a burst is one frame.
 - App-wide state uses `Arc<Mutex<...>>`, held by the app's parts, which hand each window callback
   one cheap `Clone` handle (see [Modules](modules.md)); per-tab content is `Arc<Mutex<TabContent>>`.
   Hold the store lock only for short operations. Portfolio/paper compute candidates first, then transact.

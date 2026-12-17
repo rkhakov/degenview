@@ -2,13 +2,13 @@
 //! bars on the work queue, latest request first.
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::logs::LogBatch;
 use degenview_pine::runtime::execution::ExecutionController;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
-use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
     Arc, Mutex,
@@ -67,12 +67,12 @@ pub(super) struct PineWorker {
     state: Arc<Mutex<WorkerState>>,
     pub(super) results: Receiver<WorkerResult>,
     result_sender: Sender<WorkerResult>,
-    repaint: egui::Context,
+    repaint: Notify,
     cancellation: Arc<AtomicBool>,
 }
 
 impl PineWorker {
-    pub(super) fn new(config: WorkerConfig, repaint: egui::Context) -> Self {
+    pub(super) fn new(config: WorkerConfig, repaint: Notify) -> Self {
         let (result_sender, results) = mpsc::channel();
         Self {
             state: Arc::new(Mutex::new(WorkerState {
@@ -192,7 +192,7 @@ impl PineWorker {
                     }
                 }
                 let _ = sender.send(result);
-                repaint.request_repaint();
+                repaint.notify();
             }
         });
     }

@@ -15,6 +15,7 @@
 
 use super::LiveInbox;
 use crate::service::notify::Notify;
+use crate::service::stream::REPAINT_WITHIN;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -197,7 +198,8 @@ impl Sink {
         self.wiring.session_up();
     }
 
-    /// Hands candles to the subscribers that want their markets, waking each once.
+    /// Hands candles to the subscribers that want their markets, waking each once, within
+    /// [`REPAINT_WITHIN`]: a window of several charts draws a burst of their candles as one frame.
     pub(super) fn deliver(&self, updates: Vec<(String, Kline)>) {
         let subscribers = lock(&self.wiring.subscribers).clone();
         let mut woken = vec![false; subscribers.len()];
@@ -212,7 +214,7 @@ impl Sink {
         }
         for (subscriber, woken) in subscribers.iter().zip(woken) {
             if woken {
-                subscriber.notify.notify();
+                subscriber.notify.notify_within(REPAINT_WITHIN);
             }
         }
     }

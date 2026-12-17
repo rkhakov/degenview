@@ -29,17 +29,54 @@ pub(super) type Placed = (Arc<VisualOutput>, VisualOrder, u64);
 /// the main chart (`force_overlay`): they become an output of their own on the price scale, in the
 /// script's place.
 pub(super) fn split_forced_overlays(placed: Vec<Placed>, line: bool) -> Vec<Placed> {
-    placed
-        .into_iter()
-        .flat_map(|(output, order, id)| {
-            if !line && !output.on_price_scale() && output.has_forced_overlay() {
-                let (pane, forced) = output.split_forced_overlay();
-                vec![(Arc::new(pane), order, id), (Arc::new(forced), order, id)]
-            } else {
-                vec![(output, order, id)]
+    ForcedSplits::default().split(placed, line)
+}
+
+/// The two outputs [`split_forced_overlays`] made of each script's, by instance, with the output
+/// they were made of. Kept while a script's output is that same one: a split copies all of it,
+/// and the live chart splits on every frame.
+#[derive(Default)]
+pub(super) struct ForcedSplits(HashMap<u64, ForcedSplit>);
+
+struct ForcedSplit {
+    of: Arc<VisualOutput>,
+    pane: Arc<VisualOutput>,
+    forced: Arc<VisualOutput>,
+}
+
+impl ForcedSplits {
+    /// [`split_forced_overlays`], splitting again only the outputs that changed. Forgets the
+    /// scripts `placed` no longer has.
+    pub(super) fn split(&mut self, placed: Vec<Placed>, line: bool) -> Vec<Placed> {
+        let mut kept = HashMap::new();
+        let mut outputs = Vec::with_capacity(placed.len());
+        for (output, order, id) in placed {
+            if line || output.on_price_scale() {
+                outputs.push((output, order, id));
+                continue;
             }
-        })
-        .collect()
+            let split = match self.0.remove(&id) {
+                Some(split) if Arc::ptr_eq(&split.of, &output) => split,
+                _ if output.has_forced_overlay() => {
+                    let (pane, forced) = output.split_forced_overlay();
+                    ForcedSplit {
+                        of: output,
+                        pane: Arc::new(pane),
+                        forced: Arc::new(forced),
+                    }
+                }
+                _ => {
+                    outputs.push((output, order, id));
+                    continue;
+                }
+            };
+            outputs.push((Arc::clone(&split.pane), order, id));
+            outputs.push((Arc::clone(&split.forced), order, id));
+            kept.insert(id, split);
+        }
+        self.0 = kept;
+        outputs
+    }
 }
 
 /// What one frame is drawn from.
@@ -603,15 +640,19 @@ impl ChartCard {
         let mut stack = Stack::default();
         let built_in = |kind| Source::Indicator(IndicatorKey::BuiltIn(kind));
         if !line && drawn_indicators.show_volume {
-            stack.push(built_in(BuiltIn::Volume), Targets::LINES, |painter| {
-                self.draw_volume(
-                    painter,
-                    plot,
-                    &x_for,
-                    &width_for,
-                    VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
-                );
-            });
+            stack.push(
+                built_in(BuiltIn::Volume),
+                Targets::LINES_AND_MESHES,
+                |painter| {
+                    self.draw_volume(
+                        painter,
+                        plot,
+                        &x_for,
+                        &width_for,
+                        VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                    );
+                },
+            );
         }
         let script = |id| Source::Indicator(IndicatorKey::Script(id));
         for (pine_layer, _, id) in pine_layers.iter().rev().filter(|(_, behind, _)| *behind) {
@@ -646,7 +687,12 @@ impl ChartCard {
             });
         }
         self.overlay_layers(&mut stack, &overlay_frame, view, &x_for);
-        stack.push(Source::Series, Targets::SERIES, |painter| {
+        let series_targets = if !line && series::draws_candles(chart_type, &self.appearance.style) {
+            Targets::CANDLES
+        } else {
+            Targets::SERIES
+        };
+        stack.push(Source::Series, series_targets, |painter| {
             if line && self.series.is_empty() {
                 self.draw_line(painter, shown, &x_for, scale, colors);
             } else if line {

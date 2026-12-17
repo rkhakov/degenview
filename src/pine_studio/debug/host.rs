@@ -2,8 +2,6 @@
 //! toolbar, the shortcuts, the gutter and the panel to it, and keeping the breakpoints' map of the
 //! script current.
 
-use std::sync::Arc;
-
 use eframe::egui;
 
 use super::marks::GutterEvent;
@@ -146,8 +144,7 @@ impl PineStudio {
             return;
         };
         self.refresh_debug_map();
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let wake = crate::host::waker(ctx);
         self.debug
             .start(&source, feed, mode, Box::new(LibraryRegistry), wake);
         self.prefs.debug_open = true;

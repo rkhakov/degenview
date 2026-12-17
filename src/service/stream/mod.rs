@@ -15,8 +15,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::time::Duration;
 
-/// How often a burst of messages asks for a repaint at most.
-const REPAINT_EVERY_MS: i64 = 250;
+/// How long what a message brought may wait to be drawn: however fast messages come, the window
+/// draws them once per this.
+pub(in crate::service) const REPAINT_WITHIN: Duration = Duration::from_millis(250);
 /// How often the watchdog looks at the lease.
 const WATCH_EVERY: Duration = Duration::from_millis(250);
 
@@ -57,7 +58,6 @@ impl Lease {
 pub struct Worker {
     lease: Lease,
     repaint: Notify,
-    last_repaint: AtomicI64,
     shutdown: AtomicBool,
     /// How many threads were started, and how many still run.
     started: AtomicUsize,
@@ -131,7 +131,6 @@ impl Worker {
         Self {
             lease: Lease::default(),
             repaint: Notify::new(|| {}),
-            last_repaint: AtomicI64::new(0),
             shutdown: AtomicBool::new(stopped),
             started: AtomicUsize::new(0),
             running: AtomicUsize::new(0),
@@ -149,13 +148,11 @@ impl Worker {
         self.shutdown.load(Ordering::Acquire)
     }
 
-    /// Asks for a repaint, at most every 250 ms however many messages arrive.
+    /// Asks for a frame within [`REPAINT_WITHIN`]. Not at once: a frame asked for now would be
+    /// one per message, and the window keeps the soonest it was asked for, so one frame shows a
+    /// whole burst, its last message included.
     pub fn wake(&self) {
-        let now = (self.lease.clock)();
-        if now - self.last_repaint.load(Ordering::Relaxed) >= REPAINT_EVERY_MS {
-            self.last_repaint.store(now, Ordering::Relaxed);
-            self.repaint.notify();
-        }
+        self.repaint.notify_within(REPAINT_WITHIN);
     }
 }
 
@@ -171,7 +168,6 @@ impl Stream {
         let worker = Arc::new(Worker {
             lease,
             repaint,
-            last_repaint: AtomicI64::new(0),
             shutdown: AtomicBool::new(false),
             started: AtomicUsize::new(0),
             running: AtomicUsize::new(0),
@@ -312,27 +308,26 @@ mod tests {
         assert!(!worker.is_wanted());
     }
 
+    /// Each message asks for the same frame at the end of the pace, which the window draws once;
+    /// none asks for one at once, which would be a frame per message.
     #[test]
-    fn a_burst_asks_for_one_repaint() {
-        static NOW: AtomicI64 = AtomicI64::new(REPAINT_EVERY_MS);
-        let lease = Lease::with_clock(|| NOW.load(Ordering::SeqCst));
+    fn a_burst_asks_for_frames_within_the_pace_never_at_once() {
+        let lease = Lease::default();
         lease.renew(Duration::from_secs(60));
-        let asked = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&asked);
+        let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heard = Arc::clone(&asked);
         let stream = stream(
             &lease,
-            Notify::new(move || {
-                counter.fetch_add(1, Ordering::Relaxed);
+            Notify::within(move |delay| {
+                degenview_market_core::lock::lock(&heard).push(delay);
             }),
         );
         for _ in 0..50 {
             stream.worker.wake();
         }
-        assert_eq!(asked.load(Ordering::Relaxed), 1);
-
-        NOW.fetch_add(REPAINT_EVERY_MS, Ordering::SeqCst);
-        stream.worker.wake();
-        assert_eq!(asked.load(Ordering::Relaxed), 2, "the next burst");
+        let asked = degenview_market_core::lock::lock(&asked);
+        assert_eq!(asked.len(), 50);
+        assert!(asked.iter().all(|delay| *delay == REPAINT_WITHIN));
     }
 
     #[test]

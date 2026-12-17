@@ -46,13 +46,16 @@ fn bodies(harness: &Harness, shapes: &[Shape]) -> Vec<(usize, Rect)> {
         .iter()
         .enumerate()
         .filter_map(|(index, shape)| match shape {
-            Shape::Rect(rect)
-                if (rect.fill == up || rect.fill == down) && rect.rect.right() <= plot.right() =>
-            {
-                Some((index, rect.rect))
-            }
+            Shape::Mesh(mesh) => Some((index, crate::ui::chart::series::mesh_rects(mesh)?)),
             _ => None,
         })
+        .flat_map(|(index, rects)| {
+            rects
+                .into_iter()
+                .map(move |(rect, fill)| (index, rect, fill))
+        })
+        .filter(|(_, rect, fill)| (*fill == up || *fill == down) && rect.right() <= plot.right())
+        .map(|(index, rect, _)| (index, rect))
         .collect()
 }
 

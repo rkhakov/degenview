@@ -87,11 +87,10 @@ impl PreviewChart {
         if wait.is_zero() {
             let wanted = Arc::clone(&self.wanted);
             let asked = key.clone();
-            let ctx = ui.ctx().clone();
             self.loader.request_if(
                 market,
                 move || wanted.lock().is_ok_and(|wanted| *wanted == asked),
-                Arc::new(move || ctx.request_repaint()),
+                crate::host::waker(ui.ctx()),
             );
         } else {
             ui.ctx().request_repaint_after(wait);

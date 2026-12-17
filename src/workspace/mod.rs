@@ -269,6 +269,8 @@ pub struct ChartWorkspace {
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// When a window last drew the tab ([`Self::rest_unseen`]).
+    drawn_at: Instant,
     /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
     /// markets of the stock charts that follow its trades.
     trade_feeds: HashMap<DataSource, TradeFeed>,
@@ -435,6 +437,7 @@ impl ChartWorkspace {
             interval_jump: None,
             card_env: None,
             live_feeds: HashMap::new(),
+            drawn_at: Instant::now(),
             trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
@@ -689,6 +692,7 @@ impl ChartWorkspace {
         paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
     ) -> Vec<WorkspaceAction> {
         let ctx = ui.ctx().clone();
+        self.drawn_at = Instant::now();
         // Everything below the tab strip: the favorites bar may be moved over all of it.
         let window = ui.max_rect();
         self.note_press(&ctx);

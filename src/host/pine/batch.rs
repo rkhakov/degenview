@@ -2,10 +2,10 @@
 //! indicator picker draws its previews from. Each result is handed over as it finishes, so a frame
 //! never waits for a script.
 
+use crate::service::notify::Notify;
 use degenview_market_core::Kline;
 use degenview_pine::compiler::program::{SymbolInfo, VisualOutput};
 use degenview_pine::syntax::token::Diagnostic;
-use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
@@ -29,7 +29,7 @@ impl<K: Send + 'static> BatchRun<K> {
         scripts: Vec<(K, String)>,
         bars: Arc<Vec<Kline>>,
         symbol: SymbolInfo,
-        repaint: egui::Context,
+        repaint: Notify,
     ) -> Self {
         let (sender, results) = channel();
         crate::service::work_queue::SCRIPTS.submit(move || {
@@ -54,7 +54,7 @@ impl<K: Send + 'static> BatchRun<K> {
                 {
                     return;
                 }
-                repaint.request_repaint();
+                repaint.notify();
             }
         });
         Self { results }

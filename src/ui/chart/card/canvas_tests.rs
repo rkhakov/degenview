@@ -79,13 +79,63 @@ fn collect(shape: &Shape, out: &mut Drawn) {
                     .push((centre, text.galley.text().to_owned(), size));
             }
         }
-        Shape::Mesh(mesh) => out.meshes.push(Arc::clone(mesh)),
+        Shape::Mesh(mesh) => {
+            // Candles, volume and a level or upright broken line are each one mesh of rectangles.
+            let rects = crate::ui::chart::series::mesh_rects(mesh).unwrap_or_default();
+            match dashes(&rects) {
+                Some(dashes) => out.segments.extend(dashes),
+                None => out.rects.extend(rects),
+            }
+            out.meshes.push(Arc::clone(mesh));
+        }
         Shape::Rect(rect) => out.rects.push((rect.rect, rect.fill)),
         Shape::Path(path) => out.paths.push(path.points.clone()),
         Shape::Circle(circle) => out.circles.push((circle.center, circle.fill)),
         Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, out)),
         _ => {}
     }
+}
+
+/// `rects` as the dashes of one broken line, each the segment down its middle, when they lie on
+/// one level or upright line (`canvas::horizontal`, `canvas::vertical`).
+fn dashes(rects: &[(Rect, Color32)]) -> Option<Vec<([Pos2; 2], Stroke)>> {
+    let (first, _) = rects.first()?;
+    let level = rects
+        .iter()
+        .all(|(rect, _)| rect.y_range() == first.y_range());
+    let upright = rects
+        .iter()
+        .all(|(rect, _)| rect.x_range() == first.x_range());
+    let dash = |(rect, color): &(Rect, Color32)| {
+        if level {
+            let y = rect.center().y;
+            let points = [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)];
+            (points, Stroke::new(rect.height(), *color))
+        } else {
+            let x = rect.center().x;
+            let points = [Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())];
+            (points, Stroke::new(rect.width(), *color))
+        }
+    };
+    (level != upright).then(|| rects.iter().map(dash).collect())
+}
+
+/// Where among `shapes` the candles are: one mesh of rectangles.
+fn candles_at(shapes: &[ClippedShape]) -> usize {
+    let colors = [
+        Color32::from_rgb(8, 153, 129),
+        Color32::from_rgb(242, 54, 69),
+    ];
+    shapes
+        .iter()
+        .position(|clipped| {
+            let Shape::Mesh(mesh) = &clipped.shape else {
+                return false;
+            };
+            let rects = crate::ui::chart::series::mesh_rects(mesh).unwrap_or_default();
+            rects.iter().any(|(_, fill)| colors.contains(fill))
+        })
+        .expect("candles are drawn")
 }
 
 pub(super) fn gather(shapes: &[ClippedShape]) -> Drawn {
@@ -1299,13 +1349,7 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
         .iter()
         .position(|(_, text)| text.contains("BTC"))
         .expect("drawn");
-    let candle_at = shapes
-        .iter()
-        .position(|clipped| {
-            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
-                || rect.fill == Color32::from_rgb(242, 54, 69))
-        })
-        .expect("candles are drawn");
+    let candle_at = candles_at(&shapes);
     let watermark_shape = order[watermark_at].0;
     assert!(
         watermark_shape < candle_at,
@@ -1349,13 +1393,7 @@ fn the_degenview_mark_stands_in_the_price_charts_bottom_left_corner_over_the_bar
         "{at:?} in {body:?}"
     );
     // After the first candle, so over the bars.
-    let first_candle = shapes
-        .iter()
-        .position(|clipped| {
-            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
-                || rect.fill == Color32::from_rgb(242, 54, 69))
-        })
-        .expect("candles are drawn");
+    let first_candle = candles_at(&shapes);
     assert!(marks[0] > first_candle, "{} vs {first_candle}", marks[0]);
 }
 

@@ -32,6 +32,13 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   without an answer. A test waits for a job with
   `work_queue::wait_until` (or `recv_timeout(JOB_DEADLINE)`), never a fixed number of tries: every
   test shares these queues, so a job that takes no time can still wait its turn for seconds.
+- **Waking a window.** Make a job's or a socket's wake with `Notify::from(ctx)` (or `host::waker(ctx)`
+  for a bare callback) during the frame of the window that wants it: it keeps that window's
+  viewport. Never call `ctx.request_repaint()` off the UI thread: it wakes whichever window is mid-frame
+  then, usually the hidden root, and the one that wanted the frame sleeps until something else wakes
+  it. A feed that hears many messages asks with `notify_within` (`stream::Worker::wake`), so a burst
+  is one frame. Something that asks every window for a frame uses `host::repaint_once`: egui answers a
+  request with no delay with two frames, so neither it nor a `Notify` ever asks with none.
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
   display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
   statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.

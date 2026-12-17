@@ -1222,3 +1222,49 @@ fn the_headers_handle_name_and_buttons_stand_on_one_line() {
         }
     }
 }
+
+/// A pane script that forces a plot onto the chart is split once per output it hands over, not
+/// on every frame: the split copies all of it.
+#[test]
+fn a_forced_overlay_is_split_again_only_for_a_new_output() {
+    use degenview_pine::compiler::program::VisualOutput;
+    use degenview_pine::outputs::{DISPLAY_ALL, PlotOutput, PlotStyle};
+    let output = || {
+        Arc::new(VisualOutput {
+            plots: vec![PlotOutput {
+                id: 0,
+                title: None,
+                values: vec![Some(1.0), Some(2.0)],
+                color: 0xff00_00ff,
+                line_width: 1,
+                style: PlotStyle::Line,
+                colors: Vec::new(),
+                display: DISPLAY_ALL,
+                hist_base: 0.0,
+                offset: 0,
+                force_overlay: true,
+            }],
+            bar_count: 2,
+            ..VisualOutput::default()
+        })
+    };
+    let mut splits = frame::ForcedSplits::default();
+    let first = output();
+    let made = splits.split(vec![(Arc::clone(&first), VisualOrder::Script, 7)], false);
+    assert_eq!(made.len(), 2, "the pane and what it forced onto the chart");
+    assert!(made[1].0.overlay);
+
+    let again = splits.split(vec![(first, VisualOrder::Script, 7)], false);
+    assert!(Arc::ptr_eq(&made[0].0, &again[0].0) && Arc::ptr_eq(&made[1].0, &again[1].0));
+
+    let newer = splits.split(vec![(output(), VisualOrder::Script, 7)], false);
+    assert!(!Arc::ptr_eq(&made[1].0, &newer[1].0));
+    assert_eq!(made[1].0, newer[1].0);
+
+    let on_a_line = splits.split(vec![(output(), VisualOrder::Script, 7)], true);
+    assert_eq!(
+        on_a_line.len(),
+        1,
+        "a line chart draws every script over the line"
+    );
+}

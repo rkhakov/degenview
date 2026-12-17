@@ -238,6 +238,15 @@ impl Run {
         map: Option<&BarMap>,
     ) -> Arc<VisualOutput> {
         match (&self.output, map) {
+            // Nothing to change: the run's own output, shared. A copy of it on every new bar of
+            // every chart would be the price of style choices nobody made.
+            (Some(computed), Some(map))
+                if overrides.is_empty()
+                    && map.keeps(&computed.output)
+                    && !computed.output.fills.iter().any(|fill| fill.fill_gaps) =>
+            {
+                Arc::clone(&computed.output)
+            }
             (Some(computed), Some(map)) => Arc::new(
                 StyleOverrides::new(overrides.clone())
                     .apply(&computed.output)
@@ -578,7 +587,7 @@ impl ChartRuns {
                 timeframe: chart.series.timeframe,
                 series: held_series.clone(),
             },
-            repaint.clone(),
+            repaint.into(),
         );
         self.runs.insert(
             instance.id,
