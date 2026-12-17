@@ -1,5 +1,4 @@
 use super::*;
-use crate::model::screener::DAY_STATS_FRESH_MS;
 use degenview_market::error::ErrorKind;
 use degenview_market::ports::http::Error;
 use degenview_market_core::{DataSource, Listing};
@@ -140,37 +139,36 @@ fn a_restarted_feed_waits_out_the_backoff() {
 fn stats(reference: f64, now_ms: i64) -> DayStats {
     DayStats {
         day: day_of(Grid::Utc, now_ms),
-        reference,
+        reference: Some(reference),
+        open: reference,
         quote_volume: 1e6,
         trades: 10,
-        read_at_ms: now_ms,
     }
 }
 
 #[test]
-fn days_due_are_the_missing_then_the_stale() {
-    let now = TODAY * DAY_MS + DAY_MS / 2;
+fn references_due_are_those_not_read_today_busiest_first() {
+    let now = NOON;
+    let tallied_only = DayStats {
+        reference: None,
+        ..stats(1.0, now)
+    };
     let tickers = vec![
-        ticker("FRESHUSDT", 300e6),
-        ticker("STALEUSDT", 200e6),
-        ticker("STALERUSDT", 100e6),
+        ticker("READUSDT", 300e6),
+        ticker("TALLIEDUSDT", 200e6),
         ticker("YESTERDAYUSDT", 150e6),
         ticker("NEWUSDT", 400e6),
         ticker("THINUSDT", 1e6),
     ];
     let days = HashMap::from([
-        ("FRESHUSDT".to_owned(), stats(1.0, now - 1_000)),
-        ("STALEUSDT".to_owned(), stats(1.0, now - DAY_STATS_FRESH_MS)),
-        (
-            "STALERUSDT".to_owned(),
-            stats(1.0, now - 2 * DAY_STATS_FRESH_MS),
-        ),
+        ("READUSDT".to_owned(), stats(1.0, now - 1_000)),
+        ("TALLIEDUSDT".to_owned(), tallied_only),
         ("YESTERDAYUSDT".to_owned(), stats(1.0, now - DAY_MS)),
     ]);
     assert_eq!(
-        days_due(&tickers, &days, 50e6, TODAY, now),
-        ["NEWUSDT", "YESTERDAYUSDT", "STALERUSDT", "STALEUSDT"],
-        "missing or of another day, busiest first, then read longest ago first; above the floor"
+        references_due(&tickers, &days, 50e6, TODAY),
+        ["NEWUSDT", "TALLIEDUSDT", "YESTERDAYUSDT"],
+        "without today's reference, busiest first, above the floor"
     );
 }
 
@@ -246,8 +244,7 @@ fn the_feed_stops_when_the_lease_lapses() {
         Arc::new(Mutex::new(State::new(want(Market::Perpetual)))),
         lease,
         Notify::new(|| {}),
-        fetch,
-        Arc::new(|_, _| Ok(None)),
+        offline(fetch),
     );
     crate::service::work_queue::wait_until("the feed kept running", || !feed.is_running());
     assert!(calls.load(Ordering::SeqCst) <= 1);
@@ -279,7 +276,7 @@ fn counted(
 }
 
 #[test]
-fn a_looked_up_day_is_kept_and_read_again_once_stale() {
+fn a_reference_is_read_once_a_day() {
     let state = utc_day_state(&["BTCUSDT.P"]);
     let (lookup, calls) = counted(|| Ok(Some(42.0)));
     let step = day_step(&state, &*lookup, NOON);
@@ -289,34 +286,11 @@ fn a_looked_up_day_is_kept_and_read_again_once_stale() {
         lock(&state).snapshot().days.get("BTCUSDT.P"),
         Some(&stats(42.0, NOON))
     );
-    let fresh_until = NOON + DAY_STATS_FRESH_MS;
-    let step = day_step(&state, &*lookup, fresh_until - 1);
-    assert_eq!(
-        calls.load(Ordering::SeqCst),
-        1,
-        "nothing is due while fresh"
-    );
+    let step = day_step(&state, &*lookup, NOON + DAY_MS / 4);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "not asked again today");
     assert!(!step.changed);
-    let step = day_step(&state, &*lookup, fresh_until);
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
-    assert!(step.changed);
-    assert_eq!(
-        lock(&state).snapshot().days["BTCUSDT.P"].read_at_ms,
-        fresh_until
-    );
-}
-
-#[test]
-fn a_failed_reread_keeps_what_was_read() {
-    let state = utc_day_state(&["BTCUSDT.P"]);
-    let (found, _) = counted(|| Ok(Some(42.0)));
-    day_step(&state, &*found, NOON);
-    let (failing, _) = counted(|| Err(transport(502)));
-    day_step(&state, &*failing, NOON + DAY_STATS_FRESH_MS);
-    assert_eq!(
-        lock(&state).snapshot().days.get("BTCUSDT.P"),
-        Some(&stats(42.0, NOON))
-    );
+    day_step(&state, &*lookup, NOON + DAY_MS);
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "asked again tomorrow");
 }
 
 #[test]
@@ -368,11 +342,11 @@ fn a_pair_that_fails_steps_aside() {
     assert_eq!(lock(&state).lookups.failures, 0, "no backoff for one pair");
 
     let soon = NOON + NOT_FOUND_AGAIN_AFTER.as_millis() as i64 - 1;
-    day_step(&state, &*lookup, soon);
-    assert_eq!(lock(&asked)[2], "NEXTUSDT.P");
+    assert_eq!(day_step(&state, &*lookup, soon).wait, IDLE);
+    assert_eq!(lock(&asked).len(), 2, "the one read is not asked again");
     day_step(&state, &*lookup, soon + 1);
     assert_eq!(
-        lock(&asked)[3],
+        lock(&asked)[2],
         "BUSIESTUSDT.P",
         "asked again after ten minutes"
     );
@@ -487,4 +461,227 @@ fn a_clock_set_back_does_not_stall_the_feed() {
     let (answering, answered) = counted(|| Ok(Some(1.0)));
     day_step(&state, &*answering, set_back - hour);
     assert_eq!(answered.load(Ordering::SeqCst), 1, "looked up, not stalled");
+}
+
+fn spot_utc_day_state(tickers: Vec<ScreenerTicker>, min_volume: f64) -> Mutex<State> {
+    let state = Mutex::new(State::new(Want {
+        basis: Basis::UtcDay,
+        min_volume,
+        ..want(Market::Spot)
+    }));
+    round(&state, NOON, |_| Ok(tickers.clone()));
+    state
+}
+
+fn screener_day(symbol: &str, day: i64, trades: u64) -> ScreenerDay {
+    ScreenerDay {
+        symbol: symbol.to_owned(),
+        open_time: day * DAY_MS,
+        open: 50.0,
+        quote_volume: 2e6,
+        trades,
+    }
+}
+
+#[test]
+fn a_spot_round_asks_every_pair_above_the_floor_at_once() {
+    let state = spot_utc_day_state(
+        vec![
+            ticker("ETHUSDT", 300e6),
+            ticker("BTCUSDT", 900e6),
+            ticker("THINUSDT", 1e6),
+        ],
+        50e6,
+    );
+    let asked = Mutex::new(Vec::new());
+    let tally = |symbols: &[String]| {
+        lock(&asked).push(symbols.to_vec());
+        Ok(vec![
+            screener_day("BTCUSDT", TODAY, 7),
+            screener_day("ETHUSDT", TODAY - 1, 9),
+        ])
+    };
+    let step = tally_step(&state, tally, NOON);
+    assert_eq!(
+        *lock(&asked),
+        [["BTCUSDT", "ETHUSDT"]],
+        "one round, busiest first"
+    );
+    assert!(step.changed);
+    assert_eq!(step.wait, TALLY_EVERY);
+    let days = lock(&state).snapshot().days;
+    assert_eq!(days.len(), 1, "yesterday's figures are not taken");
+    assert_eq!(
+        days["BTCUSDT"],
+        DayStats {
+            day: TODAY,
+            reference: None,
+            open: 50.0,
+            quote_volume: 2e6,
+            trades: 7,
+        }
+    );
+
+    let step = tally_step(&state, tally, NOON + 1_000);
+    assert_eq!(lock(&asked).len(), 1, "not again before the next round");
+    assert!(!step.changed);
+    tally_step(&state, tally, NOON + TALLY_EVERY.as_millis() as i64);
+    assert_eq!(lock(&asked).len(), 2);
+}
+
+#[test]
+fn a_spot_round_keeps_a_read_reference() {
+    let state = spot_utc_day_state(vec![ticker("BTCUSDT", 900e6)], 0.0);
+    let (lookup, _) = counted(|| Ok(Some(42.0)));
+    day_step(&state, &*lookup, NOON);
+    tally_step(
+        &state,
+        |_: &[String]| Ok(vec![screener_day("BTCUSDT", TODAY, 50)]),
+        NOON,
+    );
+    let stats = lock(&state).snapshot().days["BTCUSDT"];
+    assert_eq!((stats.reference, stats.trades), (Some(42.0), 50));
+}
+
+#[test]
+fn a_failed_spot_round_backs_off_and_none_go_out_under_the_rolling_basis() {
+    let state = spot_utc_day_state(vec![ticker("BTCUSDT", 900e6)], 0.0);
+    let step = tally_step(&state, |_: &[String]| Err(rate_limited()), NOON);
+    assert_eq!(step.wait, Duration::from_secs(120));
+    let calls = AtomicUsize::new(0);
+    let tally = |_: &[String]| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        Ok(Vec::new())
+    };
+    tally_step(&state, tally, NOON + 60_000);
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "within the backoff");
+
+    let rolling = Mutex::new(State::new(want(Market::Spot)));
+    round(&rolling, NOON, |_| Ok(vec![ticker("BTCUSDT", 900e6)]));
+    assert_eq!(tally_step(&rolling, tally, NOON).wait, IDLE);
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_day_socket_follows_the_pairs_above_the_floor_under_the_utc_day() {
+    let state = utc_day_state(&["BTCUSDT.P", "ETHUSDT.P"]);
+    round(&state, NOON, |_| {
+        Ok(vec![
+            ticker("ETHUSDT.P", 300e6),
+            ticker("BTCUSDT.P", 900e6),
+            ticker("THINUSDT.P", 1e6),
+        ])
+    });
+    lock(&state).set_want(Want {
+        basis: Basis::UtcDay,
+        min_volume: 50e6,
+        ..want(Market::Perpetual)
+    });
+    assert_eq!(
+        streamed(&state, 1000),
+        Some(vec!["BTCUSDT.P".to_owned(), "ETHUSDT.P".to_owned()])
+    );
+    assert_eq!(streamed(&state, 1), Some(vec!["BTCUSDT.P".to_owned()]));
+    lock(&state).set_want(want(Market::Perpetual));
+    assert_eq!(streamed(&state, 1000), None, "not under the rolling basis");
+}
+
+#[test]
+fn a_day_socket_brings_the_days_figures() {
+    use std::net::TcpListener;
+    use tungstenite::Message;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let today = day_of(Grid::Utc, now_ms());
+    let server = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut socket = tungstenite::accept(stream).unwrap();
+        let subscribed = socket.read().unwrap().into_text().unwrap().to_string();
+        for trades in [5, 8] {
+            socket
+                .send(Message::Text(format!("BTCUSDT.P {today} {trades}").into()))
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(FLUSH_EVERY_MS as u64 + 100));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        subscribed
+    });
+    let socket = DaySocket {
+        open: Arc::new(move |_, symbols| Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec![symbols.join(",")],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: degenview_market::venue::socket::Keepalive::Frame,
+        }),
+        subscribe: Arc::new(|symbols| vec![symbols.join(",")]),
+        parse: Arc::new(|_, text| {
+            let mut words = text.split(' ');
+            let symbol = words.next()?.to_owned();
+            let day: i64 = words.next()?.parse().ok()?;
+            let trades = words.next()?.parse().ok()?;
+            Some(screener_day(&symbol, day, trades))
+        }),
+        capacity: 1000,
+    };
+    let state = Arc::new(Mutex::new(State::new(Want {
+        basis: Basis::UtcDay,
+        ..want(Market::Perpetual)
+    })));
+    let lease = Lease::default();
+    lease.renew(Duration::from_secs(60));
+    let fetch: Fetch = Arc::new(|_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
+    let _feed = ScreenerFeed::start(
+        Arc::clone(&state),
+        lease,
+        Notify::new(|| {}),
+        Sources {
+            socket,
+            ..offline(fetch)
+        },
+    );
+    crate::service::work_queue::wait_until("the socket's day never came", || {
+        lock(&state)
+            .snapshot()
+            .days
+            .get("BTCUSDT.P")
+            .is_some_and(|stats| stats.trades == 8)
+    });
+    assert_eq!(server.join().unwrap(), "BTCUSDT.P");
+}
+
+#[test]
+fn a_stopped_day_socket_ends_though_its_lease_was_renewed() {
+    let state = Arc::new(utc_day_state(&["BTCUSDT.P"]));
+    let (done, ended) = std::sync::mpsc::channel();
+    let socket = offline(Arc::new(|_| Ok(Vec::new()))).socket;
+    std::thread::spawn(move || {
+        stream_days(&Worker::stopped_while_wanted(), &state, &socket);
+        let _ = done.send(());
+    });
+    ended
+        .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+        .expect("the stopped socket kept looping");
+}
+
+#[test]
+fn a_spot_round_after_the_poll_recovers_waits_its_turn() {
+    let state = spot_utc_day_state(vec![ticker("BTCUSDT", 900e6)], 0.0);
+    let calls = AtomicUsize::new(0);
+    let tally = |_: &[String]| {
+        calls.fetch_add(1, Ordering::SeqCst);
+        Ok(Vec::new())
+    };
+    tally_step(&state, tally, NOON);
+    round(&state, NOON + 1_000, |_| Err(rate_limited()));
+    tally_step(&state, tally, NOON + 2_000);
+    lock(&state).poll.failures = 0;
+    tally_step(&state, tally, NOON + 3_000);
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "not again within the round's 30 s"
+    );
 }

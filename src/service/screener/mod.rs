@@ -1,16 +1,18 @@
 use crate::clock::now_ms;
-use crate::model::screener::{Basis, DayStats, day_stats};
+use crate::model::screener::{Basis, DayStats, day_stats, record, tallied};
 use crate::model::watchlist::daily_change::day_of;
+use crate::service::net::ws::Changes;
 use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
+use degenview_market::venue::socket::Session;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::screener::ScreenerTicker;
-use std::collections::HashMap;
+use degenview_market_core::screener::{ScreenerDay, ScreenerTicker};
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -30,6 +32,14 @@ const BAN_BACKOFF: [Duration; 4] = [
     Duration::from_secs(30 * 60),
 ];
 const LOOKUP_EVERY: Duration = Duration::from_millis(250);
+/// A spot round costs 4 weight a pair, 200 a hundred pairs: every pair of the market twice a
+/// minute is about a quarter of the spot weight.
+const TALLY_EVERY: Duration = Duration::from_secs(30);
+/// How often what a day socket brought is handed to the panel.
+const FLUSH_EVERY_MS: i64 = 500;
+/// How often a day socket looks for pairs to add (a listing, a lower floor) or a basis that no
+/// longer wants it.
+const RECHECK_EVERY_MS: i64 = 5_000;
 const IDLE: Duration = Duration::from_secs(1);
 const NOT_FOUND_AGAIN_AFTER: Duration = Duration::from_secs(10 * 60);
 /// Binance may not have closed the day's candle yet by our clock, so early in the day a missing
@@ -40,25 +50,56 @@ const DAY_MS: i64 = 86_400_000;
 
 pub type Fetch = Arc<dyn Fn(Market) -> Result<Vec<ScreenerTicker>, ProviderError> + Send + Sync>;
 
+/// One pair's day read with its reference.
 pub type Lookup = Arc<LookupFn>;
 
 type LookupFn = dyn Fn(&str, i64) -> Result<Option<DayStats>, ProviderError> + Send + Sync;
 
-pub fn binance_day() -> Lookup {
-    Arc::new(|symbol, now_ms| {
-        let candles = crate::service::wiring::venues()
-            .binance
-            .screener_days(symbol)?;
-        Ok(day_stats(&candles, now_ms))
-    })
+/// Many spot pairs' days at once, without their references.
+pub type Tally = Arc<TallyFn>;
+
+type TallyFn = dyn Fn(&[String]) -> Result<Vec<ScreenerDay>, ProviderError> + Send + Sync;
+
+type OpenFn = dyn Fn(Market, &[String]) -> Session + Send + Sync;
+type SubscribeFn = dyn Fn(&[String]) -> Vec<String> + Send + Sync;
+type ParseFn = dyn Fn(Market, &str) -> Option<ScreenerDay> + Send + Sync;
+
+/// The socket of a market's daily candles.
+#[derive(Clone)]
+pub struct DaySocket {
+    pub open: Arc<OpenFn>,
+    pub subscribe: Arc<SubscribeFn>,
+    pub parse: Arc<ParseFn>,
+    pub capacity: usize,
 }
 
-pub fn binance() -> Fetch {
-    Arc::new(|market| {
-        crate::service::wiring::venues()
-            .binance
-            .screener_tickers(market)
-    })
+/// Where a feed reads: the 24 h tickers of the whole market; each pair's reference; the day's
+/// figures in bulk, by request on spot and by socket on perpetuals (the futures API has no
+/// calendar-day ticker).
+#[derive(Clone)]
+pub struct Sources {
+    pub fetch: Fetch,
+    pub lookup: Lookup,
+    pub tally: Tally,
+    pub socket: DaySocket,
+}
+
+pub fn binance() -> Sources {
+    let binance = || &crate::service::wiring::venues().binance;
+    Sources {
+        fetch: Arc::new(move |market| binance().screener_tickers(market)),
+        lookup: Arc::new(move |symbol, now_ms| {
+            let candles = binance().screener_days(symbol)?;
+            Ok(day_stats(&candles, now_ms))
+        }),
+        tally: Arc::new(move |symbols| binance().screener_trading_days(symbols)),
+        socket: DaySocket {
+            open: Arc::new(move |market, symbols| binance().screener_day_socket(market, symbols)),
+            subscribe: Arc::new(move |symbols| binance().screener_day_subscription(symbols)),
+            parse: Arc::new(move |market, text| binance().parse_screener_day(market, text)),
+            capacity: binance().screener_day_capacity(),
+        },
+    }
 }
 
 pub fn backoff(failures: u32, banned: bool) -> Duration {
@@ -110,30 +151,38 @@ impl Backoff {
     }
 }
 
-pub fn days_due(
+/// The pairs at or above the floor whose reference is not read today, busiest first. A reference
+/// does not change during the day, so each is asked once.
+pub fn references_due(
     tickers: &[ScreenerTicker],
     days: &HashMap<String, DayStats>,
     min_volume: f64,
     today: i64,
-    now_ms: i64,
 ) -> Vec<String> {
-    let mut missing: Vec<&ScreenerTicker> = Vec::new();
-    let mut stale: Vec<(&ScreenerTicker, i64)> = Vec::new();
-    for ticker in tickers
+    let mut due: Vec<&ScreenerTicker> = tickers
         .iter()
         .filter(|ticker| ticker.quote_volume >= min_volume)
-    {
-        match days.get(&ticker.symbol).filter(|stats| stats.day == today) {
-            None => missing.push(ticker),
-            Some(stats) if stats.is_stale(now_ms) => stale.push((ticker, stats.read_at_ms)),
-            Some(_) => {}
-        }
-    }
-    missing.sort_by(|a, b| b.quote_volume.total_cmp(&a.quote_volume));
-    stale.sort_by_key(|&(_, read_at_ms)| read_at_ms);
-    missing
+        .filter(|ticker| {
+            days.get(&ticker.symbol)
+                .filter(|stats| stats.day == today)
+                .is_none_or(|stats| stats.reference.is_none())
+        })
+        .collect();
+    due.sort_by(|a, b| b.quote_volume.total_cmp(&a.quote_volume));
+    due.into_iter()
+        .map(|ticker| ticker.symbol.clone())
+        .collect()
+}
+
+/// The pairs at or above the floor by their 24 h volume, busiest first.
+fn busiest(tickers: &[ScreenerTicker], min_volume: f64) -> Vec<String> {
+    let mut wanted: Vec<&ScreenerTicker> = tickers
+        .iter()
+        .filter(|ticker| ticker.quote_volume >= min_volume)
+        .collect();
+    wanted.sort_by(|a, b| b.quote_volume.total_cmp(&a.quote_volume));
+    wanted
         .into_iter()
-        .chain(stale.into_iter().map(|(ticker, _)| ticker))
         .map(|ticker| ticker.symbol.clone())
         .collect()
 }
@@ -160,6 +209,7 @@ pub struct State {
     snapshot: Snapshot,
     poll: Backoff,
     lookups: Backoff,
+    tallies: Backoff,
     not_before: HashMap<String, i64>,
     day: i64,
 }
@@ -178,6 +228,7 @@ impl State {
             },
             poll: Backoff::default(),
             lookups: Backoff::default(),
+            tallies: Backoff::default(),
             not_before: HashMap::new(),
             day: 0,
         }
@@ -242,13 +293,24 @@ impl ScreenerFeed {
         state: Arc<Mutex<State>>,
         lease: Lease,
         repaint: Notify,
-        fetch: Fetch,
-        lookup: Lookup,
+        sources: Sources,
     ) -> Self {
         let stream = Stream::new(lease, repaint);
+        let Sources {
+            fetch,
+            lookup,
+            tally,
+            socket,
+        } = sources;
         let polled = Arc::clone(&state);
         stream.spawn(move |worker| poll(worker, &polled, &*fetch));
-        stream.spawn(move |worker| read_days(worker, &state, &*lookup));
+        let referenced = Arc::clone(&state);
+        stream.spawn(move |worker| read_days(worker, &referenced, &*lookup));
+        let market = lock(&state).want.market;
+        match market {
+            Market::Spot => stream.spawn(move |worker| tally_days(worker, &state, &*tally)),
+            Market::Perpetual => stream.spawn(move |worker| stream_days(worker, &state, &socket)),
+        }
         Self { stream }
     }
 
@@ -320,12 +382,11 @@ pub(super) fn day_step(
                 changed,
             };
         }
-        let due = days_due(
+        let due = references_due(
             &state.snapshot.tickers,
             &state.snapshot.days,
             state.want.min_volume,
             today,
-            now_ms,
         );
         let symbol = due
             .into_iter()
@@ -343,7 +404,7 @@ pub(super) fn day_step(
     let wait = match answer {
         Ok(Some(stats)) => {
             state.lookups.succeeded();
-            Arc::make_mut(&mut state.snapshot.days).insert(symbol, stats);
+            record(Arc::make_mut(&mut state.snapshot.days), symbol, stats);
             changed = true;
             LOOKUP_EVERY
         }
@@ -370,6 +431,179 @@ pub(super) fn day_step(
         }
     };
     Step { wait, changed }
+}
+
+fn tally_days(worker: &Worker, state: &Mutex<State>, tally: &TallyFn) {
+    while worker.is_wanted() {
+        let step = tally_step(state, tally, now_ms());
+        if step.changed {
+            worker.wake();
+        }
+        if !worker.pause(step.wait) {
+            return;
+        }
+    }
+}
+
+/// One spot round: the day's figures of every pair at or above the floor.
+pub(super) fn tally_step(
+    state: &Mutex<State>,
+    tally: impl Fn(&[String]) -> Result<Vec<ScreenerDay>, ProviderError>,
+    now_ms: i64,
+) -> Step {
+    let symbols = {
+        let mut state = lock(state);
+        if state.want.basis != Basis::UtcDay {
+            // A round asked under the other basis is no use to a day wanted now.
+            if state.tallies.failures == 0 {
+                state.tallies.not_before_ms = 0;
+            }
+            return Step {
+                wait: IDLE,
+                changed: false,
+            };
+        }
+        if state.poll.failures > 0 {
+            return Step {
+                wait: IDLE,
+                changed: false,
+            };
+        }
+        if let Some(left) = state.tallies.remaining(now_ms) {
+            return Step {
+                wait: left,
+                changed: false,
+            };
+        }
+        busiest(&state.snapshot.tickers, state.want.min_volume)
+    };
+    if symbols.is_empty() {
+        return Step {
+            wait: IDLE,
+            changed: false,
+        };
+    }
+    let answer = tally(&symbols);
+    let mut state = lock(state);
+    match answer {
+        Ok(found) => {
+            state.tallies.succeeded();
+            state.tallies.wait(now_ms, TALLY_EVERY);
+            let changed = take_days(&mut state, &found, now_ms);
+            Step {
+                wait: TALLY_EVERY,
+                changed,
+            }
+        }
+        Err(error) => Step {
+            wait: state.tallies.failed(&error, now_ms),
+            changed: false,
+        },
+    }
+}
+
+/// Takes the figures of today's days; `true` when there were any.
+fn take_days(state: &mut State, found: &[ScreenerDay], now_ms: i64) -> bool {
+    let today = day_of(Grid::Utc, now_ms);
+    let mut todays = found
+        .iter()
+        .map(|day| (day.symbol.clone(), tallied(day)))
+        .filter(|(_, stats)| stats.day == today)
+        .peekable();
+    if todays.peek().is_none() {
+        return false;
+    }
+    let days = Arc::make_mut(&mut state.snapshot.days);
+    for (symbol, stats) in todays {
+        record(days, symbol, stats);
+    }
+    true
+}
+
+/// The pairs a day socket follows, busiest first; `None` while it is not wanted (another basis)
+/// or there is nothing to follow yet.
+pub(super) fn streamed(state: &Mutex<State>, capacity: usize) -> Option<Vec<String>> {
+    let state = lock(state);
+    if state.want.basis != Basis::UtcDay {
+        return None;
+    }
+    let mut symbols = busiest(&state.snapshot.tickers, state.want.min_volume);
+    symbols.truncate(capacity);
+    (!symbols.is_empty()).then_some(symbols)
+}
+
+/// Follows the perpetuals' daily candles. Pairs join the socket as they reach the floor and stay
+/// until it closes, so a pair hovering at the floor does not subscribe and unsubscribe all day.
+pub(super) fn stream_days(worker: &Worker, state: &Mutex<State>, socket: &DaySocket) {
+    // `run_changing` returns at once on a stopped stream, and its lease may be renewed for the
+    // stream that replaced it: the loop would spin.
+    while worker.is_wanted() && !worker.is_stopped() {
+        let Some(symbols) = streamed(state, socket.capacity) else {
+            if !worker.pause(IDLE) {
+                return;
+            }
+            continue;
+        };
+        let market = lock(state).want.market;
+        let session = (socket.open)(market, &symbols);
+        let changes = Changes::default();
+        let mut subscribed: Vec<String> = symbols;
+        let mut joined: HashSet<String> = subscribed.iter().cloned().collect();
+        let mut pending: Vec<ScreenerDay> = Vec::new();
+        let mut flushed_at = now_ms();
+        let mut checked_at = flushed_at;
+        worker.run_changing(&session, &changes, |text| {
+            pending.extend((socket.parse)(market, text));
+            let now = now_ms();
+            if now - flushed_at >= FLUSH_EVERY_MS {
+                flushed_at = now;
+                if take_days(&mut lock(state), &pending, now) {
+                    worker.wake();
+                }
+                pending.clear();
+            }
+            if now - checked_at >= RECHECK_EVERY_MS {
+                checked_at = now;
+                let Some(wanted) = streamed(state, socket.capacity) else {
+                    return false;
+                };
+                let room = socket.capacity.saturating_sub(subscribed.len());
+                let added: Vec<String> = wanted
+                    .into_iter()
+                    .filter(|symbol| !joined.contains(symbol))
+                    .take(room)
+                    .collect();
+                if !added.is_empty() {
+                    joined.extend(added.iter().cloned());
+                    subscribed.extend(added.iter().cloned());
+                    changes.change((socket.subscribe)(&subscribed), (socket.subscribe)(&added));
+                }
+            }
+            true
+        });
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn offline(fetch: Fetch) -> Sources {
+    Sources {
+        fetch,
+        lookup: Arc::new(|_, _| Ok(None)),
+        tally: Arc::new(|_| Ok(Vec::new())),
+        socket: DaySocket {
+            open: Arc::new(|_, _| Session {
+                url: "ws://127.0.0.1:9".to_owned(),
+                host: "127.0.0.1".to_owned(),
+                port: 9,
+                subscribe: Vec::new(),
+                max_data_silence: Duration::from_secs(60),
+                keepalive: degenview_market::venue::socket::Keepalive::Frame,
+            }),
+            subscribe: Arc::new(|_| Vec::new()),
+            parse: Arc::new(|_, _| None),
+            capacity: 1000,
+        },
+    }
 }
 
 #[cfg(test)]

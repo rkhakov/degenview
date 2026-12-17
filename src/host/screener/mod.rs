@@ -1,6 +1,6 @@
 use crate::clock::now_ms;
 use crate::model::screener::Basis;
-use crate::service::screener::{self, Fetch, Lease, Lookup, ScreenerFeed, State};
+use crate::service::screener::{self, Lease, ScreenerFeed, Sources, State};
 pub use crate::service::screener::{Snapshot, Want};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
@@ -19,8 +19,7 @@ pub struct ScreenerHost {
 }
 
 struct Inner {
-    fetch: Fetch,
-    lookup: Lookup,
+    sources: Sources,
     spot: Slot,
     perpetual: Slot,
 }
@@ -58,16 +57,15 @@ impl Wants {
 
 impl Default for ScreenerHost {
     fn default() -> Self {
-        Self::with_sources(screener::binance(), screener::binance_day())
+        Self::with_sources(screener::binance())
     }
 }
 
 impl ScreenerHost {
-    fn with_sources(fetch: Fetch, lookup: Lookup) -> Self {
+    fn with_sources(sources: Sources) -> Self {
         Self {
             inner: Arc::new(Mutex::new(Inner {
-                fetch,
-                lookup,
+                sources,
                 spot: Slot::default(),
                 perpetual: Slot::default(),
             })),
@@ -76,8 +74,7 @@ impl ScreenerHost {
 
     pub fn watch(&self, ctx: &egui::Context, want: Want) -> Snapshot {
         let mut inner = lock(&self.inner);
-        let fetch = Arc::clone(&inner.fetch);
-        let lookup = Arc::clone(&inner.lookup);
+        let sources = inner.sources.clone();
         let slot = match want.market {
             Market::Spot => &mut inner.spot,
             Market::Perpetual => &mut inner.perpetual,
@@ -90,13 +87,8 @@ impl ScreenerHost {
         );
         lock(&state).set_want(widest);
         if slot.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
-            let feed = ScreenerFeed::start(
-                Arc::clone(&state),
-                slot.lease.clone(),
-                ctx.into(),
-                fetch,
-                lookup,
-            );
+            let feed =
+                ScreenerFeed::start(Arc::clone(&state), slot.lease.clone(), ctx.into(), sources);
             slot.feed = Some(feed);
         }
         drop(inner);
@@ -154,7 +146,7 @@ mod tests {
 
     #[test]
     fn two_markets_are_watched_side_by_side() {
-        let host = ScreenerHost::with_sources(fake(), Arc::new(|_, _| Ok(None)));
+        let host = ScreenerHost::with_sources(screener::offline(fake()));
         let ctx = egui::Context::default();
         let spot = want(Market::Spot, Basis::Rolling24h, 50e6);
         let perpetual = want(Market::Perpetual, Basis::Rolling24h, 50e6);
@@ -168,7 +160,7 @@ mod tests {
 
     #[test]
     fn a_snapshot_of_another_market_is_not_shown() {
-        let host = ScreenerHost::with_sources(fake(), Arc::new(|_, _| Ok(None)));
+        let host = ScreenerHost::with_sources(screener::offline(fake()));
         let ctx = egui::Context::default();
         let perpetual = want(Market::Perpetual, Basis::Rolling24h, 50e6);
         wait_until("perpetuals never came", || {
@@ -179,6 +171,44 @@ mod tests {
         shows_its_own_rows(&first, Market::Spot);
         wait_until("spot never came", || {
             shows_its_own_rows(&host.watch(&ctx, spot), Market::Spot)
+        });
+    }
+
+    #[test]
+    fn spot_is_asked_only_while_a_panel_shows_it() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let spot_asked = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&spot_asked);
+        let inner = fake();
+        let fetch: Fetch = Arc::new(move |market| {
+            if market == Market::Spot {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }
+            inner(market)
+        });
+        let host = ScreenerHost::with_sources(screener::offline(fetch));
+        let ctx = egui::Context::default();
+        let perpetual = want(Market::Perpetual, Basis::UtcDay, 0.0);
+        wait_until("perpetuals never came", || {
+            shows_its_own_rows(&host.watch(&ctx, perpetual), Market::Perpetual)
+        });
+        assert_eq!(spot_asked.load(Ordering::SeqCst), 0, "never shown");
+        assert!(lock(&host.inner).spot.feed.is_none(), "no spot feed at all");
+
+        let spot = want(Market::Spot, Basis::UtcDay, 0.0);
+        wait_until("spot never came", || {
+            shows_its_own_rows(&host.watch(&ctx, spot), Market::Spot)
+        });
+        assert!(spot_asked.load(Ordering::SeqCst) > 0);
+
+        // The panel goes back to perpetuals: the spot feed ends once its lease lapses.
+        wait_until("the spot feed kept running", || {
+            host.watch(&ctx, perpetual);
+            lock(&host.inner)
+                .spot
+                .feed
+                .as_ref()
+                .is_some_and(|feed| !feed.is_running())
         });
     }
 
