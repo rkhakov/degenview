@@ -16,9 +16,10 @@ hidden columns are stored (below).
   and the volume floor together. The default follows Settings' daily-change choice
   (`model::watchlist::daily_change::active()`).
   - `Rolling24h`: Binance's 24 h ticker as it is: change against the price 24 hours ago.
-  - `UtcDay`: change against the previous UTC day's close; trades and volume since UTC midnight,
-    from today's daily candle (`DayStats`, read per pair, see below). Until a pair's day is read
-    its change, trades and volume show "—" and it sorts after every known figure.
+  - `UtcDay`: change against the previous UTC day's close; trades and volume since UTC midnight
+    (`DayStats`, see below). Until the previous close is read, today's open stands in for it: on
+    Binance a day opens within a tick of the previous close. Until a pair's day arrives its change,
+    trades and volume show "—" and it sorts after every known figure.
   - A pair with no usable basis shows "—", never a number made from zero.
 - **Highlight**: "Highlight from", default 5%, typed as `5`, `2.5` or `5%`. A change of at least
   that much either way (`stands_out`) is drawn semibold in the up or down colour on a faint wash of
@@ -45,10 +46,10 @@ hidden columns are stored (below).
 
 | Piece | File |
 | --- | --- |
-| `ScreenerTicker`: one pair's 24 h ticker; `DayCandle`: a daily candle with its quote volume and trades | `crates/market-core/src/screener.rs` |
-| The Binance requests: `Binance::screener_tickers(market)`, crypto USDT pairs only; `Binance::screener_days(symbol)`, a pair's two newest daily candles | `crates/market/src/binance/screener.rs` |
-| Rows under a `Basis` (`Row::new`), `DayStats` (`day_stats`), filtering (`parse_volume`), the highlight (`parse_threshold`, `stands_out`), sorting (`arrange`, `keep_order`); pure | `src/model/screener/mod.rs` (tests in `tests.rs`) |
-| The poll, the day lookups, backoff, the lease | `src/service/screener/mod.rs` (`ScreenerFeed`, `State`, `Snapshot`), on `service/stream` |
+| `ScreenerTicker`: one pair's 24 h ticker; `DayCandle`: a daily candle with its quote volume and trades; `ScreenerDay`: one pair's UTC day so far, as a bulk request or a socket reports it | `crates/market-core/src/screener.rs` |
+| The Binance requests: `Binance::screener_tickers(market)`, crypto USDT pairs only; `Binance::screener_days(symbol)`, a pair's two newest daily candles; `Binance::screener_trading_days(symbols)`, spot's UTC day of many pairs; `screener_day_socket`, `screener_day_subscription` and `parse_screener_day`, the daily-candle socket | `crates/market/src/binance/screener.rs` |
+| Rows under a `Basis` (`Row::new`), `DayStats` (`day_stats`, `tallied`, merged by `record`), filtering (`parse_volume`), the highlight (`parse_threshold`, `stands_out`), sorting (`arrange`, `keep_order`); pure | `src/model/screener/mod.rs` (tests in `tests.rs`) |
+| The poll, the references, the spot rounds, the perpetuals' socket, backoff, the lease | `src/service/screener/mod.rs` (`ScreenerFeed`, `Sources`, `State`, `Snapshot`), on `service/stream` |
 | Owning the feeds, merging what panels want, the per-frame snapshot | `src/host/screener/mod.rs` (`ScreenerHost`, one for the app, in `WindowEnv`) |
 | The panel: a pure view that returns `ScreenerAction`s | `src/ui/screener/mod.rs` (`show`, `ScreenerState`) |
 | The tab's side of it, docking, mapping actions onto `WatchlistAction` | `src/workspace/screener.rs`; the button is in `src/ui/workspace/toolbar.rs` |
@@ -76,16 +77,29 @@ hidden columns are stored (below).
   it to 5 s. The time before which the next poll may be made is kept in the feed's `State`, which
   outlives the threads: a panel closed and reopened, or a tab switched back to, waits out what is
   left of it instead of asking at once.
-- **UTC days.** While the basis is the UTC day, a second worker reads each pair's day, one klines
-  request per pair (two daily candles, `binance_day` over `Binance::screener_days`, never retried
-  by the transport). Its `DayStats` carry the reference (the previous UTC day's close through the
-  watchlist's `day_reference`, or the day's open for a pair listed today) and today's candle's
-  quote volume and trades.
-  - at most one lookup per 250 ms (4 a second: the worker's pause sleeps in 250 ms slices), and
-    only for pairs whose 24 h volume is at or above the floor (`days_due`): first those without a
-    day, busiest first; then those read a minute or more ago (`DAY_STATS_FRESH_MS`), oldest read
-    first, because the day's volume and trades grow. So under `UtcDay` they lag Binance by up to
-    a minute (more when many pairs pass the floor), where the 24 h figures lag by 5 s;
+- **UTC days.** While the basis is the UTC day, a pair's `DayStats` hold its day's figures (today's
+  open, quote volume and trades) and its reference. Both cover the pairs whose 24 h volume is at or
+  above the floor. The figures come in bulk:
+  - **spot**: one round of `ticker/tradingDay` every 30 s, 100 pairs to a request
+    (`tally_step`). Binance refuses a whole batch for one pair it no longer lists, which the
+    hourly pair list can still hold: the batch is halved until that pair stands alone and is left
+    out (about 15 requests). When both halves are refused, or on a failure of the network, a rate
+    limit or a ban, the round ends and backs off on the poll's ladders. A round goes out at once
+    when the basis turns to the UTC day, then every 30 s. A pair that has not traded yet today is
+    left out;
+  - **perpetuals**: the futures API has no calendar-day ticker, so one socket follows each pair's
+    daily candle (`<pair>@kline_1d` on `/market/stream`, subscribed 200 streams to a message, at
+    most 1,000 pairs; `stream_days`). What it brings is handed to the panel every 500 ms. Pairs
+    join it as they reach the floor and stay until it closes, so a pair hovering at the floor does
+    not subscribe and unsubscribe all day; it hangs up when the basis turns to 24 h. The transport
+    reconnects with its own backoff;
+  - figures of one day merge by trade count (`record`): the day's trades only grow, so the larger
+    count wins, whichever source came last.
+- **References.** A third worker reads each pair's previous UTC close, one klines request per pair
+  (two daily candles, `day_stats` over `Binance::screener_days`, never retried by the transport):
+  - once a day per pair: the close does not change, so a pair with today's reference is not asked
+    again (`references_due`, busiest first). Its candle's figures are merged too;
+  - at most one lookup per 250 ms (4 a second: the worker's pause sleeps in 250 ms slices);
   - none while the poll is failing, so a dead network is not hit twice;
   - a lookup that fails for the network's sake (a transport failure, a rate limit, a ban) backs
     off on the poll's ladders, and that backoff too is kept in the `State` across restarts;
@@ -96,6 +110,8 @@ hidden columns are stored (below).
   - `DayStats` carry their UTC day. At UTC midnight the days of the old day are dropped and the
     resting pairs are cleared, and a row shows "—" until its new day arrives: figures of another
     day are never used (`Row::new`).
+- **Only the market shown is asked.** Each market's feed starts when a panel draws it and ends 3 s
+  after none does, so spot costs nothing until a panel is switched to it.
 - The 24 h basis needs no lookups.
 - While the pointer is over the rows their order is kept between polls, so a table being read does
   not reshuffle (`keep_order`).
@@ -104,20 +120,23 @@ hidden columns are stored (below).
 
 - Binance's request weight: the all-symbols 24 h ticker costs **80** on spot and **40** on futures
   per poll. At one poll per 5 s that is 960 of the 6,000 spot weight a minute, and 480 of the
-  2,400 futures weight. Reference lookups (one klines request each, weight 2 on spot and up to 1
-  on futures for two candles) add up to 4 a second, and while every pair is read, about one per
-  pair a minute. The pair list (`exchangeInfo`, weight 20 on
+  2,400 futures weight. Under the UTC day a spot round costs 4 a pair, 200 a hundred pairs:
+  every spot pair twice a minute is about 1,600 more. The perpetuals' socket costs no weight; with
+  every perpetual above the floor it carries about 100 messages and 40 KB a second. Reference
+  lookups (one klines request each, weight 2 on spot and up to 1 on futures) go out at up to 4 a
+  second, once per pair a day. The pair list (`exchangeInfo`, weight 20 on
   spot and 1 on futures) is downloaded at most hourly while a panel is open.
 - `Retry-After` is not read. A 429, 418 or 403 instead moves the feed to the longer ladder
   (2, 5, 15, 30 minutes), any other failure to the 30/60/120/300 s one; see Backoff above. A ban
   Binance makes longer than 30 minutes is asked into every 30 minutes until it ends.
 - Only Binance, only crypto USDT pairs; no USDC perpetuals, no stocks, no other exchanges.
-- Binance's 24 h figures are a rolling window, not a calendar day: "UTC day" is read pair by pair
-  from daily candles, so it takes a while to fill after the panel opens or at midnight, and its
-  volume and trades are up to a minute old.
+- Binance's 24 h figures are a rolling window, not a calendar day. Under "UTC day" spot's volume
+  and trades are up to 30 s old; the perpetuals' are live. The change uses today's open until the
+  previous close is read, pair by pair, a tick away at most.
 
 ## Tests
 
-`cargo test --lib screener` runs the model, the feed (with fake fetch and lookup), the host and the
-view tests; `cargo test -p degenview-market screener` runs the Binance parser. None touches the
-network.
+`cargo test --lib screener` runs the model, the feed (with fake sources and a local socket), the
+host and the view tests; `cargo test -p degenview-market screener` runs the Binance parsers. None
+touches the network. `live_binance_screener_days_come_in_bulk` (ignored, in
+`service::wiring::live_tests`) asks Binance for a spot round and opens the perpetuals' socket.

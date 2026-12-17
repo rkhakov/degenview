@@ -1,7 +1,7 @@
 use crate::model::watchlist::daily_change::{DailyChange, day_of, day_reference};
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::screener::{DayCandle, ScreenerTicker};
+use degenview_market_core::screener::{DayCandle, ScreenerDay, ScreenerTicker};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -21,21 +21,41 @@ impl Basis {
     }
 }
 
+/// What is known of a pair's UTC day. Its figures come in bulk (a request for many pairs, or a
+/// socket); its reference comes once a day, pair by pair.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DayStats {
     pub day: i64,
     /// The previous UTC day's close, or today's open for a pair listed today.
-    pub reference: f64,
+    pub reference: Option<f64>,
+    /// Today's open. It stands in for the reference until that is read: on Binance a day opens
+    /// within a tick of the previous day's close.
+    pub open: f64,
     pub quote_volume: f64,
     pub trades: u64,
-    pub read_at_ms: i64,
 }
 
-pub const DAY_STATS_FRESH_MS: i64 = 60_000;
-
 impl DayStats {
-    pub fn is_stale(&self, now_ms: i64) -> bool {
-        now_ms - self.read_at_ms >= DAY_STATS_FRESH_MS
+    pub fn base(&self) -> f64 {
+        self.reference.unwrap_or(self.open)
+    }
+}
+
+/// The figures of one request may arrive after those of a socket that saw more of the day: the
+/// day's trades only grow, so the larger count wins. A reference, once read, stays for the day.
+pub fn record(days: &mut HashMap<String, DayStats>, symbol: String, stats: DayStats) {
+    match days.get_mut(&symbol) {
+        Some(held) if held.day > stats.day => {}
+        Some(held) if held.day == stats.day => {
+            let reference = stats.reference.or(held.reference);
+            if stats.trades >= held.trades {
+                *held = stats;
+            }
+            held.reference = reference;
+        }
+        _ => {
+            days.insert(symbol, stats);
+        }
     }
 }
 
@@ -46,11 +66,22 @@ pub fn day_stats(candles: &[DayCandle], now_ms: i64) -> Option<DayStats> {
     let today = candles.last()?;
     Some(DayStats {
         day: day_of(Grid::Utc, now_ms),
-        reference,
+        reference: Some(reference),
+        open: today.kline.open,
         quote_volume: today.quote_volume,
         trades: today.trades,
-        read_at_ms: now_ms,
     })
+}
+
+/// A day reported in bulk: its figures, without the reference.
+pub fn tallied(day: &ScreenerDay) -> DayStats {
+    DayStats {
+        day: day_of(Grid::Utc, day.open_time),
+        reference: None,
+        open: day.open,
+        quote_volume: day.quote_volume,
+        trades: day.trades,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,7 +109,7 @@ impl Row {
                 Some(ticker.trades),
             ),
             Basis::UtcDay => (
-                stats.map(|stats| stats.reference),
+                stats.map(DayStats::base),
                 stats.map(|stats| stats.quote_volume),
                 stats.map(|stats| stats.trades),
             ),

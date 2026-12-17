@@ -2125,3 +2125,42 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
         "TOTAL {total} is not within 1 % of the top 125's {top_125}"
     );
 }
+
+#[test]
+#[ignore = "needs the network"]
+fn live_binance_screener_days_come_in_bulk() {
+    use degenview_market_core::exchange::Market;
+    use std::collections::HashSet;
+    use std::sync::atomic::AtomicBool;
+
+    let binance = &venues().binance;
+    let mut spot = binance
+        .screener_tickers(Market::Spot)
+        .expect("spot tickers");
+    assert!(spot.len() > 100, "{}", spot.len());
+    spot.sort_by(|a, b| b.quote_volume.total_cmp(&a.quote_volume));
+    let symbols: Vec<String> = spot.iter().take(150).map(|t| t.symbol.clone()).collect();
+    let days = binance
+        .screener_trading_days(&symbols)
+        .expect("trading days");
+    assert!(days.len() >= 140, "two batches answer: {}", days.len());
+    let today = crate::clock::now_ms().div_euclid(86_400_000);
+    assert!(
+        days.iter()
+            .all(|day| day.open_time.div_euclid(86_400_000) == today && day.trades > 0),
+        "{days:?}"
+    );
+
+    let perpetual: Vec<String> = ["BTCUSDT.P", "ETHUSDT.P"].map(str::to_owned).to_vec();
+    let session = binance.screener_day_socket(Market::Perpetual, &perpetual);
+    let mut seen = HashSet::new();
+    crate::service::net::ws::run(&session, &AtomicBool::new(false), |text| {
+        if let Some(day) = binance.parse_screener_day(Market::Perpetual, text) {
+            assert_eq!(day.open_time.div_euclid(86_400_000), today);
+            assert!(day.quote_volume > 0.0 && day.trades > 0 && day.open > 0.0);
+            seen.insert(day.symbol);
+        }
+        seen.len() < perpetual.len()
+    });
+    assert_eq!(seen, perpetual.into_iter().collect());
+}
