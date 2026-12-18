@@ -214,8 +214,8 @@ impl AlertCoordinator {
 }
 
 impl DegenViewApp {
-    /// One turn of the alerts. The tab windows draw only when asked, so they repaint when what
-    /// they show from alerts changed.
+    /// One turn of the alerts. The windows draw only when asked, so they repaint when what they
+    /// show from alerts changed.
     pub(super) fn tick_alerts(&mut self, ctx: &egui::Context) {
         let tabs = &self.tabs;
         self.alerts.tick(
@@ -230,6 +230,9 @@ impl DegenViewApp {
                 })
             },
         );
+        self.alerts
+            .window
+            .follow(ctx, lock(&self.alerts.host).changes());
         // The banner is one for every window: shown, gone or dismissed in one, it is in all.
         let shown = (self.alerts.revision(), self.alerts.banner().up());
         if shown != self.alerts_shown {
