@@ -7,6 +7,10 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::emblem as marks;
 use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
+use std::time::Duration;
+
+/// How soon a picture still being decoded is looked at again.
+const DECODE_POLL: Duration = Duration::from_millis(50);
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
 /// shared icon cache resolves one. Crypto shares one lookup per base asset.
@@ -123,11 +127,25 @@ pub fn cached_logo(
         round_image(ui, rect, url, tint);
         return true;
     }
+    let wake = ui.ctx().into();
     match base {
-        Some(base) => icon::request_with_base(source, market, base),
-        None => icon::request(source, market),
+        Some(base) => icon::request_with_base(source, market, base, wake),
+        None => icon::request(source, market, wake),
     }
     false
+}
+
+/// Asks for the frame that shows the picture at `uri` once it is decoded, for a caller that draws
+/// it without egui's spinner (which asks for frames of its own). Its download wakes the windows
+/// that asked for it (`service::image::loader`); the decode after it runs on an egui_extras thread
+/// that wakes no particular window, so the picture is looked at again shortly instead.
+pub fn await_decode(ctx: &egui::Context, uri: &str) {
+    if matches!(
+        ctx.try_load_bytes(uri),
+        Ok(egui::load::BytesPoll::Ready { .. })
+    ) {
+        ctx.request_repaint_after(DECODE_POLL);
+    }
 }
 
 /// Whether artwork of `size` can stand in a market's circle. A company's wordmark, many times
@@ -212,6 +230,59 @@ pub fn source_badge(ui: &Ui, icon: Rect, source: DataSource) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A decoder still working on every picture.
+    struct Decoding;
+
+    impl egui::load::ImageLoader for Decoding {
+        fn id(&self) -> &str {
+            "decoding"
+        }
+
+        fn load(
+            &self,
+            _: &egui::Context,
+            _: &str,
+            _: egui::SizeHint,
+        ) -> egui::load::ImageLoadResult {
+            Ok(egui::load::ImagePoll::Pending { size: None })
+        }
+
+        fn forget(&self, _: &str) {}
+
+        fn forget_all(&self) {}
+
+        fn byte_size(&self) -> usize {
+            0
+        }
+    }
+
+    /// A prediction market's artwork, drawn without a spinner, is drawn again once decoded with
+    /// nothing else to draw its window: the decoder wakes no window of its own.
+    #[test]
+    fn artwork_being_decoded_asks_for_the_frame_that_shows_it() {
+        const URI: &str = "bytes://artwork.png";
+        let ctx = egui::Context::default();
+        ctx.add_image_loader(std::sync::Arc::new(Decoding));
+        ctx.include_bytes(URI, b"\x89PNG\r\n\x1a\n".to_vec());
+        let mut idle = false;
+        for _ in 0..10 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});
+            output.textures_delta.clear();
+            if output.viewport_output[&egui::ViewportId::ROOT].repaint_delay == Duration::MAX {
+                idle = true;
+                break;
+            }
+        }
+        assert!(idle, "settled");
+
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let rect = Rect::from_min_size(egui::Pos2::ZERO, Vec2::splat(24.0));
+            crate::ui::chart::picker_kit::artwork::prediction_icon(ui, rect, "WIN", Some(URI));
+        });
+        output.textures_delta.clear();
+        assert!(output.viewport_output[&egui::ViewportId::ROOT].repaint_delay <= DECODE_POLL);
+    }
 
     #[test]
     fn a_wordmark_is_left_to_the_stand_in() {

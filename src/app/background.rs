@@ -139,7 +139,7 @@ impl DegenViewApp {
                     .unwrap_or_default();
                 crate::ui::theme::apply(ctx, theme);
             }
-            ctx.request_repaint();
+            self.tabs.repaint_windows(ctx);
         }
     }
 }

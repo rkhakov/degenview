@@ -38,6 +38,12 @@ impl SharedDrawings {
 }
 
 impl ChartWorkspace {
+    /// Rises whenever the shared drawings this tab holds change, so the app can bring the other
+    /// tabs up to date.
+    pub fn shared_drawings_generation(&self) -> u64 {
+        self.shared.generation
+    }
+
     /// Puts on every chart the shared drawings it shows now. Cheap when nothing changed.
     pub fn follow_shared_drawings(&mut self) {
         if let Some(gone) = self.read_shared_drawings() {

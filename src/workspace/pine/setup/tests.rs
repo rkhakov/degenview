@@ -19,7 +19,7 @@ fn workspace() -> (ChartWorkspace, u64, egui::Context) {
     let ctx = egui::Context::default();
     let mut workspace = empty_workspace(11);
     let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-    let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+    let chart = workspace.add_chart_for(&btc).chart_id;
     (workspace, chart, ctx)
 }
 
@@ -43,7 +43,7 @@ fn scripts(workspace: &ChartWorkspace) -> &[PineInstance] {
 
 #[test]
 fn a_script_that_asks_goes_on_the_chart_only_when_everything_is_given() {
-    let (mut workspace, chart, ctx) = workspace();
+    let (mut workspace, chart, _) = workspace();
     let steps = workspace.history.steps();
     let id = add(&mut workspace, chart, ASKS);
     assert!(scripts(&workspace).is_empty());
@@ -67,7 +67,7 @@ fn a_script_that_asks_goes_on_the_chart_only_when_everything_is_given() {
     assert_eq!(applied.input_values()["level"], InputValue::Float(42.5));
     assert_eq!(workspace.history.steps(), steps + 1, "one step in all");
     assert_eq!(workspace.script_setups.asking_chart(), None);
-    workspace.undo(&ctx);
+    workspace.undo();
     assert!(scripts(&workspace).is_empty());
 }
 
@@ -177,9 +177,9 @@ fn reset_points_changes_the_script_once_and_giving_up_keeps_it() {
 /// "Reset points" is asked at once, though a script on another chart still waits for its clicks.
 #[test]
 fn a_reset_goes_ahead_of_a_script_waiting_on_another_chart() {
-    let (mut workspace, first, ctx) = workspace();
+    let (mut workspace, first, _) = workspace();
     let second = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"))
         .chart_id;
     let applied = workspace
         .insert_script(second, NewScript::new(None, "Script", ASKS))
@@ -276,7 +276,7 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
 
 #[test]
 fn a_setup_goes_with_its_chart_and_starts_over_on_another_market() {
-    let (mut workspace, chart, ctx) = workspace();
+    let (mut workspace, chart, _) = workspace();
     let id = workspace
         .insert_script(chart, NewScript::new(None, "Script", ASKS))
         .unwrap();
@@ -301,7 +301,7 @@ fn a_setup_goes_with_its_chart_and_starts_over_on_another_market() {
     assert_eq!(workspace.script_setups.asking_chart(), None);
 
     add(&mut workspace, chart, ASKS);
-    workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "XRPUSDT"), &ctx);
+    workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "XRPUSDT"));
     workspace.remove_chart(chart);
     assert!(workspace.script_setups.queue.is_empty());
 }

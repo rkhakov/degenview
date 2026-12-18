@@ -204,9 +204,18 @@ impl AlertCoordinator {
             }
         }
     }
+
+    /// Grows with every change the tab windows show from alerts, new rates for the sheets
+    /// included.
+    pub(super) fn revision(&self) -> u64 {
+        let host = self.host.lock().map_or(0, |host| host.changes());
+        host.wrapping_add(self.fx.received())
+    }
 }
 
 impl DegenViewApp {
+    /// One turn of the alerts. The tab windows draw only when asked, so they repaint when what
+    /// they show from alerts changed.
     pub(super) fn tick_alerts(&mut self, ctx: &egui::Context) {
         let tabs = &self.tabs;
         self.alerts.tick(
@@ -221,9 +230,10 @@ impl DegenViewApp {
                 })
             },
         );
-        // The banner is painted by the tab windows, which have nothing else to wake them: keep
-        // them drawing while it is up, so it appears, expires and is dismissed in all of them.
-        if !self.alerts.banner().is_empty() {
+        // The banner is one for every window: shown, gone or dismissed in one, it is in all.
+        let shown = (self.alerts.revision(), self.alerts.banner().up());
+        if shown != self.alerts_shown {
+            self.alerts_shown = shown;
             self.tabs.repaint_windows(ctx);
         }
     }

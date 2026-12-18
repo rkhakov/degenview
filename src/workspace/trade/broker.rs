@@ -275,7 +275,6 @@ mod tests {
     use degenview_brokers::{
         BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
     };
-    use eframe::egui;
 
     use super::*;
     use crate::host::broker::{BrokerHost, store_journal, test_support};
@@ -343,10 +342,9 @@ mod tests {
 
     /// A workspace with a broker's chart and another source's, trading at the broker.
     fn workspace(hub: &Arc<TradingHub>) -> ChartWorkspace {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Coinbase, "BTC-USD"), &ctx);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Coinbase, "BTC-USD"));
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         workspace.trade.venue = TradingVenue::Broker(ID);
         workspace.set_trading_hub(hub);
         workspace

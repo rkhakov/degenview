@@ -306,18 +306,37 @@ pub(super) struct TabState {
     /// The markets the tab strips asked quotes for last time (their keys), so the demand is only
     /// re-issued when a tab's focused chart changes.
     quote_keys: Vec<String>,
-    /// The quote book's revision the tab windows were last repainted for.
-    quote_revision: u64,
-    /// The title style's revision they were last repainted for.
-    title_revision: u64,
-    /// The broker host's revision they were last repainted for.
-    broker_revision: u64,
-    /// The interface language's revision they were last repainted for.
-    language_revision: u64,
-    /// The chart time zone's revision they were last repainted for.
-    timezone_revision: u64,
-    /// The same for how the charts write dates and times.
-    moment_revision: u64,
+    /// What the tab windows were last repainted for.
+    shown: Shown,
+}
+
+/// What the tab windows draw that changes in the root window's frame or on other threads: each
+/// window repaints on its own schedule, and one with nothing animating would show the old.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Shown {
+    /// The coordinator asks the root window for a frame when quotes move.
+    quotes: u64,
+    /// The title style, from Settings or another window.
+    titles: u64,
+    app: AppRevisions,
+    /// The user's own series, written by their sources' threads.
+    custom_data: u64,
+    /// Every word in every window.
+    language: u64,
+    timezone: u64,
+    /// How the charts write dates and times.
+    moments: u64,
+}
+
+/// The revisions of what the app holds that the tab windows draw.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(super) struct AppRevisions {
+    /// A broker's orders and balances, which change on their own threads.
+    pub(super) broker: u64,
+    /// Paper accounts, filled in any window or over MCP.
+    pub(super) paper: u64,
+    /// The editors' themes and fonts.
+    pub(super) editor_themes: u64,
 }
 
 impl TabState {
@@ -350,12 +369,7 @@ impl TabState {
             link_hub: LinkHub::default(),
             link_revision: 0,
             quote_keys: Vec::new(),
-            quote_revision: 0,
-            title_revision: 0,
-            broker_revision: 0,
-            language_revision: 0,
-            timezone_revision: 0,
-            moment_revision: 0,
+            shown: Shown::default(),
         }
     }
 
@@ -499,13 +513,14 @@ impl TabState {
     /// when any quote moved. One owner asks for all of them, however many tabs and windows
     /// there are: the coordinator merges demand by market, so a market a sidebar, an alert or a
     /// portfolio card already follows costs nothing more. Unlike a sidebar's lease it does not
-    /// lapse, so a tab in the background keeps its price. `broker_revision` is the broker host's.
+    /// lapse, so a tab in the background keeps its price. `app` is what the app holds that the
+    /// windows draw, which repaints them too.
     pub(super) fn tick_quotes(
         &mut self,
         ctx: &egui::Context,
         quote_book: &WatchlistQuoteBook,
         quote_coordinator: &WatchlistQuoteCoordinator,
-        broker_revision: u64,
+        app: AppRevisions,
     ) {
         let mut wanted: Vec<InstrumentId> = Vec::new();
         for slot in &self.slots {
@@ -530,30 +545,17 @@ impl TabState {
             }
             self.quote_keys = keys;
         }
-        // The coordinator asks the root window for a frame when quotes move; the tab windows are
-        // their own viewports and need asking.
-        // The same for a new title style from Settings or another window: each window repaints
-        // on its own schedule, and one with nothing animating would show the old titles.
-        // A broker's orders and balances change on their own threads; every window shows them.
-        // A new language is every word in every window.
-        let revision = quote_book.revision();
-        let style_revision = self.shared.titles.revision();
-        let language_revision = crate::i18n::revision();
-        let timezone_revision = crate::model::timezone::revision();
-        let moment_revision = crate::model::chart::moment_format::revision();
-        if revision != self.quote_revision
-            || style_revision != self.title_revision
-            || broker_revision != self.broker_revision
-            || language_revision != self.language_revision
-            || timezone_revision != self.timezone_revision
-            || moment_revision != self.moment_revision
-        {
-            self.quote_revision = revision;
-            self.title_revision = style_revision;
-            self.broker_revision = broker_revision;
-            self.language_revision = language_revision;
-            self.timezone_revision = timezone_revision;
-            self.moment_revision = moment_revision;
+        let shown = Shown {
+            quotes: quote_book.revision(),
+            titles: self.shared.titles.revision(),
+            app,
+            custom_data: crate::service::custom::changes::revision(),
+            language: crate::i18n::revision(),
+            timezone: crate::model::timezone::revision(),
+            moments: crate::model::chart::moment_format::revision(),
+        };
+        if shown != self.shown {
+            self.shown = shown;
             self.repaint_windows(ctx);
         }
     }
@@ -649,16 +651,11 @@ impl DegenViewApp {
         });
     }
 
-    pub(super) fn add_watchlist_tab(&mut self, item: WatchlistInstrument, ctx: &egui::Context) {
-        self.add_market_tab(item, None, ctx)
+    pub(super) fn add_watchlist_tab(&mut self, item: WatchlistInstrument) {
+        self.add_market_tab(item, None)
     }
 
-    pub(super) fn open_alert_chart(
-        &mut self,
-        symbol_key: &str,
-        timeframe: &str,
-        ctx: &egui::Context,
-    ) {
+    pub(super) fn open_alert_chart(&mut self, symbol_key: &str, timeframe: &str) {
         let (key, session) = crate::model::chart::session_choice::split(symbol_key);
         if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(
             key,
@@ -667,7 +664,7 @@ impl DegenViewApp {
         {
             let item =
                 WatchlistInstrument::from_market(source, &source.display_symbol(&symbol), &symbol);
-            self.add_market_tab(item, Some((timeframe, session)), ctx);
+            self.add_market_tab(item, Some((timeframe, session)));
         }
     }
 
@@ -678,7 +675,6 @@ impl DegenViewApp {
             Timeframe,
             degenview_market_core::market::session::SessionMode,
         )>,
-        ctx: &egui::Context,
     ) {
         let id = self.tabs.allocate_id();
         let mut workspace = ChartWorkspace::new_for_watchlist(
@@ -688,12 +684,11 @@ impl DegenViewApp {
             self.quote_book.clone(),
             self.quote_coordinator.clone(),
             self.store.clone(),
-            ctx,
         );
         if let Some((timeframe, session)) = context {
-            workspace.set_timeframe_for_mcp(timeframe, ctx);
+            workspace.set_timeframe_for_mcp(timeframe);
             if let Some(target) = workspace.focused_pine_target() {
-                let _ = workspace.set_session(target.on.chart_id, session, ctx);
+                let _ = workspace.set_session(target.on.chart_id, session);
             }
         }
         self.tabs

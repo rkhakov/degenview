@@ -338,7 +338,7 @@ pub fn cached_logo_image(ctx: &egui::Context, symbol: &str, source: DataSource) 
         return Some(Logo::Emblem { emblem, flags });
     }
     let Some(url) = icon::get_url(source, symbol) else {
-        icon::request_with_base(source, symbol, &source.base_asset(symbol));
+        icon::request_with_base(source, symbol, &source.base_asset(symbol), ctx.into());
         return None;
     };
     load(&url)

@@ -48,9 +48,8 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         session: SessionMode,
-        ctx: &egui::Context,
     ) -> Option<WorkspaceAction> {
-        self.set_session_with(chart_id, session, ctx, || alpaca_credentials().is_some())
+        self.set_session_with(chart_id, session, || alpaca_credentials().is_some())
     }
 
     /// [`Self::set_session`], with whether Alpaca can be asked given by the caller: reading it
@@ -59,7 +58,6 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         session: SessionMode,
-        ctx: &egui::Context,
         alpaca_ready: impl FnOnce() -> bool,
     ) -> Option<WorkspaceAction> {
         let chart = self
@@ -73,7 +71,7 @@ impl ChartWorkspace {
             }
             let mut item = self.favorite_item(chart);
             item.instrument = InstrumentId::new(source, &symbol);
-            self.replace_market_showing(chart_id, &item, session, ctx);
+            self.replace_market_showing(chart_id, &item, session);
             return None;
         }
         // The bars are other bars, so the view, the rulers, the replay's position and the history
@@ -87,7 +85,7 @@ impl ChartWorkspace {
         chart.last_paper_quote = None;
         chart.drop_rulers();
         let timeframe = chart.timeframe_in(shared);
-        chart.reload(timeframe, ctx);
+        chart.reload(timeframe, &self.wake);
         self.replay.rebase_on_new_bars(Some(chart_id));
         self.forget_views(Some(chart_id));
         self.link_state.series_changed();
@@ -96,10 +94,7 @@ impl ChartWorkspace {
 
     /// Applies the sessions picked on the charts since the last frame. The chart picked on is the
     /// focused one from then on, as after any click on it.
-    pub(in crate::workspace) fn apply_session_requests(
-        &mut self,
-        ctx: &egui::Context,
-    ) -> Vec<WorkspaceAction> {
+    pub(in crate::workspace) fn apply_session_requests(&mut self) -> Vec<WorkspaceAction> {
         let picks: Vec<(u64, SessionMode)> = self
             .charts
             .iter_mut()
@@ -107,7 +102,7 @@ impl ChartWorkspace {
             .collect();
         let mut actions = Vec::new();
         for (chart_id, session) in picks {
-            actions.extend(self.set_session(chart_id, session, ctx));
+            actions.extend(self.set_session(chart_id, session));
             self.focused = Some(chart_id);
         }
         actions
@@ -120,53 +115,50 @@ mod tests {
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market_core::{DataSource, InstrumentId};
 
-    fn rig(ctx: &egui::Context, source: DataSource, symbol: &str) -> (ChartWorkspace, u64) {
+    fn rig(source: DataSource, symbol: &str) -> (ChartWorkspace, u64) {
         let mut workspace = empty_workspace(1);
         let id = workspace
-            .add_chart_for(&InstrumentId::new(source, symbol), ctx)
+            .add_chart_for(&InstrumentId::new(source, symbol))
             .chart_id;
-        workspace.reload_for_timeframe(Timeframe::HOUR_1, ctx);
+        workspace.reload_for_timeframe(Timeframe::HOUR_1);
         (workspace, id)
     }
 
     #[test]
     fn a_chosen_session_loads_its_own_bars_and_is_saved_with_the_chart() {
-        let ctx = egui::Context::default();
-        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "AAPL");
+        let (mut workspace, id) = rig(DataSource::Yahoo, "AAPL");
         workspace.charts[0].candles = vec![candle(0, 1.0)];
         assert_eq!(workspace.charts[0].grid(), Grid::UsEquities);
 
-        workspace.set_session(id, SessionMode::Extended, &ctx);
+        workspace.set_session(id, SessionMode::Extended);
 
         let chart = &workspace.charts[0];
         assert!(chart.candles.is_empty(), "the regular bars are not these");
         assert_eq!(chart.grid(), Grid::UsExtended);
         assert_eq!(chart.chart.session(), SessionMode::Extended);
         assert_eq!(chart.persisted().session, SessionMode::Extended);
-        let restored = Chart::restored(chart.persisted(), Timeframe::HOUR_1, &ctx);
+        let restored = Chart::restored(chart.persisted(), Timeframe::HOUR_1, &Default::default());
         assert_eq!(restored.grid(), Grid::UsExtended);
     }
 
     #[test]
     fn a_daily_chart_shows_the_regular_session_and_keeps_the_choice() {
-        let ctx = egui::Context::default();
-        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "AAPL");
-        workspace.set_session(id, SessionMode::Extended, &ctx);
+        let (mut workspace, id) = rig(DataSource::Yahoo, "AAPL");
+        workspace.set_session(id, SessionMode::Extended);
 
-        workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+        workspace.pick_timeframe(Timeframe::DAY_1);
         let shared = workspace.shared_timeframe;
         assert_eq!(workspace.charts[0].chart.session(), SessionMode::Regular);
         assert!(workspace.charts[0].sessions_offered(shared).is_empty());
 
-        workspace.pick_timeframe(Timeframe::HOUR_1, &ctx);
+        workspace.pick_timeframe(Timeframe::HOUR_1);
         assert_eq!(workspace.charts[0].chart.session(), SessionMode::Extended);
     }
 
     #[test]
     fn a_market_without_other_hours_offers_none() {
-        let ctx = egui::Context::default();
-        let (mut workspace, id) = rig(&ctx, DataSource::Binance, "BTCUSDT");
-        workspace.set_session(id, SessionMode::Extended, &ctx);
+        let (mut workspace, id) = rig(DataSource::Binance, "BTCUSDT");
+        workspace.set_session(id, SessionMode::Extended);
         let shared = workspace.shared_timeframe;
         assert!(workspace.charts[0].sessions_offered(shared).is_empty());
         assert_eq!(workspace.charts[0].grid(), Grid::Utc);
@@ -174,13 +166,12 @@ mod tests {
 
     #[test]
     fn hours_the_provider_lacks_move_the_chart_to_alpaca_and_undo_puts_both_back() {
-        let ctx = egui::Context::default();
-        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "BRK-B");
-        workspace.set_session(id, SessionMode::Extended, &ctx);
+        let (mut workspace, id) = rig(DataSource::Yahoo, "BRK-B");
+        workspace.set_session(id, SessionMode::Extended);
         let shared = workspace.shared_timeframe;
         assert_eq!(workspace.charts[0].sessions_offered(shared).len(), 4);
 
-        let action = workspace.set_session_with(id, SessionMode::Hours24, &ctx, || true);
+        let action = workspace.set_session_with(id, SessionMode::Hours24, || true);
 
         assert!(action.is_none());
         let chart = &workspace.charts[0];
@@ -190,7 +181,7 @@ mod tests {
         );
         assert_eq!(chart.chart.session(), SessionMode::Hours24);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         let chart = &workspace.charts[0];
         assert_eq!(
             (chart.source, chart.symbol.as_str()),
@@ -201,10 +192,9 @@ mod tests {
 
     #[test]
     fn without_an_alpaca_key_the_night_asks_for_one_and_leaves_the_chart() {
-        let ctx = egui::Context::default();
-        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "AAPL");
+        let (mut workspace, id) = rig(DataSource::Yahoo, "AAPL");
 
-        let action = workspace.set_session_with(id, SessionMode::Hours23, &ctx, || false);
+        let action = workspace.set_session_with(id, SessionMode::Hours23, || false);
 
         assert!(matches!(action, Some(WorkspaceAction::OpenAlpacaSettings)));
         let chart = &workspace.charts[0];

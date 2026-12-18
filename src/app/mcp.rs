@@ -288,14 +288,18 @@ impl McpState {
         Some(taken)
     }
 
-    /// Questions nobody answered run out; returns the ones raised since the last frame.
-    fn take_fresh_questions(&self) -> Vec<crate::mcp::confirm::PendingView> {
+    /// Questions nobody answered run out; returns the ones raised since the last frame, and
+    /// whether the questions the windows show changed.
+    fn take_fresh_questions(&self) -> (Vec<crate::mcp::confirm::PendingView>, bool) {
+        let now = Instant::now();
         match self.questions.0.lock() {
             Ok(mut confirmations) => {
-                confirmations.tick(Instant::now());
-                confirmations.take_fresh()
+                let before = confirmations.pending(now).len();
+                confirmations.tick(now);
+                let ended = confirmations.pending(now).len() != before;
+                (confirmations.take_fresh(), ended)
             }
-            Err(_) => Vec::new(),
+            Err(_) => (Vec::new(), false),
         }
     }
 
@@ -334,6 +338,10 @@ impl DegenViewApp {
         if requests.len() == REQUESTS_PER_FRAME {
             ctx.request_repaint();
         }
+        // The tab windows draw only when asked; what the requests changed shows in them.
+        if !requests.is_empty() {
+            self.tabs.repaint_windows(ctx);
+        }
         for request in requests {
             let client_id = request.client_id.clone();
             request.run(&shared, |command, origin| {
@@ -341,9 +349,11 @@ impl DegenViewApp {
             });
         }
         // Questions nobody answered run out, and a new one is announced where the user can see it.
-        let fresh = self.mcp.take_fresh_questions();
+        let (fresh, ended) = self.mcp.take_fresh_questions();
         if !fresh.is_empty() {
             self.announce_questions(ctx, &fresh);
+        } else if ended {
+            self.tabs.repaint_windows(ctx);
         }
     }
 
@@ -444,7 +454,7 @@ impl DegenViewApp {
         command: McpCommand,
     ) -> Result<McpReply, McpError> {
         match command {
-            McpCommand::Chart(command) => mcp::chart::run(command, &self.tabs, ctx),
+            McpCommand::Chart(command) => mcp::chart::run(command, &self.tabs),
             McpCommand::Alert(command) => mcp::alert::run(command, &self.alert_access(), ctx),
             McpCommand::Pine(command) => {
                 mcp::pine::run(command, &self.tabs, &self.store, &self.pine_host, shared)

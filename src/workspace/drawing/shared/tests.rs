@@ -42,7 +42,7 @@ fn draw(workspace: &mut ChartWorkspace, chart: u64, left: i64) -> u64 {
 
 /// A second chart of the same market in the same tab.
 fn another_chart(workspace: &mut ChartWorkspace) -> u64 {
-    workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &egui::Context::default());
+    workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance);
     workspace.follow_shared_drawings();
     workspace.charts.last().expect("just added").id
 }
@@ -56,7 +56,6 @@ fn restart(workspace: &ChartWorkspace) -> ChartWorkspace {
         workspace.quote_book.clone(),
         workspace.quote_coordinator.clone(),
         workspace.store.clone(),
-        &egui::Context::default(),
     )
 }
 
@@ -81,20 +80,19 @@ fn a_global_drawing_shows_on_every_chart_of_its_market_and_no_other() {
     let own = workspace.persisted().charts[0].drawings.count();
     assert_eq!(own, 1, "the chart's own list does not hold it");
 
-    let ctx = egui::Context::default();
     let other = crate::model::watchlist::WatchlistInstrument::from_market(
         DataSource::Binance,
         "ETHUSDT",
         "ETHUSDT",
     );
-    workspace.switch_chart(second, &other, &ctx);
+    workspace.switch_chart(second, &other);
     assert!(ids(&workspace, second).is_empty(), "another market");
     let back = crate::model::watchlist::WatchlistInstrument::from_market(
         DataSource::Binance,
         "BTCUSDT",
         "BTCUSDT",
     );
-    workspace.switch_chart(second, &back, &ctx);
+    workspace.switch_chart(second, &back);
     assert_eq!(ids(&workspace, second), [drawn]);
 }
 
@@ -123,19 +121,18 @@ fn an_edit_or_removal_on_one_chart_reaches_the_others() {
 
 #[test]
 fn undo_takes_a_shared_edit_back_everywhere() {
-    let ctx = egui::Context::default();
     let (mut workspace, chart) = sharing(Reach::Global, &[]);
     let second = another_chart(&mut workspace);
     let drawn = draw(&mut workspace, chart, 300);
     workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(drawn)]);
 
-    workspace.undo(&ctx);
+    workspace.undo();
     assert_eq!(ids(&workspace, second), [drawn]);
     assert_eq!(stored(&workspace)[0].scope, Scope::Global);
 
-    workspace.undo(&ctx);
+    workspace.undo();
     assert!(ids(&workspace, second).is_empty());
-    workspace.redo(&ctx);
+    workspace.redo();
     assert_eq!(ids(&workspace, second), [drawn]);
 }
 
@@ -204,7 +201,7 @@ fn undoing_a_send_to_back_restores_the_order_on_every_chart() {
         }],
     );
     assert_eq!(ids(&workspace, second), [last, first, own]);
-    workspace.undo(&egui::Context::default());
+    workspace.undo();
 
     assert_eq!(ids(&workspace, second), [first, own, last]);
 }
@@ -300,7 +297,6 @@ fn a_drawing_shared_in_a_layout_stays_in_it() {
         workspace.quote_book.clone(),
         workspace.quote_coordinator.clone(),
         workspace.store.clone(),
-        &egui::Context::default(),
     );
     other.follow_shared_drawings();
     assert!(ids(&other, chart).is_empty());
@@ -426,7 +422,7 @@ fn an_undo_after_the_first_save_restores_into_that_layout() {
     assert!(workspace.save_named("One".to_owned(), None));
     let one = workspace.layout.active_view_id().unwrap();
 
-    workspace.undo(&egui::Context::default());
+    workspace.undo();
 
     assert_eq!(stored(&workspace)[0].scope, Scope::Layout(one));
     assert_eq!(ids(&workspace, chart), [drawn]);
@@ -475,7 +471,7 @@ fn sharing_a_drawing_and_taking_it_back_moves_it_and_undoes() {
     assert!(stored(&workspace).is_empty());
     assert!(ids(&workspace, chart)[0] < FIRST_ID);
 
-    workspace.undo(&egui::Context::default());
+    workspace.undo();
     assert_eq!(ids(&workspace, chart), [shared]);
     assert_eq!(ids(&workspace, second), [shared]);
     assert_eq!(reaches(&workspace, chart), [Some(Reach::Global)]);
@@ -542,7 +538,6 @@ fn a_drawing_shared_within_an_unnamed_tab_is_unsaved_until_the_first_save() {
 
 #[test]
 fn a_shared_drawing_over_the_charts_own_leaves_the_layout_clean() {
-    let ctx = egui::Context::default();
     for reach in [Reach::Layout, Reach::Global] {
         let (mut workspace, chart) = sharing(reach, &[1, 2]);
         assert!(workspace.save_named("Nico".to_owned(), None));
@@ -560,7 +555,7 @@ fn a_shared_drawing_over_the_charts_own_leaves_the_layout_clean() {
         assert!(!workspace.is_dirty(), "{reach:?}: moved");
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(drawn)]);
         assert!(!workspace.is_dirty(), "{reach:?}: removed");
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(!workspace.is_dirty(), "{reach:?}: brought back");
 
         workspace.apply_drawing_commands(

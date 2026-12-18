@@ -8,7 +8,6 @@ use crate::model::IndicatorConfig;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::undo::Snapshot;
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui;
 
 impl Chart {
     /// Whether the chart takes part in linked symbols.
@@ -39,11 +38,7 @@ impl ChartWorkspace {
     /// With symbols linked, puts the market of `leader` on every other chart that takes part, and
     /// starts them loading. The focus stays where it is. Returns what each chart that changed held
     /// before, for an undo step.
-    pub(in crate::workspace) fn follow_symbol(
-        &mut self,
-        leader: u64,
-        ctx: &egui::Context,
-    ) -> Vec<(u64, Snapshot)> {
+    pub(in crate::workspace) fn follow_symbol(&mut self, leader: u64) -> Vec<(u64, Snapshot)> {
         if !self.sync.symbol {
             return Vec::new();
         }
@@ -64,7 +59,7 @@ impl ChartWorkspace {
             chart.take_market(market.clone());
         }
         for (chart_id, _) in &before {
-            self.reload_market(*chart_id, ctx);
+            self.reload_market(*chart_id);
         }
         before
     }
@@ -89,11 +84,11 @@ impl ChartWorkspace {
 
     /// Linking the symbols puts every chart on the focused one's market at once, so that the
     /// switch never says something the charts do not show: one undo step.
-    pub(in crate::workspace) fn link_symbols(&mut self, ctx: &egui::Context) {
+    pub(in crate::workspace) fn link_symbols(&mut self) {
         let Some(leader) = self.symbol_leader() else {
             return;
         };
-        let followed = self.follow_symbol(leader, ctx);
+        let followed = self.follow_symbol(leader);
         self.history.record_change(leader, followed);
     }
 }
@@ -123,12 +118,12 @@ mod tests {
             .collect()
     }
 
-    fn link(workspace: &mut ChartWorkspace, ctx: &egui::Context) {
+    fn link(workspace: &mut ChartWorkspace) {
         let linked = ChartSyncSettings {
             symbol: true,
             ..workspace.sync
         };
-        workspace.set_sync(linked, ctx);
+        workspace.set_sync(linked);
     }
 
     /// Three market charts and the ids of their first two, the second focused.
@@ -143,11 +138,10 @@ mod tests {
 
     #[test]
     fn linking_symbols_puts_every_chart_on_the_focused_market_in_one_step() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, second) = tab();
         workspace.add_card(PortfolioCard::new(CardKind::Value, None));
         workspace.focused = Some(second);
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
 
         assert_eq!(symbols(&workspace), ["ETHUSDT"; 3]);
         assert_eq!(workspace.focused, Some(second));
@@ -158,7 +152,7 @@ mod tests {
                 .is_some_and(|chart| chart.card.is_some())
         );
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
         assert_eq!(drawing_ids(&workspace, first), [1]);
         assert_eq!(workspace.focused, Some(second), "a follower takes no focus");
@@ -167,29 +161,27 @@ mod tests {
 
     #[test]
     fn a_pick_on_one_chart_is_followed_and_taken_back_together() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, _) = tab();
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         let steps = workspace.history.steps();
 
-        assert!(workspace.replace_chart_market(first, &row("XRPUSDT"), None, &ctx));
+        assert!(workspace.replace_chart_market(first, &row("XRPUSDT"), None));
         assert_eq!(symbols(&workspace), ["XRPUSDT"; 3]);
         assert_eq!(workspace.history.steps(), steps + 1);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(symbols(&workspace), ["ETHUSDT"; 3]);
-        workspace.redo(&ctx);
+        workspace.redo();
         assert_eq!(symbols(&workspace), ["XRPUSDT"; 3]);
     }
 
     #[test]
     fn removing_a_chart_leaves_the_others_their_step() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, second) = tab();
-        link(&mut workspace, &ctx);
-        workspace.replace_chart_market(second, &row("XRPUSDT"), None, &ctx);
+        link(&mut workspace);
+        workspace.replace_chart_market(second, &row("XRPUSDT"), None);
         workspace.remove_chart(second);
-        workspace.undo(&ctx);
+        workspace.undo();
 
         assert_eq!(symbols(&workspace), ["ETHUSDT"; 2]);
         assert_eq!(workspace.charts[0].id, first);
@@ -197,9 +189,8 @@ mod tests {
 
     #[test]
     fn a_chart_added_keeps_the_market_it_was_added_with() {
-        let ctx = egui::Context::default();
         let (mut workspace, ..) = tab();
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
 
         assert_eq!(
@@ -210,36 +201,33 @@ mod tests {
 
     #[test]
     fn a_gauge_neither_leads_nor_follows() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, _) = tab();
         workspace.charts[0].source = DataSource::CoinMarketCap;
         workspace.focused = Some(first);
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
 
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "ETHUSDT"]);
     }
 
     #[test]
     fn a_watchlist_row_moves_the_whole_tab_even_where_one_chart_shows_it() {
-        let ctx = egui::Context::default();
         let (mut workspace, ..) = tab();
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
         workspace.focused = Some(workspace.charts[0].id);
-        workspace.open_watchlist_instrument(&row("XRPUSDT"), &ctx);
+        workspace.open_watchlist_instrument(&row("XRPUSDT"));
 
         assert_eq!(symbols(&workspace), ["XRPUSDT"; 4]);
     }
 
     #[test]
     fn a_watchlist_row_never_overwrites_a_focused_gauge() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, _) = tab();
         workspace.charts[0].source = DataSource::CoinMarketCap;
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         workspace.focused = Some(first);
-        workspace.open_watchlist_instrument(&row("ETHUSDT"), &ctx);
-        workspace.open_watchlist_instrument(&row("XRPUSDT"), &ctx);
+        workspace.open_watchlist_instrument(&row("ETHUSDT"));
+        workspace.open_watchlist_instrument(&row("XRPUSDT"));
 
         assert_eq!(workspace.charts[0].source, DataSource::CoinMarketCap);
         assert_eq!(symbols(&workspace), ["BTCUSDT", "XRPUSDT", "XRPUSDT"]);
@@ -247,13 +235,12 @@ mod tests {
 
     #[test]
     fn a_gauges_own_row_leaves_the_linked_charts_alone() {
-        let ctx = egui::Context::default();
         let (mut workspace, first, _) = tab();
         workspace.charts[0].source = DataSource::CoinMarketCap;
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         let gauge = workspace.favorite_item(&workspace.charts[0]);
         workspace.focused = Some(first);
-        workspace.open_watchlist_instrument(&gauge, &ctx);
+        workspace.open_watchlist_instrument(&gauge);
 
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "ETHUSDT"]);
         assert_eq!(workspace.focused, Some(first));
@@ -264,7 +251,7 @@ mod tests {
         let ctx = egui::Context::default();
         let (mut workspace, first, _) = tab();
         workspace.charts[0].source = DataSource::CoinMarketCap;
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         workspace.focused = Some(first);
         workspace.set_link(Some(LinkColor::Orange));
         let signal = LinkSignal::Market(Box::new(row("XRPUSDT")));
@@ -287,7 +274,7 @@ mod tests {
             .chart
             .add_pine_instance(None, "Added while loading", "plot(close)");
         refuse(&mut workspace, second);
-        workspace.tick_link_probation(&ctx);
+        workspace.tick_link_probation();
 
         let index = workspace.chart_index(second).unwrap();
         assert_eq!(workspace.charts[index].symbol, "ETHUSDT");
@@ -308,7 +295,7 @@ mod tests {
             .chart
             .add_pine_instance(None, "Added while loading", "plot(close)");
         refuse(&mut workspace, second);
-        workspace.tick_link_probation(&ctx);
+        workspace.tick_link_probation();
 
         let index = workspace.chart_index(second).unwrap();
         assert_eq!(workspace.charts[index].source, DataSource::Polymarket);
@@ -319,7 +306,7 @@ mod tests {
     fn a_delivery_of_the_market_shown_brings_the_linked_charts_along() {
         let ctx = egui::Context::default();
         let (mut workspace, ..) = tab();
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
         workspace.focused = Some(workspace.charts[0].id);
         workspace.set_link(Some(LinkColor::Orange));
@@ -332,12 +319,11 @@ mod tests {
 
     #[test]
     fn a_watchlist_row_never_overwrites_a_focused_card() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let card = PortfolioCard::new(CardKind::Value, None);
         let card_id = workspace.add_card(card).chart_id;
-        workspace.open_watchlist_instrument(&row("ETHUSDT"), &ctx);
+        workspace.open_watchlist_instrument(&row("ETHUSDT"));
 
         let kept = workspace.charts.iter().find(|chart| chart.id == card_id);
         assert_eq!(kept.map(|chart| chart.symbol.clone()), Some(card.key()));
@@ -364,7 +350,7 @@ mod tests {
         assert!(workspace.apply_link(1, &signal, &ctx));
         workspace.remove_chart(second);
         refuse(&mut workspace, first);
-        workspace.tick_link_probation(&ctx);
+        workspace.tick_link_probation();
 
         assert_eq!(symbols(&workspace), ["BTCUSDT", "SOLUSDT"]);
     }
@@ -373,16 +359,16 @@ mod tests {
     fn a_linked_symbol_that_will_not_load_gives_every_chart_its_own_back() {
         let ctx = egui::Context::default();
         let (mut workspace, first, second) = tab();
-        link(&mut workspace, &ctx);
+        link(&mut workspace);
         // Apart again, so each chart has a market of its own to get back.
-        workspace.undo(&ctx);
+        workspace.undo();
         workspace.set_link(Some(LinkColor::Orange));
         let signal = LinkSignal::Market(Box::new(row("NOPEUSDT")));
         assert!(workspace.apply_link(1, &signal, &ctx));
         assert_eq!(symbols(&workspace), ["NOPEUSDT"; 3]);
 
         refuse(&mut workspace, second);
-        workspace.tick_link_probation(&ctx);
+        workspace.tick_link_probation();
 
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
         assert_eq!(drawing_ids(&workspace, first), [1]);

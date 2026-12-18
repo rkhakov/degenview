@@ -11,6 +11,7 @@ mod worker;
 use super::SeriesHold;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
+use crate::service::notify::Notify;
 use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
@@ -22,7 +23,7 @@ use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -464,15 +465,19 @@ impl ChartRuns {
             return Vec::new();
         }
         let now_ms = crate::clock::now_ms();
+        let market_ms = chart.series.symbol.market_time_ms(now_ms);
         let bars = self.handed_bars(chart.bars);
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(
-                chart.bars,
-                chart.series.symbol.market_time_ms(now_ms),
-            ),
+            last_is_closed: last_candle_is_closed(chart.bars, market_ms),
         };
+        if let Some(open) = chart.bars.last().filter(|bar| bar.close_time > market_ms) {
+            // The scripts run again over the bar as closed when it closes, new data or none.
+            let left = (open.close_time - market_ms).unsigned_abs();
+            repaint.request_repaint_after(Duration::from_millis(left));
+        }
+        let mut wake = None;
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
             .iter()
@@ -489,7 +494,7 @@ impl ChartRuns {
                     && !run.held_series.restated()
             });
             if !configured {
-                self.start(repaint, chart, instance);
+                self.start(chart, instance);
             }
             let Some(run) = self.runs.get_mut(&instance.id) else {
                 continue;
@@ -539,18 +544,20 @@ impl ChartRuns {
                 run.generation = run.generation.wrapping_add(1);
                 run.requested = Some(revision);
                 run.requested_bars = Arc::clone(&bars);
+                let wake: &Notify = wake.get_or_insert_with(|| Notify::from(repaint));
                 run.worker.request(WorkerRequest {
                     generation: run.generation,
                     bars: Arc::clone(&bars),
                     visible_range,
                     now_ms,
+                    wake: wake.clone(),
                 });
-                run.busy_since.get_or_insert_with(Instant::now);
-            }
-            if let Some(since) = run.busy_since {
-                // The chip shows the indicator from the first frame past the threshold.
-                if let Some(left) = SHOWN_AFTER.checked_sub(since.elapsed()) {
-                    repaint.request_repaint_after(left);
+                if run.busy_since.is_none() {
+                    let since = Instant::now();
+                    run.busy_since = Some(since);
+                    // The chip shows from the threshold, and only a run still going then needs
+                    // that frame: one that answered sooner was drawn by its answer's frame.
+                    run.worker.wake_if_running_at(since + SHOWN_AFTER, wake);
                 }
             }
             run.restyle(&instance.style_overrides, &bars);
@@ -565,7 +572,7 @@ impl ChartRuns {
     /// own output, what the run it replaces last drew cleanly stays up if it was of the same
     /// series. What the script declared stays known whatever the bars are, and however many runs
     /// are replaced before one answers, so the chart does not lose and regain panes.
-    fn start(&mut self, repaint: &egui::Context, chart: &ChartFrame<'_>, instance: &PineInstance) {
+    fn start(&mut self, chart: &ChartFrame<'_>, instance: &PineInstance) {
         self.epochs += 1;
         let previous = self.runs.remove(&instance.id);
         let last_valid = previous
@@ -577,18 +584,15 @@ impl ChartRuns {
             .map(|run| run.held_series.succeeding())
             .unwrap_or_default();
         let declared = previous.and_then(|run| run.declared);
-        let worker = PineWorker::new(
-            WorkerConfig {
-                theme: chart.theme,
-                source: instance.source.to_string(),
-                inputs: instance.input_values(),
-                symbol: chart.series.symbol.clone(),
-                bar_seconds: chart.series.bar_seconds,
-                timeframe: chart.series.timeframe,
-                series: held_series.clone(),
-            },
-            repaint.into(),
-        );
+        let worker = PineWorker::new(WorkerConfig {
+            theme: chart.theme,
+            source: instance.source.to_string(),
+            inputs: instance.input_values(),
+            symbol: chart.series.symbol.clone(),
+            bar_seconds: chart.series.bar_seconds,
+            timeframe: chart.series.timeframe,
+            series: held_series.clone(),
+        });
         self.runs.insert(
             instance.id,
             Run {

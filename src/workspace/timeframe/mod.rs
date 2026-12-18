@@ -8,7 +8,6 @@ use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::model::ChartSyncSettings;
 use degenview_market_core::Timeframe;
-use eframe::egui;
 
 impl Chart {
     /// The timeframe this chart is on, in a tab whose shared one is `shared`.
@@ -17,10 +16,10 @@ impl Chart {
     }
 
     /// Drops the candles of the timeframe the chart was on and asks for `timeframe`'s.
-    pub(super) fn reload(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    pub(super) fn reload(&mut self, timeframe: Timeframe, wake: &crate::host::TabWake) {
         self.chart.reset_view_for_new_series();
         self.forget_candles();
-        self.fetch(timeframe, ctx);
+        self.fetch(timeframe, wake);
     }
 }
 
@@ -39,7 +38,7 @@ impl ChartWorkspace {
     /// Links or unlinks the charts. Navigation settings move nothing: they take effect with the
     /// next pan or zoom. Linking the symbols or the timeframes puts every chart on the focused
     /// one's at once, so that the switch never says something the charts do not show.
-    pub fn set_sync(&mut self, sync: ChartSyncSettings, ctx: &egui::Context) {
+    pub fn set_sync(&mut self, sync: ChartSyncSettings) {
         if self.sync == sync {
             return;
         }
@@ -50,17 +49,17 @@ impl ChartWorkspace {
         self.sync = ChartSyncSettings { relinked, ..sync };
         self.sync_hub.reset();
         if relink {
-            self.link_timeframes(focused, ctx);
+            self.link_timeframes(focused);
         }
         if link_symbols {
-            self.link_symbols(ctx);
+            self.link_symbols();
         }
     }
 
     /// Puts the user's pick on the tab, as the timeframe picker does, and tells the tabs linked
     /// to it. Picking the timeframe it is on reloads and announces nothing.
-    pub(super) fn pick_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        if self.apply_timeframe(timeframe, ctx) {
+    pub(super) fn pick_timeframe(&mut self, timeframe: Timeframe) {
+        if self.apply_timeframe(timeframe) {
             self.announce_timeframe();
         }
     }
@@ -82,22 +81,22 @@ impl ChartWorkspace {
 
     /// Every chart while the timeframes are linked (or the tab has none), else the focused
     /// market chart alone. Returns whether the tab's timeframe changed.
-    pub(super) fn apply_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) -> bool {
+    pub(super) fn apply_timeframe(&mut self, timeframe: Timeframe) -> bool {
         if !self.can_pick_timeframe() {
             return false;
         }
         let before = self.timeframe();
         let focused = self.focused_market_chart().map(|chart| chart.id);
         match focused.filter(|_| !self.sync.timeframe) {
-            Some(chart_id) => self.reload_chart_timeframe(chart_id, timeframe, ctx),
-            None => self.reload_for_timeframe(timeframe, ctx),
+            Some(chart_id) => self.reload_chart_timeframe(chart_id, timeframe),
+            None => self.reload_for_timeframe(timeframe),
         }
         self.timeframe() != before
     }
 
     /// Puts every chart on `timeframe` and reloads its candles. Replay re-bases and rulers (which
     /// measure bars of the old timeframe) go.
-    pub(super) fn reload_for_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    pub(super) fn reload_for_timeframe(&mut self, timeframe: Timeframe) {
         self.shared_timeframe = timeframe;
         self.replay.rebase_on_new_bars(None);
         self.drop_rulers();
@@ -105,18 +104,18 @@ impl ChartWorkspace {
         self.link_state.series_changed();
         for chart in &mut self.charts {
             chart.own_timeframe = None;
-            chart.reload(timeframe, ctx);
+            chart.reload(timeframe, &self.wake);
         }
     }
 
-    fn reload_chart_timeframe(&mut self, chart_id: u64, timeframe: Timeframe, ctx: &egui::Context) {
+    fn reload_chart_timeframe(&mut self, chart_id: u64, timeframe: Timeframe) {
         let shared = self.shared_timeframe;
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
         chart.own_timeframe = (timeframe != shared).then_some(timeframe);
         chart.drop_rulers();
-        chart.reload(timeframe, ctx);
+        chart.reload(timeframe, &self.wake);
         self.replay.rebase_on_new_bars(Some(chart_id));
         self.forget_views(Some(chart_id));
         self.link_state.series_changed();
@@ -124,7 +123,7 @@ impl ChartWorkspace {
 
     /// Brings the charts that differ onto `timeframe` and makes it the shared one. A chart
     /// already on it keeps its candles and its place.
-    fn link_timeframes(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    fn link_timeframes(&mut self, timeframe: Timeframe) {
         let shared = self.shared_timeframe;
         let differing: Vec<u64> = self
             .charts
@@ -133,7 +132,7 @@ impl ChartWorkspace {
             .map(|chart| chart.id)
             .collect();
         for id in differing {
-            self.reload_chart_timeframe(id, timeframe, ctx);
+            self.reload_chart_timeframe(id, timeframe);
         }
         self.shared_timeframe = timeframe;
         for chart in &mut self.charts {
@@ -143,7 +142,7 @@ impl ChartWorkspace {
 
     /// Moves the whole workspace to `timeframe` for an agent. `false` when every chart already
     /// was there, so nothing reloads.
-    pub fn set_timeframe_for_mcp(&mut self, timeframe: Timeframe, ctx: &egui::Context) -> bool {
+    pub fn set_timeframe_for_mcp(&mut self, timeframe: Timeframe) -> bool {
         let shared = self.shared_timeframe;
         if shared == timeframe
             && self
@@ -153,7 +152,7 @@ impl ChartWorkspace {
         {
             return false;
         }
-        self.reload_for_timeframe(timeframe, ctx);
+        self.reload_for_timeframe(timeframe);
         self.announce_timeframe();
         true
     }

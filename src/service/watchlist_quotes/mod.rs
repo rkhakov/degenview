@@ -26,6 +26,10 @@ pub use provider::QuoteProvider;
 pub use provider::Supply;
 
 use crate::clock::now_ms;
+
+/// How often a sidebar that wants its leased demand kept asks again, whether anything it shows
+/// changed or not: well inside the half lease after which the coordinator calls the lease aging.
+pub const RENEW_DEMAND_EVERY: Duration = Duration::from_millis(engine::SIDEBAR_LEASE_MS as u64 / 3);
 use crate::model::alert::AlertProviderHealth;
 use crate::service::live::trades::{self, TradeFeed, Want};
 use crate::service::notify::Notify;

@@ -374,6 +374,16 @@ fn own_age_limit_secs(source: DataSource, symbol: &str) -> Option<i64> {
         .map(|secs| i64::try_from(secs).unwrap_or(i64::MAX / 1_000))
 }
 
+/// When a series of the user's last known at `confirmed_at_ms` reads as stale, where it says how
+/// fast it ages ([`evaluate_freshness`]).
+pub fn own_stale_at_ms(symbol: &str, confirmed_at_ms: i64) -> Option<i64> {
+    own_age_limit_secs(DataSource::Custom, symbol).map(|window| {
+        confirmed_at_ms
+            .saturating_add(window.saturating_mul(1_000))
+            .saturating_add(1)
+    })
+}
+
 /// How old a price read from what is kept may be and still read as current: a quiet pair's
 /// quotes can be this far apart.
 const KEPT_PRICE_AGE_SECS: i64 = 300;

@@ -114,10 +114,9 @@ fn run(strategy: Option<StrategyReport>, error: Option<Diagnostic>) -> PineRunVi
 fn applying_changing_and_removing_a_script_report_what_happened() {
     const SOURCE: &str =
         "//@version=6\nindicator(\"I\")\nlen = input.int(20, \"L\", minval=1)\nplot(close)\n";
-    let ctx = eframe::egui::Context::default();
     let mut workspace = empty_workspace(3);
     let chart_id = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     let script = ScriptToApply {
         script_id: "s1".into(),
@@ -370,10 +369,9 @@ fn applied_instances_report_run_status_and_the_hash_of_their_own_source() {
 
 #[test]
 fn a_workspace_lists_its_applied_scripts_and_says_when_they_have_not_run() {
-    let ctx = eframe::egui::Context::default();
     let mut workspace = empty_workspace(11);
     let chart = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     workspace.add_script_on_focused(NewScript::new(Some("s1".into()), "One", STRATEGY_SOURCE));
     workspace.add_script_on_focused(NewScript::new(Some("s1".into()), "One", STRATEGY_SOURCE));
@@ -429,10 +427,9 @@ fn a_workspace_lists_its_applied_scripts_and_says_when_they_have_not_run() {
 fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
     const SOURCE: &str =
         "//@version=6\nindicator(\"I\")\nlen = input.int(20, \"L\", minval=1)\nplot(close)\n";
-    let ctx = eframe::egui::Context::default();
     let mut workspace = empty_workspace(3);
     let chart_id = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     let script = ScriptToApply {
         script_id: "s1".into(),

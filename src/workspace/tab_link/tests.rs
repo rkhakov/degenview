@@ -178,7 +178,7 @@ fn a_symbol_that_fails_to_load_is_put_back_and_the_tab_says_so() {
         degenview_market_core::DataSource::Binance,
         "Unknown symbol",
     ));
-    workspace.tick_link_probation(&ctx);
+    workspace.tick_link_probation();
 
     assert_eq!(shown(&workspace, chart), "BTCUSDT");
     assert_eq!(drawing_ids(&workspace, chart), vec![1]);
@@ -199,7 +199,7 @@ fn a_symbol_that_loads_is_accepted_and_one_the_user_left_is_forgotten() {
     workspace.charts[index]
         .candles
         .push(super::super::test_support::candle(1, 1.0));
-    workspace.tick_link_probation(&ctx);
+    workspace.tick_link_probation();
     assert!(workspace.link_state.probation.is_none());
     assert_eq!(shown(&workspace, chart), "ETHUSDT");
 
@@ -210,7 +210,7 @@ fn a_symbol_that_loads_is_accepted_and_one_the_user_left_is_forgotten() {
         "x",
     ));
     workspace.charts[index].loading = false;
-    workspace.tick_link_probation(&ctx);
+    workspace.tick_link_probation();
     assert_eq!(
         shown(&workspace, chart),
         "ADAUSDT",
@@ -262,7 +262,7 @@ fn two_linked_tabs_follow_each_other_both_ways_and_settle() {
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
 
     // The user picks ETH in tab A, the way the symbol picker does.
-    a.switch_chart(chart_a, &row("ETHUSDT"), &ctx);
+    a.switch_chart(chart_a, &row("ETHUSDT"));
     a.announce_market(&row("ETHUSDT"));
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
     assert_eq!(shown(&b, chart_b), "ETHUSDT");
@@ -278,7 +278,7 @@ fn two_linked_tabs_follow_each_other_both_ways_and_settle() {
     assert!(!a.has_link_signals() && !b.has_link_signals());
 
     // And the other way round.
-    b.switch_chart(chart_b, &row("SOLUSDT"), &ctx);
+    b.switch_chart(chart_b, &row("SOLUSDT"));
     b.announce_market(&row("SOLUSDT"));
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
     assert_eq!(shown(&a, chart_a), "SOLUSDT");
@@ -303,9 +303,9 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
 
     // Symbol on, Interval off (the default): the symbol moves, the interval stays.
-    a.reload_for_timeframe(Timeframe::HOUR_1, &ctx);
+    a.reload_for_timeframe(Timeframe::HOUR_1);
     a.announce_timeframe();
-    a.switch_chart(chart_a, &row("ETHUSDT"), &ctx);
+    a.switch_chart(chart_a, &row("ETHUSDT"));
     a.announce_market(&row("ETHUSDT"));
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
     assert_eq!(shown(&b, chart_b), "ETHUSDT");
@@ -323,9 +323,9 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
             date_range: false,
         },
     );
-    a.switch_chart(chart_a, &row("SOLUSDT"), &ctx);
+    a.switch_chart(chart_a, &row("SOLUSDT"));
     a.announce_market(&row("SOLUSDT"));
-    a.reload_for_timeframe(Timeframe::WEEK_1, &ctx);
+    a.reload_for_timeframe(Timeframe::WEEK_1);
     a.announce_timeframe();
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
     assert_eq!(b.shared_timeframe, Timeframe::WEEK_1);
@@ -346,7 +346,7 @@ fn unlinking_stops_a_tab_at_once_and_leaves_its_chart_alone() {
     tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx);
 
     // A speaks, then is unlinked before the app collects it: nothing leaves.
-    a.switch_chart(chart_a, &row("ETHUSDT"), &ctx);
+    a.switch_chart(chart_a, &row("ETHUSDT"));
     a.announce_market(&row("ETHUSDT"));
     assert!(a.set_link(None));
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
@@ -362,7 +362,7 @@ fn unlinking_stops_a_tab_at_once_and_leaves_its_chart_alone() {
     );
 
     // And it no longer hears either.
-    b.switch_chart(chart_b, &row("SOLUSDT"), &ctx);
+    b.switch_chart(chart_b, &row("SOLUSDT"));
     b.announce_market(&row("SOLUSDT"));
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
     assert_eq!(shown(&a, chart_a), "ETHUSDT");
@@ -432,7 +432,6 @@ fn a_view_delivered_while_the_tab_is_hidden_waits_for_its_next_draw_even_if_the_
 
 #[test]
 fn choosing_an_already_open_market_in_the_watchlist_is_announced() {
-    let ctx = egui::Context::default();
     let mut workspace = empty_workspace(1);
     let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     let second = chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
@@ -441,7 +440,7 @@ fn choosing_an_already_open_market_in_the_watchlist_is_announced() {
     assert!(workspace.take_link_signals().is_empty());
 
     // The user clicks ETH in the watchlist: it is already on the tab, so its chart takes the focus.
-    workspace.open_watchlist_instrument(&row("ETHUSDT"), &ctx);
+    workspace.open_watchlist_instrument(&row("ETHUSDT"));
     assert_eq!(workspace.focused, Some(second), "focus moved");
     let signals = workspace.take_link_signals();
     assert_eq!(signals.len(), 1, "{signals:?}");
@@ -463,7 +462,7 @@ fn a_symbol_the_user_chose_over_a_pending_link_is_not_reverted_when_it_fails() {
         "BTCUSDT",
     )));
     assert!(workspace.apply_link(1, &coinbase, &ctx));
-    workspace.switch_chart(chart, &row("BTCUSDT"), &ctx);
+    workspace.switch_chart(chart, &row("BTCUSDT"));
     workspace.announce_market(&row("BTCUSDT"));
     let index = workspace.chart_index(chart).unwrap();
     assert_eq!(workspace.charts[index].source, DataSource::Binance);
@@ -475,7 +474,7 @@ fn a_symbol_the_user_chose_over_a_pending_link_is_not_reverted_when_it_fails() {
         degenview_market_core::DataSource::Binance,
         "Unknown symbol",
     ));
-    workspace.tick_link_probation(&ctx);
+    workspace.tick_link_probation();
 
     assert_eq!(workspace.charts[index].source, DataSource::Binance);
     assert_eq!(
@@ -539,10 +538,10 @@ fn the_users_own_symbol_or_interval_change_also_drops_a_pending_view() {
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.set_link(Some(LinkColor::Orange));
     workspace.apply_link(1, &LinkSignal::View(pan_to(5_000.0)), &ctx);
-    workspace.switch_chart(chart, &row("ETHUSDT"), &ctx);
+    workspace.switch_chart(chart, &row("ETHUSDT"));
     assert!(workspace.link_state.hub.latest_event().is_none());
     workspace.apply_link(2, &LinkSignal::View(pan_to(6_000.0)), &ctx);
-    workspace.reload_for_timeframe(Timeframe::HOUR_1, &ctx);
+    workspace.reload_for_timeframe(Timeframe::HOUR_1);
     assert!(workspace.link_state.hub.latest_event().is_none());
 }
 
@@ -553,7 +552,7 @@ fn a_switch_to_the_market_already_shown_keeps_a_pending_view() {
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.set_link(Some(LinkColor::Orange));
     workspace.apply_link(1, &LinkSignal::View(pan_to(5_000.0)), &ctx);
-    workspace.switch_chart(chart, &row("BTCUSDT"), &ctx); // nothing changes on the chart
+    workspace.switch_chart(chart, &row("BTCUSDT")); // nothing changes on the chart
     assert!(workspace.link_state.hub.latest_event().is_some());
 }
 
@@ -629,12 +628,12 @@ fn a_drawing_step_from_before_a_link_switch_does_not_undo_onto_the_new_market() 
     assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
 
     assert!(workspace.apply_link(1, &market("ETHUSDT"), &ctx));
-    workspace.undo(&ctx);
+    workspace.undo();
     assert!(
         drawing_ids(&workspace, chart).is_empty(),
         "undo put BTCUSDT's drawings on ETHUSDT"
     );
-    workspace.switch_chart(chart, &row("BTCUSDT"), &ctx);
+    workspace.switch_chart(chart, &row("BTCUSDT"));
     assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
 }
 
@@ -662,13 +661,10 @@ fn a_tab_with_unlinked_timeframes_follows_and_leads_through_its_focused_chart() 
     for tab in [&mut a, &mut b] {
         tab.set_link(Some(LinkColor::Blue));
     }
-    a.set_sync(
-        crate::model::ChartSyncSettings {
-            timeframe: false,
-            ..Default::default()
-        },
-        &ctx,
-    );
+    a.set_sync(crate::model::ChartSyncSettings {
+        timeframe: false,
+        ..Default::default()
+    });
     tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx);
     let own = |tab: &super::ChartWorkspace, id: u64| {
         let chart = tab.charts.iter().find(|chart| chart.id == id).unwrap();
@@ -676,7 +672,7 @@ fn a_tab_with_unlinked_timeframes_follows_and_leads_through_its_focused_chart() 
     };
 
     a.focus_chart(second);
-    a.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    a.pick_timeframe(Timeframe::HOUR_1);
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
     assert_eq!(b.timeframe(), Timeframe::HOUR_1);
 
@@ -684,7 +680,7 @@ fn a_tab_with_unlinked_timeframes_follows_and_leads_through_its_focused_chart() 
     a.focus_chart(first);
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
 
-    b.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    b.pick_timeframe(Timeframe::WEEK_1);
     assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
     assert_eq!(own(&a, first), Timeframe::WEEK_1);
     assert_eq!(own(&a, second), Timeframe::HOUR_1, "not the focused one");

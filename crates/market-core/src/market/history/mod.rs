@@ -63,6 +63,12 @@ impl OlderHistory {
         self.in_flight = true;
     }
 
+    /// When a request a failure holds back may go: the moment [`Self::should_request`] can say yes
+    /// again with nothing else changed. `None` while no failure holds one back.
+    pub fn retry_at(&self) -> Option<Instant> {
+        self.retry_at.filter(|_| !self.exhausted && !self.in_flight)
+    }
+
     /// Whether a request is out.
     #[cfg(test)]
     pub fn is_loading(&self) -> bool {

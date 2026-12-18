@@ -166,19 +166,18 @@ mod tests {
     fn apply_to_all_restyles_the_other_charts_of_this_workspace_only() {
         use crate::model::chart::canvas::BackgroundMode;
         use crate::model::chart::template::ApplyScope;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
         let mut control = empty_workspace(4);
         let ids: Vec<u64> = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
             .iter()
             .map(|symbol| {
                 workspace
-                    .add_chart_for(&InstrumentId::new(DataSource::Binance, *symbol), &ctx)
+                    .add_chart_for(&InstrumentId::new(DataSource::Binance, *symbol))
                     .chart_id
             })
             .collect();
         let other = control
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "XRPUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "XRPUSDT"))
             .chart_id;
         let untouched = control.charts[0].chart.appearance();
         let source_look = workspace.charts[0].chart.appearance();

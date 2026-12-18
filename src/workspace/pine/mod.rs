@@ -670,10 +670,9 @@ mod tests {
     #[test]
     fn a_script_alert_names_the_hours_its_chart_shows() {
         use degenview_market_core::market::session::SessionMode;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let apple = InstrumentId::new(DataSource::Alpaca, "AAPL");
-        workspace.add_chart_for(&apple, &ctx);
+        workspace.add_chart_for(&apple);
         let named = |workspace: &ChartWorkspace| -> Vec<String> {
             workspace
                 .legacy_alert_charts()
@@ -691,10 +690,9 @@ mod tests {
     #[test]
     fn hiding_a_built_in_and_changing_the_ema_period_are_undo_steps() {
         use crate::ui::chart::indicator_action::Action;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         let ema = IndicatorKey::BuiltIn(BuiltIn::Ema);
         workspace.apply_indicator_action(chart, &Action::Add(BuiltIn::Ema));
         let added = workspace.charts[0].indicators;
@@ -708,20 +706,19 @@ mod tests {
         workspace.apply_indicator_action(chart, &Action::EmaPeriod(200));
         assert_eq!(workspace.history.steps(), steps + 2);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(workspace.charts[0].indicators.ema_period, added.ema_period);
         assert!(BuiltIn::Ema.hidden(&workspace.charts[0].indicators));
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(workspace.charts[0].indicators, added);
     }
 
     #[test]
     fn agent_script_changes_are_undoable_and_only_real_changes_take_a_step() {
         use degenview_pine::compiler::program::InputValue;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart_id = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart_id = workspace.add_chart_for(&btc).chart_id;
         let base = workspace.history.steps();
 
         let inputs = HashMap::from([("len".to_owned(), InputValue::Int(50))]);
@@ -778,12 +775,12 @@ mod tests {
         assert_eq!(workspace.edit_script(chart_id, &remove), None);
         assert!(instance(&workspace).is_empty());
 
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(instance(&workspace).len(), 1);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(!instance(&workspace)[0].visible);
         assert_eq!(instance(&workspace)[0].input_values(), inputs);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(instance(&workspace).is_empty());
     }
 
@@ -791,18 +788,17 @@ mod tests {
     fn mcp_chart_control_changes_timeframe_type_and_removes_charts() {
         use crate::model::ChartType;
         use degenview_market_core::Timeframe;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let gecko = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::CoinGecko, "bitcoin"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::CoinGecko, "bitcoin"))
             .chart_id;
 
         let before = workspace.timeframe();
         assert!(
-            !workspace.set_timeframe_for_mcp(before, &ctx),
+            !workspace.set_timeframe_for_mcp(before),
             "same timeframe is a no-op"
         );
         let other = if before == Timeframe::WEEK_1 {
@@ -810,7 +806,7 @@ mod tests {
         } else {
             Timeframe::WEEK_1
         };
-        assert!(workspace.set_timeframe_for_mcp(other, &ctx));
+        assert!(workspace.set_timeframe_for_mcp(other));
         assert_eq!(workspace.timeframe(), other);
 
         assert_eq!(
@@ -844,10 +840,9 @@ mod tests {
 
     #[test]
     fn remove_indicator_takes_it_off_and_reports_when_it_was_not_there() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         assert_eq!(
             workspace
@@ -879,10 +874,9 @@ mod tests {
 
     #[test]
     fn apply_indicator_adds_updates_and_validates() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
 
         let (outcome, config) = workspace
@@ -943,10 +937,9 @@ mod tests {
 
     #[test]
     fn rsi_is_the_bundled_pane_indicator_applied_once_and_shown_again() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let rsi = bundled::find("rsi").unwrap();
 
@@ -986,7 +979,7 @@ mod tests {
             Ok(RemoveOutcome::Removed)
         );
         assert!(workspace.charts[0].chart.pine_instances().is_empty());
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(workspace.charts[0].chart.pine_instances().len(), 1);
         assert_eq!(
             workspace.apply_bundled_indicator(999, rsi),
@@ -996,10 +989,9 @@ mod tests {
 
     #[test]
     fn applying_a_bundled_indicator_counts_any_visible_copy() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let rsi = bundled::find("rsi").unwrap();
         // The picker adds another copy of a bundled indicator each time it is asked.
@@ -1054,10 +1046,9 @@ mod tests {
 
     #[test]
     fn rsi_is_added_beside_the_panes_a_chart_already_has() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         for id in ["stochastic", "rsi", "macd"] {
             workspace
@@ -1077,7 +1068,6 @@ mod tests {
     fn reopened(
         workspace: &ChartWorkspace,
         saved: crate::workspace::PersistedWorkspace,
-        ctx: &egui::Context,
     ) -> ChartWorkspace {
         ChartWorkspace::restored(
             saved,
@@ -1085,16 +1075,14 @@ mod tests {
             workspace.quote_book.clone(),
             workspace.quote_coordinator.clone(),
             workspace.store.clone(),
-            ctx,
         )
     }
 
     #[test]
     fn a_layout_saved_with_the_old_rsi_flag_opens_with_the_rsi_pane() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
         let btc = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         workspace.insert_script(
             btc,
@@ -1108,7 +1096,7 @@ mod tests {
         saved.charts[0].indicators.show_rsi = true;
         saved.charts[0].indicators.show_ema = true;
 
-        let restored = reopened(&workspace, saved, &ctx);
+        let restored = reopened(&workspace, saved);
         let chart = &restored.charts[0];
         let scripts: Vec<_> = chart
             .chart
@@ -1130,26 +1118,25 @@ mod tests {
         // Saved again it holds the pane and no flag, so the next open adds nothing.
         let saved_again = restored.persisted();
         assert!(!saved_again.charts[0].indicators.show_rsi);
-        let reopened_again = reopened(&restored, saved_again, &ctx);
+        let reopened_again = reopened(&restored, saved_again);
         assert_eq!(reopened_again.charts[0].chart.pine_instances().len(), 2);
 
         // A flag another build wrote back beside the pane does not add a second one.
         let mut mixed = restored.persisted();
         mixed.charts[0].indicators.show_rsi = true;
-        let reopened_mixed = reopened(&restored, mixed, &ctx);
+        let reopened_mixed = reopened(&restored, mixed);
         assert_eq!(reopened_mixed.charts[0].chart.pine_instances().len(), 2);
     }
 
     #[test]
     fn an_rsi_hidden_with_its_eye_opens_as_a_hidden_pane() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(5);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         let mut saved = workspace.persisted();
         saved.charts[0].indicators.show_rsi = true;
         saved.charts[0].indicators.hide_rsi = true;
 
-        let restored = reopened(&workspace, saved, &ctx);
+        let restored = reopened(&workspace, saved);
         let instances = restored.charts[0].chart.pine_instances();
         assert_eq!(instances.len(), 1);
         assert!(!instances[0].visible);
@@ -1158,7 +1145,6 @@ mod tests {
 
     #[test]
     fn a_line_chart_takes_no_indicator() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         for (source, symbol) in [
             (DataSource::Polymarket, "some-market"),
@@ -1166,7 +1152,7 @@ mod tests {
             (DataSource::CoinMarketCap, "fear-greed"),
         ] {
             let market = workspace
-                .add_chart_for(&InstrumentId::new(source, symbol), &ctx)
+                .add_chart_for(&InstrumentId::new(source, symbol))
                 .chart_id;
             for kind in BuiltIn::ALL {
                 assert_eq!(
@@ -1192,13 +1178,12 @@ mod tests {
 
     #[test]
     fn indicators_stay_on_their_own_chart_and_persist() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let a = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let b = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"))
             .chart_id;
         workspace
             .apply_indicator(a, BuiltIn::Bollinger, None)
@@ -1220,10 +1205,9 @@ mod tests {
     fn only_what_a_person_added_counts_as_recently_used() {
         use crate::model::indicators::catalog::EntryKey;
         use crate::ui::chart::indicator_action::Action;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let chart = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let macd = crate::model::pine::bundled::find("macd").unwrap();
         let recents =
@@ -1252,13 +1236,12 @@ mod tests {
     #[test]
     fn indicator_actions_apply_to_the_chart_they_name_only() {
         use crate::ui::chart::indicator_action::Action;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let a = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let b = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"))
             .chart_id;
         let macd = crate::model::pine::bundled::find("macd").unwrap();
 
@@ -1291,10 +1274,7 @@ mod tests {
 
         // A line chart takes nothing.
         let line = workspace
-            .add_chart_for(
-                &InstrumentId::new(DataSource::Polymarket, "some-market"),
-                &ctx,
-            )
+            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "some-market"))
             .chart_id;
         assert!(!workspace.apply_indicator_action(line, &Action::AddBundled(macd)));
         assert!(!workspace.apply_indicator_action(line, &Action::Add(BuiltIn::Bollinger)));
@@ -1308,10 +1288,9 @@ mod tests {
 
     #[test]
     fn hiding_reordering_and_pane_buttons_are_undo_steps() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart_id = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart_id = workspace.add_chart_for(&btc).chart_id;
         let first = workspace
             .insert_script(chart_id, NewScript::new(None, "A", "plot(close)"))
             .unwrap();
@@ -1338,26 +1317,25 @@ mod tests {
         assert_eq!(workspace.edit_script(chart_id, &moved), Some(false));
         assert_eq!(workspace.history.steps(), base + 2);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(order(&workspace), [first, second]);
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(workspace.charts[0].chart.pine_instances()[0].visible);
     }
 
     #[test]
     fn a_chart_shows_own_data_through_its_market_or_a_compared_one() {
         let mut workspace = empty_workspace(1);
-        let ctx = eframe::egui::Context::default();
         let bitcoin = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let sales = InstrumentId::new(DataSource::Custom, "SALES");
-        let chart = workspace.add_chart_for(&bitcoin, &ctx).chart_id;
-        let own = workspace.add_chart_for(&sales, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&bitcoin).chart_id;
+        let own = workspace.add_chart_for(&sales).chart_id;
 
         assert!(!workspace.shows_own_data(chart));
         assert!(workspace.shows_own_data(own));
         assert!(!workspace.shows_own_data(99));
         let formula = InstrumentId::new(DataSource::Formula, "CUSTOM:SALES/BINANCE:BTCUSDT");
-        let ratio = workspace.add_chart_for(&formula, &ctx).chart_id;
+        let ratio = workspace.add_chart_for(&formula).chart_id;
         assert!(workspace.shows_own_data(ratio));
         workspace.add_overlay(chart, sales, None).expect("compared");
         assert!(workspace.shows_own_data(chart));

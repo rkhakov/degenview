@@ -1,6 +1,7 @@
 //! Keeping the charts' candles current: fetches, and the live candle feeds, one per streamed
 //! source on the workspace, folding its candles into the charts.
 
+use crate::host::Deadlines;
 use crate::service;
 use crate::service::live::LiveFeed;
 use crate::service::live::trades::{self, Want, Wants};
@@ -9,12 +10,16 @@ use crate::workspace::chart::Chart;
 use degenview_market_core::market;
 use degenview_market_core::market::live::LiveMark;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
-use eframe::egui;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// How long a tab keeps its candle streams after the last frame that drew it.
 const UNSEEN_AFTER: Duration = Duration::from_secs(3);
+/// How often a tab that is drawn says so, quiet or not, to what would take it for a hidden one:
+/// its candle streams ([`UNSEEN_AFTER`]), the trade socket's ranking of the charts shown
+/// (`trades::Policy::shown_within`) and the alerts that read its charts (`chart_series`). Well
+/// inside all three, so a frame a little late changes nothing.
+const KEPT_EVERY: Duration = Duration::from_secs(1);
 
 impl ChartWorkspace {
     /// Lets the candle streams of a tab no window draws go: one in the background, or in a window
@@ -34,43 +39,50 @@ impl ChartWorkspace {
     }
 
     /// Brings the charts' data up to date: takes finished fetches, starts the ones due and reads
-    /// the live feeds. Needs no window, so it serves a tab that is drawn and one that is only
-    /// watched (a script alert on a tab that is not on screen).
-    pub fn update_market_data(&mut self, ctx: &egui::Context) {
+    /// the live feeds. Adds when it next falls due by itself to `deadlines`.
+    pub fn update_market_data(&mut self, deadlines: &mut Deadlines) {
         let shared = self.shared_timeframe;
+        let now_ms = crate::clock::now_ms();
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
-            chart.mark_stale(crate::clock::now_ms());
+            chart.mark_stale(now_ms);
             chart.receive_fetch(timeframe);
             chart.receive_older(timeframe);
             let cut = self.replay.cut_for(chart, shared);
-            chart.request_older(timeframe, cut, ctx);
+            chart.request_older(timeframe, cut, &self.wake);
             if chart.refresh_due() {
-                chart.fetch(timeframe, ctx);
+                chart.fetch(timeframe, &self.wake);
             }
+            chart.add_deadlines(deadlines, now_ms);
         }
-        self.tick_link_probation(ctx);
-        self.tick_overlays(ctx);
-        self.update_live_feeds(ctx);
-        self.update_trade_feeds(ctx);
+        self.tick_link_probation();
+        deadlines.add(self.tick_overlays());
+        self.update_live_feeds();
+        self.update_trade_feeds();
         self.apply_trades();
-        let now = Instant::now();
+        let now = deadlines.now();
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
             chart.publish_series(timeframe, now);
         }
+        if !self.live_feeds.is_empty()
+            || !self.trade_feeds.is_empty()
+            || self.charts.iter().any(Chart::feeds_alerts)
+        {
+            deadlines.add(Some(now + KEPT_EVERY));
+        }
     }
 
-    fn update_live_feeds(&mut self, ctx: &egui::Context) {
+    fn update_live_feeds(&mut self) {
         for listing in service::candle_stream_listings() {
-            self.update_listing_feeds(listing, ctx);
+            self.update_listing_feeds(listing);
         }
     }
 
     /// One feed per candle length the charts of `listing` are served from: the streams are of
     /// the length the source serves a timeframe from (one-minute klines for a 22-minute chart,
     /// monthly ones for a quarter), and a timeframe it cannot reach has none.
-    fn update_listing_feeds(&mut self, listing: Listing, ctx: &egui::Context) {
+    fn update_listing_feeds(&mut self, listing: Listing) {
         let wanted = self.wanted_feeds(listing);
         self.live_feeds.retain(|(of, base), _| {
             *of != listing || wanted.iter().any(|(wanted, _)| wanted == base)
@@ -87,7 +99,7 @@ impl ChartWorkspace {
                 let feed = service::for_source(listing.source)
                     .candle_stream()
                     .and_then(|stream| {
-                        LiveFeed::connect(stream, listing, symbols, base, ctx.into())
+                        LiveFeed::connect(stream, listing, symbols, base, self.wake.notify())
                     });
                 match feed {
                     Some(feed) => {
@@ -237,7 +249,7 @@ impl ChartWorkspace {
     /// carries few symbols cuts the last first. Called on every frame the workspace is drawn, and
     /// only then: `TradeFeed::want` notes each call, and a workspace that stops calling it (a tab
     /// that is not shown) has its charts ranked after those of the tabs that are.
-    fn update_trade_feeds(&mut self, ctx: &egui::Context) {
+    fn update_trade_feeds(&mut self) {
         let shared = self.shared_timeframe;
         let focused = self.resolved_focused_id();
         let mut wants: HashMap<DataSource, Wants> = HashMap::new();
@@ -260,7 +272,7 @@ impl ChartWorkspace {
             .retain(|source, _| wants.contains_key(source));
         for (source, wants) in wants {
             if !self.trade_feeds.contains_key(&source)
-                && let Some(feed) = trades::feed(source, ctx.into())
+                && let Some(feed) = trades::feed(source, self.wake.notify())
             {
                 self.trade_feeds.insert(source, feed);
             }
@@ -387,9 +399,29 @@ mod tests {
         chart.inbox = Some(receiver);
         workspace.charts.push(chart);
 
-        workspace.update_market_data(&egui::Context::default());
+        workspace.update_market_data(&mut Deadlines::new(Instant::now()));
 
         assert_eq!(workspace.charts[0].candles.len(), 1);
+    }
+
+    /// Nothing else draws a quiet tab: it asks for the frame its next refresh falls due in.
+    #[test]
+    fn a_quiet_chart_asks_for_the_frame_its_refresh_is_due_in() {
+        let mut workspace = empty_workspace(1);
+        workspace
+            .charts
+            .push(Chart::blank(1, "pair", DataSource::DexScreener));
+        let now = Instant::now();
+        let mut deadlines = Deadlines::new(now);
+
+        workspace.update_market_data(&mut deadlines);
+
+        let chart = &workspace.charts[0];
+        let due = chart.last_fetch + chart.refresh_after(crate::clock::now_ms());
+        assert_eq!(
+            deadlines.soonest(),
+            Some(due.min(now + crate::workspace::chart::REFRESH_INTERVAL))
+        );
     }
 
     #[test]
@@ -883,7 +915,7 @@ mod tests {
     /// connection), then the workspace applies what it was handed. Every test names a symbol of its
     /// own: the hub is the app's one, and its readers hear every trade of their market.
     fn trades_arrive(workspace: &mut ChartWorkspace, trade: StreamTick) {
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         trades::inject(trade.source, trade);
         workspace.apply_trades();
     }
@@ -936,7 +968,7 @@ mod tests {
     fn every_trade_since_the_last_frame_counts_not_only_the_newest() {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "TRDB", Timeframe::MINUTE_1);
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         for (price, at) in [(110.0, now), (90.0, now + 100), (100.5, now + 200)] {
             trades::inject(DataSource::Alpaca, trade("TRDB", price, at));
         }
@@ -996,7 +1028,7 @@ mod tests {
     fn two_trades_of_one_millisecond_both_count() {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "TRDM", Timeframe::MINUTE_1);
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         trades::inject(DataSource::Alpaca, trade("TRDM", 104.0, now));
         trades::inject(DataSource::Alpaca, trade("TRDM", 112.0, now));
         workspace.apply_trades();
@@ -1020,7 +1052,7 @@ mod tests {
         workspace.charts.push(chart);
         let held = workspace.charts[0].candles.clone();
 
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         trades::inject(DataSource::Alpaca, trade("TRDF", 105.0, now));
         workspace.apply_trades();
 
@@ -1079,7 +1111,7 @@ mod tests {
         workspace.charts.push(chart);
         let held = workspace.charts[0].candles.clone();
 
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         workspace.apply_trades();
 
         assert_eq!(
@@ -1095,7 +1127,7 @@ mod tests {
         stock_chart(&mut workspace, "TRDI", Timeframe::MINUTE_1);
         stock_chart(&mut workspace, "TRDJ", Timeframe::MINUTE_1);
         workspace.focused = Some(2);
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
 
         let mut wants = workspace.trade_feeds[&DataSource::Alpaca].wants();
         wants.sort_by_key(|(_, symbol)| symbol.as_str().to_owned());
@@ -1106,7 +1138,7 @@ mod tests {
         assert_eq!(wants, [(Want::Chart, "TRDI"), (Want::FocusedChart, "TRDJ")]);
 
         workspace.charts.clear();
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         assert!(
             workspace.trade_feeds.is_empty(),
             "the last chart gone, the workspace leaves the socket"
@@ -1118,7 +1150,7 @@ mod tests {
         let mut workspace = empty_workspace(1);
         stock_chart(&mut workspace, "TRDK", Timeframe::MINUTE_1);
         stock_chart(&mut workspace, "TRDL", Timeframe::MINUTE_1);
-        workspace.update_trade_feeds(&egui::Context::default());
+        workspace.update_trade_feeds();
         workspace.trade_feeds[&DataSource::Alpaca].break_for_test(&["TRDK"]);
 
         workspace.apply_trades();

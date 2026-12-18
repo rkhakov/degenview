@@ -37,6 +37,8 @@ pub(super) struct AlertFxFeed {
     shared: SharedFxRates,
     receiver: Option<Receiver<HashMap<AlertCurrency, f64>>>,
     refreshed_at: Option<Instant>,
+    /// Grows with every set of rates taken.
+    received: u64,
 }
 
 impl AlertFxFeed {
@@ -47,7 +49,13 @@ impl AlertFxFeed {
             shared: SharedFxRates::default(),
             receiver: None,
             refreshed_at: None,
+            received: 0,
         }
+    }
+
+    /// See the field: the sheets that price an alert in another currency read the new rates.
+    pub(super) fn received(&self) -> u64 {
+        self.received
     }
 
     pub(super) fn rates(&self) -> &HashMap<AlertCurrency, f64> {
@@ -68,6 +76,7 @@ impl AlertFxFeed {
                 self.shared.set(&rates);
                 self.rates = rates;
                 self.receiver = None;
+                self.received += 1;
                 true
             }
             Err(mpsc::TryRecvError::Disconnected) => {

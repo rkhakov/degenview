@@ -684,8 +684,7 @@ mod tests {
             store.clone(),
         );
         let ctx = egui::Context::default();
-        let added =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let added = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         let index = workspace.chart_index(added.chart_id).expect("the chart");
         workspace.charts[index].candles = (0..200)
             .map(|i| Kline {

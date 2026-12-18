@@ -206,7 +206,7 @@ impl DegenViewApp {
                         host.open_webhooks();
                     }
                 }
-                AppAction::OpenWatchlistInNewTab(item) => self.add_watchlist_tab(item, ctx),
+                AppAction::OpenWatchlistInNewTab(item) => self.add_watchlist_tab(item),
                 AppAction::AddPineScript {
                     script_id,
                     name,
@@ -232,7 +232,7 @@ impl DegenViewApp {
                 AppAction::OpenPineAlertChart {
                     symbol_key,
                     timeframe,
-                } => self.open_alert_chart(&symbol_key, &timeframe, ctx),
+                } => self.open_alert_chart(&symbol_key, &timeframe),
                 AppAction::SavePineAlert(subscription) => {
                     let result = degenview_market_core::lock::lock(&self.store)
                         .insert_pine_alert(&subscription);

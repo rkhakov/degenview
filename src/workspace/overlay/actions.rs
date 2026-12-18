@@ -268,7 +268,6 @@ mod tests {
     use crate::workspace::undo::RESTYLE_WINDOW;
     use degenview_market::error::ProviderError;
     use degenview_market_core::{DataSource, Kline, Timeframe};
-    use eframe::egui;
     use std::sync::Arc;
 
     fn market(symbol: &str) -> InstrumentId {
@@ -354,7 +353,7 @@ mod tests {
             Some(&InputValue::String("BINANCE:ETHUSDT".to_owned()))
         );
 
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
         assert!(chart(&workspace, a).chart.pine_instances().is_empty());
         assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Percent);
@@ -393,9 +392,8 @@ mod tests {
     #[test]
     fn a_line_only_source_takes_no_overlay() {
         let mut workspace = empty_workspace(1);
-        let ctx = egui::Context::default();
         let chart_id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "token"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "token"))
             .chart_id;
         assert_eq!(
             workspace.add_overlay(chart_id, market("ETHUSDT"), None),
@@ -432,10 +430,10 @@ mod tests {
         assert!(overlays_of(&workspace, a).is_empty());
         assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Regular);
         // Undo brings the market and its axis back in one step; redo takes both off again.
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(overlays_of(&workspace, a), ["SOLUSDT"]);
         assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Percent);
-        workspace.redo(&eframe::egui::Context::default());
+        workspace.redo();
         assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Regular);
     }
 
@@ -462,15 +460,15 @@ mod tests {
         let id = chart(&workspace, a).overlays.as_slice()[0].id;
         assert!(workspace.apply_overlay_command(a, OverlayCommand::SetVisible(id, false)));
         assert!(!workspace.apply_overlay_command(a, OverlayCommand::SetVisible(id, false)));
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(chart(&workspace, a).overlays.get(id).unwrap().visible);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
-        workspace.redo(&eframe::egui::Context::default());
+        workspace.redo();
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT", "SOLUSDT"]);
         workspace.apply_overlay_command(a, OverlayCommand::RemoveAll);
         assert!(overlays_of(&workspace, a).is_empty());
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT", "SOLUSDT"]);
     }
 
@@ -486,11 +484,10 @@ mod tests {
         let json = serde_json::to_string(&saved).unwrap();
         let restored: crate::workspace::PersistedWorkspace = serde_json::from_str(&json).unwrap();
         assert_eq!(restored.charts[0].overlays, chart(&workspace, a).overlays);
-        let ctx = egui::Context::default();
         let reopened = crate::workspace::chart::Chart::restored(
             restored.charts[0].clone(),
             Timeframe::DAY_1,
-            &ctx,
+            &Default::default(),
         );
         assert_eq!(reopened.overlays, chart(&workspace, a).overlays);
         assert_eq!(
@@ -519,7 +516,6 @@ mod tests {
 
     #[test]
     fn switching_the_charts_market_keeps_its_overlays() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         let a = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.add_overlay(a, market("ETHUSDT"), None);
@@ -528,7 +524,7 @@ mod tests {
             "SOLUSDT",
             "SOLUSDT",
         );
-        workspace.switch_chart(a, &item, &ctx);
+        workspace.switch_chart(a, &item);
         assert_eq!(chart(&workspace, a).symbol, "SOLUSDT");
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
         // And an overlay of the market the chart switches to is kept, not deleted.
@@ -537,7 +533,7 @@ mod tests {
             "ETHUSDT",
             "ETHUSDT",
         );
-        workspace.switch_chart(a, &to_eth, &ctx);
+        workspace.switch_chart(a, &to_eth);
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
     }
 
@@ -612,7 +608,6 @@ mod tests {
 
     #[test]
     fn the_card_is_handed_each_overlays_candles_and_a_failing_market_is_only_its_own_problem() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         workspace.overlay_hub = OverlayHub::with_backend(Arc::new(Immediate));
         let a = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
@@ -620,7 +615,7 @@ mod tests {
         workspace.add_overlay(a, market("BADUSDT"), None);
         workspace.add_overlay(a, market("btc"), None);
         for _ in 0..3 {
-            workspace.tick_overlays(&ctx);
+            workspace.tick_overlays();
         }
         let card = &chart(&workspace, a).chart;
         let by_name = |symbol: &str| {
@@ -648,7 +643,6 @@ mod tests {
 
     #[test]
     fn two_charts_comparing_one_market_share_one_fetch_and_each_keeps_its_own_list() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         workspace.overlay_hub = OverlayHub::with_backend(Arc::new(Immediate));
         let a = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
@@ -656,10 +650,10 @@ mod tests {
         workspace.add_overlay(a, market("ETHUSDT"), None);
         workspace.add_overlay(b, market("ETHUSDT"), None);
         workspace.add_overlay(b, market("SOLUSDT"), None);
-        workspace.tick_overlays(&ctx);
+        workspace.tick_overlays();
         assert_eq!(workspace.overlay_hub.series_count(), 2);
         workspace.apply_overlay_command(a, OverlayCommand::RemoveAll);
-        workspace.tick_overlays(&ctx);
+        workspace.tick_overlays();
         assert_eq!(
             workspace.overlay_hub.series_count(),
             2,
@@ -678,17 +672,17 @@ mod tests {
         let a = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.add_overlay(a, market("ETHUSDT"), None);
         assert_eq!(mode(&workspace, a), PriceScaleMode::Percent);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(overlays_of(&workspace, a).is_empty());
         assert_eq!(
             mode(&workspace, a),
             PriceScaleMode::Regular,
             "the axis came back with it"
         );
-        workspace.redo(&eframe::egui::Context::default());
+        workspace.redo();
         assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
         assert_eq!(mode(&workspace, a), PriceScaleMode::Percent);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(mode(&workspace, a), PriceScaleMode::Regular);
     }
 
@@ -700,10 +694,10 @@ mod tests {
         let id = chart(&workspace, a).overlays.as_slice()[0].id;
         workspace.set_scale_mode(a, PriceScaleMode::IndexedTo100);
         workspace.apply_overlay_command(a, OverlayCommand::SetVisible(id, false));
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(chart(&workspace, a).overlays.get(id).unwrap().visible);
         assert_eq!(mode(&workspace, a), PriceScaleMode::IndexedTo100);
-        workspace.redo(&eframe::egui::Context::default());
+        workspace.redo();
         assert_eq!(mode(&workspace, a), PriceScaleMode::IndexedTo100);
     }
 
@@ -716,7 +710,7 @@ mod tests {
         workspace.set_scale_mode(a, PriceScaleMode::Regular);
         workspace.add_overlay(a, market("SOLUSDT"), None);
         assert_eq!(mode(&workspace, a), PriceScaleMode::Regular);
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(mode(&workspace, a), PriceScaleMode::Regular);
     }
 
@@ -749,7 +743,7 @@ mod tests {
             steps + 1,
             "nothing changed, no step"
         );
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert!(chart(&workspace, a).overlays.iter().all(|o| o.visible));
     }
 
@@ -781,7 +775,7 @@ mod tests {
             chart(&workspace, a).overlays.get(eth).unwrap().color,
             Rgba::new(39, 20, 30, 255)
         );
-        workspace.undo(&eframe::egui::Context::default());
+        workspace.undo();
         assert_eq!(
             chart(&workspace, a).overlays.get(eth).unwrap().color,
             original

@@ -19,14 +19,9 @@ use crate::workspace::{
     ChartSummary, ChartTypeError, ChartWorkspace, IndicatorError, IndicatorOutcome, RemoveOutcome,
 };
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
-use eframe::egui;
 
 /// Runs a chart command on the app thread, on the workspace it names.
-pub fn run(
-    command: ChartCommand,
-    tabs: &impl McpTabs,
-    ctx: &egui::Context,
-) -> Result<McpReply, McpError> {
+pub fn run(command: ChartCommand, tabs: &impl McpTabs) -> Result<McpReply, McpError> {
     use ChartCommand as C;
     match command {
         C::ListWorkspaces => {
@@ -43,7 +38,7 @@ pub fn run(
             workspace_id,
             instrument,
         } => tabs.with_workspace(workspace_id, |workspace| {
-            Ok(McpReply::ChartAdded(add_chart(workspace, &instrument, ctx)))
+            Ok(McpReply::ChartAdded(add_chart(workspace, &instrument)))
         }),
         C::ApplyIndicator {
             workspace_id,
@@ -120,9 +115,7 @@ pub fn run(
             workspace_id,
             timeframe,
         } => tabs.with_workspace(workspace_id, |workspace| {
-            Ok(McpReply::Timeframe(set_timeframe(
-                workspace, timeframe, ctx,
-            )))
+            Ok(McpReply::Timeframe(set_timeframe(workspace, timeframe)))
         }),
         C::SetSymbol {
             workspace_id,
@@ -134,7 +127,7 @@ pub fn run(
                 None => active_workspace(tabs)?,
             };
             tabs.with_workspace(workspace_id, |workspace| {
-                set_symbol(workspace, chart_id, &item, ctx)
+                set_symbol(workspace, chart_id, &item)
                     .map(|result| McpReply::ChartChanged(Box::new(result)))
             })
         }
@@ -345,12 +338,8 @@ pub fn charts_result(workspace: &ChartWorkspace) -> ChartsResult {
 }
 
 /// Adds the chart through the workspace's own path and describes the outcome.
-pub fn add_chart(
-    workspace: &mut ChartWorkspace,
-    instrument: &InstrumentId,
-    ctx: &eframe::egui::Context,
-) -> AddChartResult {
-    let outcome = workspace.add_chart_for(instrument, ctx);
+pub fn add_chart(workspace: &mut ChartWorkspace, instrument: &InstrumentId) -> AddChartResult {
+    let outcome = workspace.add_chart_for(instrument);
     let chart = workspace
         .chart_summaries()
         .into_iter()
@@ -604,13 +593,9 @@ pub fn session_statistics(
 }
 
 /// Moves the workspace to another timeframe through the toolbar's own path.
-pub fn set_timeframe(
-    workspace: &mut ChartWorkspace,
-    timeframe: Timeframe,
-    ctx: &eframe::egui::Context,
-) -> TimeframeResult {
+pub fn set_timeframe(workspace: &mut ChartWorkspace, timeframe: Timeframe) -> TimeframeResult {
     let previous = workspace.timeframe();
-    let changed = workspace.set_timeframe_for_mcp(timeframe, ctx);
+    let changed = workspace.set_timeframe_for_mcp(timeframe);
     TimeframeResult {
         workspace_id: workspace.id().to_string(),
         timeframe: workspace.timeframe().label(),
@@ -650,7 +635,6 @@ pub fn set_symbol(
     workspace: &mut ChartWorkspace,
     chart_id: Option<u64>,
     item: &WatchlistInstrument,
-    ctx: &eframe::egui::Context,
 ) -> Result<ChartChangeResult, McpError> {
     let chart_id = match chart_id {
         Some(id) => id,
@@ -663,7 +647,7 @@ pub fn set_symbol(
         })?,
     };
     let changed = workspace
-        .set_symbol_for_mcp(chart_id, item, ctx)
+        .set_symbol_for_mcp(chart_id, item)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
     Ok(ChartChangeResult {
         workspace_id: workspace.id().to_string(),

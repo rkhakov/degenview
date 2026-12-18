@@ -60,6 +60,8 @@ pub type FileSave = Pending<Result<Option<PathBuf>, String>>;
 
 struct Inner {
     ctx: Option<egui::Context>,
+    /// Grows with every change the editors draw.
+    published: u64,
     book: ThemeBook,
     prefs: EditorPrefs,
     /// Why changes to themes are not saved, when a stored row could not be read.
@@ -204,6 +206,7 @@ impl Inner {
                 line_height: typography.line_height,
             },
         );
+        self.published += 1;
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
         }
@@ -425,6 +428,7 @@ impl EditorThemeHost {
         let (reply_to, replies) = channel();
         let mut inner = Inner {
             ctx: None,
+            published: 0,
             book: loaded.book,
             prefs: loaded.prefs,
             themes_unwritable: loaded.themes_unwritable,
@@ -478,6 +482,11 @@ impl EditorThemeHost {
         {
             inner.flush(store);
         }
+    }
+
+    /// See [`Inner::published`]: the windows that show an editor repaint when it moves.
+    pub fn revision(&self) -> u64 {
+        self.lock().published
     }
 
     /// Reads the themes and choices again, after iCloud Sync changed them. Unsaved changes of this
