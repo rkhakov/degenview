@@ -230,9 +230,6 @@ impl DegenViewApp {
                 })
             },
         );
-        self.alerts
-            .window
-            .follow(ctx, lock(&self.alerts.host).changes());
         // The banner is one for every window: shown, gone or dismissed in one, it is in all.
         let shown = (self.alerts.revision(), self.alerts.banner().up());
         if shown != self.alerts_shown {

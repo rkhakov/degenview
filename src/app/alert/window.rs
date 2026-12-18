@@ -5,17 +5,22 @@ use super::registration::AlertRegistration;
 use crate::app::AppAction;
 use crate::app::window::{raise_viewport, settings_viewport_id};
 use crate::clock::now_ms;
+use crate::host::Deadlines;
 use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::settings::SettingsHost;
 use crate::i18n::tr;
+use crate::model::alert::draft::converted_price;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
-use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
+use crate::model::alert::{
+    AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertServiceState, AlertState, PriceUnit,
+};
 use crate::model::watchlist::quote::Freshness;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::store::SharedStore;
+use crate::store::pine::PineAlertHistoryEvent;
+use crate::store::{SharedStore, Store};
 use crate::ui::alert::center::{
-    self, AlertCenterAction, AlertCenterInput, AlertCenterState, QuoteSummary,
+    self, AlertCenterAction, AlertCenterInput, AlertCenterState, LiveFace, QuoteSummary,
 };
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
 use crate::ui::alert::pine_editor::{
@@ -26,6 +31,7 @@ use degenview_market_core::{DataSource, lock::lock};
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 /// The Alerts window's viewport.
 pub(in crate::app) fn alerts_viewport_id() -> egui::ViewportId {
@@ -51,8 +57,44 @@ struct AlertsWindowState {
     editor: Option<PriceAlertEditorState>,
     script_editor: Option<ScriptEditor>,
     action_error: Option<String>,
-    /// The alert host's [`AlertHost::changes`] when the window was last asked to draw them.
-    followed_changes: u64,
+    /// What the window showed from elsewhere when it last drew, or was asked to.
+    shown: Shown,
+}
+
+/// What the Alerts window shows that changes while nothing happens in the window itself.
+#[derive(Default, PartialEq)]
+struct Shown {
+    /// The alert host's [`AlertHost::changes`]: the price alerts and what fired.
+    changes: u64,
+    service_state: AlertServiceState,
+    /// What the centre shows of quotes and webhook deliveries.
+    live: LiveFace,
+    script_alerts: Vec<ScriptAlertRow>,
+    script_history: Arc<Vec<PineAlertHistoryEvent>>,
+}
+
+impl Shown {
+    fn read(
+        center: &AlertCenterState,
+        env: &AlertsWindowEnv,
+        store: &Store,
+        host: &AlertHost,
+    ) -> Self {
+        let snapshot = host.snapshot();
+        Self {
+            changes: host.changes(),
+            service_state: env.registration.service_state(),
+            live: center::live_face(
+                center,
+                &snapshot.alerts,
+                &snapshot.history,
+                &|key| quote_summary(&env.quote_book, key),
+                &store.webhook_delivery_summaries(),
+            ),
+            script_alerts: script_alert_rows(store, &lock(&env.pine_host)),
+            script_history: store.pine_alert_history_cached(),
+        }
+    }
 }
 
 struct ScriptEditor {
@@ -97,17 +139,40 @@ impl AlertsWindow {
         lock(&self.state).action_error = Some(error);
     }
 
-    /// Asks the open window for a frame when the alerts it lists changed (`changes` is the alert
-    /// host's [`AlertHost::changes`]). They change on the root's alert turn: after the window's
-    /// own frame queued a delete, a pause or an edit, or from elsewhere (a chart's new alert, one
-    /// that fired, another Mac). Nothing else draws this window then, and its list would stay as
-    /// it was until the pointer moves over it.
-    pub(super) fn follow(&self, ctx: &egui::Context, changes: u64) {
-        let followed = std::mem::replace(&mut lock(&self.state).followed_changes, changes);
-        if followed != changes && self.is_open() {
-            crate::host::repaint_once(ctx, alerts_viewport_id());
-        }
+    #[cfg(test)]
+    pub(super) fn show_tab(&self, tab: center::AlertTab) {
+        lock(&self.state).center.tab = tab;
     }
+
+    #[cfg(test)]
+    pub(super) fn edit(&self, editor: PriceAlertEditorState) {
+        lock(&self.state).editor = Some(editor);
+    }
+}
+
+/// The market price an alert row compares against, from `book`.
+fn quote_summary(book: &WatchlistQuoteBook, key: &str) -> Option<QuoteSummary> {
+    let quote = book.get_by_key(key)?;
+    Some(QuoteSummary {
+        price: quote.last?,
+        unit: PriceUnit::Quote,
+        fresh: quote.freshness == Freshness::Live,
+    })
+}
+
+/// The script alerts as the window lists them.
+fn script_alert_rows(store: &Store, pine: &PineSubscriptionHost) -> Vec<ScriptAlertRow> {
+    store
+        .pine_subscriptions_cached()
+        .iter()
+        .map(|subscription| {
+            ScriptAlertRow::from_subscription(
+                subscription,
+                pine.data_status(subscription.id).as_ref(),
+                pine.failure(subscription.id).as_ref(),
+            )
+        })
+        .collect()
 }
 
 /// What the Alerts window's callback reads and changes; cloned into it each frame.
@@ -126,8 +191,36 @@ pub(super) struct AlertsWindowEnv {
     pub(super) market: Option<PineAlertMarket>,
 }
 
+/// Asks the open window for a frame when what it shows changed elsewhere: the runtime applied a
+/// command it queued or an alert fired, another window or Mac edited one, a quote arrived on the
+/// feed's thread, a webhook delivery ended on its own. Nothing else draws the window then, and it
+/// would stay as it was until the pointer moves over it.
+///
+/// Lock order, as in [`show`]: the store, the window's state, then the hosts one at a time.
+pub(super) fn follow(ctx: &egui::Context, env: &AlertsWindowEnv) {
+    let store = lock(&env.store);
+    let mut state = lock(&env.window.state);
+    let shown = Shown::read(&state.center, env, &store, &lock(&env.alert_host));
+    // The sheet keeps its current price until a new live one.
+    let sheet_moved = state.editor.as_ref().is_some_and(|editor| {
+        let draft = &editor.draft;
+        let quote = env.quote_book.get_by_key(&draft.asset().key());
+        let price = env
+            .fx
+            .with(|rates| converted_price(quote.as_ref(), draft.asset(), draft.unit(), rates));
+        price
+            .flatten()
+            .is_some_and(|price| draft.current_price() != Some(price))
+    });
+    if shown != state.shown || sheet_moved {
+        state.shown = shown;
+        crate::host::repaint_once(ctx, alerts_viewport_id());
+    }
+}
+
 /// Shows the Alerts window (the caller checked it is open).
 pub(super) fn sync_viewport(ctx: &egui::Context, env: AlertsWindowEnv) {
+    follow(ctx, &env);
     let builder = crate::ui::window::chrome::branded(
         egui::ViewportBuilder::default()
             .with_title(tr!("Alerts"))
@@ -213,52 +306,37 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
         raise_viewport(ui.ctx(), script_editor_viewport_id());
     }
     window.was_focused = focused;
-    let script_alerts: Vec<ScriptAlertRow> = {
-        let pine = lock(&env.pine_host);
-        store
-            .pine_subscriptions_cached()
-            .iter()
-            .map(|subscription| {
-                ScriptAlertRow::from_subscription(
-                    subscription,
-                    pine.data_status(subscription.id).as_ref(),
-                    pine.failure(subscription.id).as_ref(),
-                )
-            })
-            .collect()
-    };
-    let script_history = store.pine_alert_history_cached();
     let muted = store.muted_alerts_cached();
     let sync_enabled = store.sync_enabled();
     let actions = if let Ok(host) = env.alert_host.lock() {
+        window.shown = Shown::read(&window.center, env, &store, &host);
         let snapshot = host.snapshot();
+        let now = now_ms();
         let input = AlertCenterInput {
             load_error: host.load_error(),
             action_error: window.action_error.as_deref(),
-            script_history: &script_history,
+            script_history: &window.shown.script_history,
             alerts: &snapshot.alerts,
             history: &snapshot.history,
             health: &snapshot.health,
-            service_state: env.registration.service_state(),
-            quote: &|key| {
-                let quote = env.quote_book.get_by_key(key)?;
-                Some(QuoteSummary {
-                    price: quote.last?,
-                    unit: PriceUnit::Quote,
-                    fresh: quote.freshness == Freshness::Live,
-                })
-            },
-            webhook_summary: &|event_id| store.webhook_delivery_summary(event_id),
-            script_alerts: &script_alerts,
+            service_state: window.shown.service_state,
+            quote: &|key| quote_summary(&env.quote_book, key),
+            webhook_summary: &store.webhook_delivery_summaries(),
+            script_alerts: &window.shown.script_alerts,
             muted: &muted,
             sync_enabled,
-            now_ms: now_ms(),
-            utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now_ms()),
+            now_ms: now,
+            utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now),
         };
-        ui.add_enabled_ui(!editor_open, |ui| {
-            center::show(ui, &mut window.center, &input)
-        })
-        .inner
+        let actions = ui
+            .add_enabled_ui(!editor_open, |ui| {
+                center::show(ui, &mut window.center, &input)
+            })
+            .inner;
+        let mut due = Deadlines::new(Instant::now());
+        due.add_ms(center::next_time_change_ms(&window.center, &input), now);
+        due.ask(ui.ctx());
+        actions
     } else {
         Vec::new()
     };

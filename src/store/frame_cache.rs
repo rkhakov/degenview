@@ -238,22 +238,26 @@ impl Store {
             .get(self.change_stamp(), read)
     }
 
-    /// How many of `event_id`'s webhook deliveries arrived, of how many were attempted; `None`
-    /// when it posted to none. Kept per event until the next write.
-    pub fn webhook_delivery_summary(&self, event_id: u64) -> Option<(usize, usize)> {
-        self.frame_caches
-            .webhook_summaries
-            .get(self.change_stamp(), event_id, |&event_id| {
-                let rows = self.webhook_deliveries(&[event_id]);
-                let rows = rows.get(&event_id)?;
-                let delivered = rows
-                    .iter()
-                    .filter(|row| {
-                        row.state == crate::model::webhook::WebhookDeliveryState::Delivered
-                    })
-                    .count();
-                Some((delivered, rows.len()))
-            })
+    /// How many of an event's webhook deliveries arrived, of how many were attempted; `None` when
+    /// it posted to none. Kept per event until the next write. One look at the database state
+    /// serves every event a list asks for, however many it lists.
+    pub fn webhook_delivery_summaries(&self) -> impl Fn(u64) -> Option<(usize, usize)> + '_ {
+        let stamp = self.change_stamp();
+        move |event_id| {
+            self.frame_caches
+                .webhook_summaries
+                .get(stamp, event_id, |&event_id| {
+                    let rows = self.webhook_deliveries(&[event_id]);
+                    let rows = rows.get(&event_id)?;
+                    let delivered = rows
+                        .iter()
+                        .filter(|row| {
+                            row.state == crate::model::webhook::WebhookDeliveryState::Delivered
+                        })
+                        .count();
+                    Some((delivered, rows.len()))
+                })
+        }
     }
 }
 
@@ -366,11 +370,11 @@ mod tests {
     fn webhook_summaries_follow_new_deliveries() {
         use crate::model::webhook::WebhookDeliverySource;
         let store = Store::open_in_memory().expect("open");
-        assert_eq!(store.webhook_delivery_summary(9), None);
+        assert_eq!(store.webhook_delivery_summaries()(9), None);
         store
             .claim_webhook_delivery(1, WebhookDeliverySource::Price, 9, 1_000)
             .expect("claim");
-        assert_eq!(store.webhook_delivery_summary(9), Some((0, 1)));
+        assert_eq!(store.webhook_delivery_summaries()(9), Some((0, 1)));
     }
 
     #[test]
