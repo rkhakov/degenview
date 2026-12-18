@@ -43,10 +43,9 @@ fn drawing_a_grid_never_marks_the_tab_unsaved() {
     // One chart beside two stacked ones, not drawn yet.
     let mut rig = Rig::new(&[]);
     for symbol in ["BTCUSDT", "ETHUSDT", "SOLUSDT"] {
-        let ctx = rig.ctx.clone();
         let id = rig
             .workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol))
             .chart_id;
         rig.ids.push(id);
     }
@@ -107,7 +106,6 @@ fn dragged_sizes_come_back_after_a_restart() {
         rig.workspace.quote_book.clone(),
         rig.workspace.quote_coordinator.clone(),
         rig.workspace.store.clone(),
-        &rig.ctx,
     );
     assert_eq!(restored.grid, kept);
 }
@@ -116,8 +114,7 @@ fn dragged_sizes_come_back_after_a_restart() {
 fn a_preset_of_rows_is_drawn_resized_and_saved_as_rows() {
     let mut rig = rig(&["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
     rig.workspace.focus_chart(rig.ids[1]);
-    let ctx = rig.ctx.clone();
-    rig.workspace.pick_preset(shape(Split::Rows, &[2, 1]), &ctx);
+    rig.workspace.pick_preset(shape(Split::Rows, &[2, 1]));
     rig.settle();
 
     // The focused chart has the wide place under the other two.
@@ -140,7 +137,6 @@ fn a_preset_of_rows_is_drawn_resized_and_saved_as_rows() {
         rig.workspace.quote_book.clone(),
         rig.workspace.quote_coordinator.clone(),
         rig.workspace.store.clone(),
-        &rig.ctx,
     );
     assert_eq!(restored.grid, rig.workspace.grid);
 }
@@ -233,9 +229,7 @@ fn symbols(workspace: &ChartWorkspace) -> Vec<&str> {
 fn a_preset_with_places_to_spare_copies_the_focused_chart() {
     let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
     rig.workspace.focus_chart(rig.ids[1]);
-    let ctx = rig.ctx.clone();
-    rig.workspace
-        .pick_preset(shape(Split::Columns, &[2, 2]), &ctx);
+    rig.workspace.pick_preset(shape(Split::Columns, &[2, 2]));
 
     assert!(rig.workspace.applying_preset.is_none(), "nothing to ask");
     assert_eq!(
@@ -253,16 +247,14 @@ fn a_preset_with_places_to_spare_copies_the_focused_chart() {
 fn a_preset_that_removes_charts_waits_to_be_confirmed() {
     let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
     rig.workspace.focus_chart(rig.ids[2]);
-    let ctx = rig.ctx.clone();
-    rig.workspace.pick_preset(shape(Split::Columns, &[1]), &ctx);
+    rig.workspace.pick_preset(shape(Split::Columns, &[1]));
     assert_eq!(
         rig.workspace.applying_preset,
         Some(shape(Split::Columns, &[1]))
     );
     assert_eq!(rig.workspace.chart_count(), 3);
 
-    rig.workspace
-        .apply_preset(shape(Split::Columns, &[1]), &ctx);
+    rig.workspace.apply_preset(shape(Split::Columns, &[1]));
     assert_eq!(symbols(&rig.workspace), ["SOLUSDT"]);
 }
 
@@ -271,9 +263,7 @@ fn the_preset_the_grid_is_in_moves_nothing() {
     let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
     rig.workspace.focus_chart(rig.ids[1]);
     let before = rig.workspace.grid.clone();
-    let ctx = rig.ctx.clone();
-    rig.workspace
-        .pick_preset(shape(Split::Columns, &[1, 1]), &ctx);
+    rig.workspace.pick_preset(shape(Split::Columns, &[1, 1]));
 
     assert_eq!(rig.workspace.grid, before);
 }
@@ -281,13 +271,11 @@ fn the_preset_the_grid_is_in_moves_nothing() {
 #[test]
 fn a_gauge_is_never_multiplied() {
     let gauge = InstrumentId::new(DataSource::CoinMarketCap, "fear-greed");
-    let ctx = eframe::egui::Context::default();
 
     let mut rig = Rig::new(&["BTCUSDT"]);
-    let id = rig.workspace.add_chart_for(&gauge, &ctx).chart_id;
+    let id = rig.workspace.add_chart_for(&gauge).chart_id;
     rig.workspace.focus_chart(id);
-    rig.workspace
-        .pick_preset(shape(Split::Columns, &[2, 2]), &ctx);
+    rig.workspace.pick_preset(shape(Split::Columns, &[2, 2]));
     let gauges = |workspace: &ChartWorkspace| {
         workspace
             .charts
@@ -299,16 +287,15 @@ fn a_gauge_is_never_multiplied() {
     assert_eq!(gauges(&rig.workspace), 1);
 
     let mut alone = empty_workspace(1);
-    let id = alone.add_chart_for(&gauge, &ctx).chart_id;
-    alone.pick_preset(shape(Split::Columns, &[1, 1]), &ctx);
-    alone.duplicate_chart(id, &ctx);
+    let id = alone.add_chart_for(&gauge).chart_id;
+    alone.pick_preset(shape(Split::Columns, &[1, 1]));
+    alone.duplicate_chart(id);
     assert_eq!(alone.chart_count(), 1);
 }
 
 #[test]
 fn a_copied_charts_groups_are_its_own() {
     let mut rig = Rig::new(&["BTCUSDT"]);
-    let ctx = rig.ctx.clone();
     let source = rig.ids[0];
     let index = rig.workspace.chart_index(source).expect("chart");
     let mut grouped = vec![rectangle(1, 0), rectangle(2, 5)];
@@ -320,7 +307,7 @@ fn a_copied_charts_groups_are_its_own() {
         }];
     }
     *rig.workspace.charts[index].drawings.shown_mut() = grouped;
-    rig.workspace.duplicate_chart(source, &ctx);
+    rig.workspace.duplicate_chart(source);
 
     let groups = |chart: u64| -> Vec<u64> {
         let index = rig.workspace.chart_index(chart).expect("chart");
@@ -343,8 +330,7 @@ fn a_copied_charts_groups_are_its_own() {
 fn a_tab_of_cards_alone_cannot_grow() {
     let mut workspace = empty_workspace(1);
     workspace.add_card(PortfolioCard::new(CardKind::Value, None));
-    let ctx = eframe::egui::Context::default();
-    workspace.pick_preset(shape(Split::Columns, &[1, 1]), &ctx);
+    workspace.pick_preset(shape(Split::Columns, &[1, 1]));
 
     assert_eq!(workspace.chart_count(), 1);
 }
@@ -360,8 +346,7 @@ fn a_duplicate_has_the_drawings_scripts_and_scale_of_its_chart() {
         .chart
         .add_pine_instance(None, "script", "//@version=6\nindicator(\"x\")");
     let kept = rig.workspace.charts[0].persisted();
-    let ctx = rig.ctx.clone();
-    rig.workspace.duplicate_chart(rig.ids[0], &ctx);
+    rig.workspace.duplicate_chart(rig.ids[0]);
 
     assert_eq!(rig.workspace.chart_count(), 2);
     let mut copy = rig.workspace.charts[1].persisted();
@@ -502,12 +487,11 @@ fn the_crosshair_is_on_every_chart_until_it_is_unlinked() {
     let (first, second) = (rig.at(0, (0.5, 0.5)), rig.at(1, (0.5, 0.5)));
     assert_eq!(charts_with_a_crosshair(&mut rig, first), [true, true]);
 
-    let ctx = rig.ctx.clone();
     let unlinked = ChartSyncSettings {
         crosshair: false,
         ..rig.workspace.sync
     };
-    rig.workspace.set_sync(unlinked, &ctx);
+    rig.workspace.set_sync(unlinked);
     assert!(rig.workspace.is_dirty(), "a change to the layout");
     assert_eq!(charts_with_a_crosshair(&mut rig, first), [true, false]);
     assert_eq!(charts_with_a_crosshair(&mut rig, second), [false, true]);

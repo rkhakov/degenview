@@ -32,10 +32,7 @@ fn bitcoin(id: u64, store: &SharedStore) -> (ChartWorkspace, u64) {
         store.clone(),
     );
     let chart = workspace
-        .add_chart_for(
-            &InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-            &eframe::egui::Context::default(),
-        )
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     (workspace, chart)
 }

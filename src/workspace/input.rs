@@ -31,10 +31,10 @@ impl ChartWorkspace {
         let (undo, redo) =
             ui.input(|input| (shortcut::UNDO.peek(input), shortcut::REDO.peek(input)));
         if undo && reach {
-            self.undo(ui.ctx());
+            self.undo();
         }
         if redo && reach {
-            self.redo(ui.ctx());
+            self.redo();
         }
         if reach && ui.input_mut(|input| shortcut::HIDE_DRAWINGS.consume(input)) {
             self.tools.toggle_hide_all();

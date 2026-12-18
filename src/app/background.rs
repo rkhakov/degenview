@@ -138,7 +138,7 @@ impl DegenViewApp {
             {
                 self.app_themes.reload(&store);
             }
-            ctx.request_repaint();
+            self.tabs.repaint_windows(ctx);
         }
     }
 }

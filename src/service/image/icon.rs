@@ -21,6 +21,7 @@
 
 use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
+use crate::service::notify::{Notify, Waiters};
 use degenview_market::venue::coins::CoinDirectory;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
@@ -71,6 +72,8 @@ struct Entry {
     seeded: bool,
     /// `url` came from storage past `URL_TTL`: show it, but resolve again.
     revalidate: bool,
+    /// The windows that asked while it was resolving, woken when it finds artwork to show.
+    waiting: Waiters,
 }
 
 fn cache() -> &'static Mutex<HashMap<String, Entry>> {
@@ -138,37 +141,20 @@ pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
     entry.url.clone()
 }
 
-/// Ensure an icon is resolving in the background; the URL appears via `get_url`. The base
-/// asset is read off the ticker (`SEIUSDT` → `sei`).
-pub fn request(source: DataSource, ticker: &str) {
-    request_with_base(source, ticker, &base_symbol(source, ticker));
+/// Ensure an icon is resolving in the background; the URL appears via `get_url`, and `wake` (the
+/// asking window's) is called when it does. The base asset is read off the ticker (`SEIUSDT` →
+/// `sei`).
+pub fn request(source: DataSource, ticker: &str, wake: Notify) {
+    request_with_base(source, ticker, &base_symbol(source, ticker), wake);
 }
 
 /// Like `request`, for callers that know the market's base asset already (a portfolio asset's
 /// ticker, while its `ticker` is the provider's own id: a CoinGecko coin id, a DEX pair address).
-pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
+pub fn request_with_base(source: DataSource, ticker: &str, base: &str, wake: Notify) {
     let cache_key = key(source, ticker);
-    {
-        let mut guard = lock(cache());
-        let entry = guard.entry(cache_key.clone()).or_default();
-        if entry.resolving {
-            return;
-        }
-        if !entry.seeded {
-            seed(entry, &cache_key, lookup::shared());
-        }
-        if entry.url.is_some() && !entry.revalidate {
-            return;
-        }
-        if entry
-            .retry_after
-            .is_some_and(|after| Instant::now() < after)
-        {
-            return;
-        }
-        entry.resolving = true;
+    if !wait_for(&mut lock(cache()), &cache_key, wake) {
+        return;
     }
-
     let base = source
         .multiple_of(ticker)
         .unwrap_or_else(|| base.to_owned())
@@ -176,26 +162,81 @@ pub fn request_with_base(source: DataSource, ticker: &str, base: &str) {
     let ticker = ticker.to_owned();
     std::thread::spawn(move || {
         let (url, failed) = resolve(source, &ticker, &base);
-        if let Ok(mut guard) = cache().lock()
-            && let Some(entry) = guard.get_mut(&cache_key)
-        {
-            finish(entry, &cache_key, url, failed, lookup::shared());
-        }
+        let waiting = match cache().lock() {
+            Ok(mut entries) => settle(&mut entries, &cache_key, url, failed, lookup::shared()),
+            Err(_) => Waiters::default(),
+        };
+        // Woken with the cache unlocked: a window's frame reads it.
+        waiting.notify();
     });
 }
 
-/// Records what the chain found. An entry that is gone — the cache was cleared while the lookup
-/// ran — is not brought back by the answer.
-fn finish(entry: &mut Entry, key: &str, url: Option<String>, failed: bool, store: &LookupCache) {
+/// Puts the window `wake` wakes among those waiting for the artwork under `key`, and returns
+/// whether a lookup must start for it: none is running, none is due later, and the artwork is
+/// not known already (no window waits for what it can draw now).
+fn wait_for(entries: &mut HashMap<String, Entry>, key: &str, wake: Notify) -> bool {
+    let entry = entries.entry(key.to_owned()).or_default();
+    if entry.resolving {
+        entry.waiting.add(wake);
+        return false;
+    }
+    if !entry.seeded {
+        seed(entry, key, lookup::shared());
+    }
+    if entry.url.is_some() && !entry.revalidate {
+        return false;
+    }
+    if entry
+        .retry_after
+        .is_some_and(|after| Instant::now() < after)
+    {
+        return false;
+    }
+    entry.resolving = true;
+    entry.waiting.add(wake);
+    true
+}
+
+/// Records a lookup's answer, and returns the windows to wake: those that asked, if there is new
+/// artwork for them to show.
+fn settle(
+    entries: &mut HashMap<String, Entry>,
+    key: &str,
+    url: Option<String>,
+    failed: bool,
+    store: &LookupCache,
+) -> Waiters {
+    let Some(entry) = entries.get_mut(key) else {
+        return Waiters::default();
+    };
+    let waiting = std::mem::take(&mut entry.waiting);
+    if finish(entry, key, url, failed, store) {
+        waiting
+    } else {
+        Waiters::default()
+    }
+}
+
+/// Records what the chain found, and returns whether the artwork shown changes. An entry that is
+/// gone — the cache was cleared while the lookup ran — is not brought back by the answer.
+fn finish(
+    entry: &mut Entry,
+    key: &str,
+    url: Option<String>,
+    failed: bool,
+    store: &LookupCache,
+) -> bool {
     entry.resolving = false;
     entry.revalidate = false;
     match url {
         Some(url) => {
             store.put(URL_NAMESPACE, key, &Some(&url));
+            let changed = entry.url.as_ref() != Some(&url);
             entry.url = Some(url);
+            changed
         }
         // Re-resolving a stored artwork found nothing now: keep showing it.
-        None if entry.url.is_some() => {}
+        None if entry.url.is_some() => false,
         None => {
             entry.retry_after =
                 Some(Instant::now() + if failed { FAILURE_RETRY } else { NEGATIVE_TTL });
@@ -203,6 +244,7 @@ fn finish(entry: &mut Entry, key: &str, url: Option<String>, failed: bool, store
             if !failed {
                 store.put(URL_NAMESPACE, key, &None::<String>);
             }
+            false
         }
     }
 }
@@ -705,6 +747,40 @@ mod tests {
         assert_eq!(entry.url.as_deref(), Some("https://x/new.png"));
     }
 
+    /// A window that drew the monogram while the lookup ran is drawn again when artwork is found,
+    /// once however many of its frames asked; a lookup that finds nothing new wakes no window.
+    #[test]
+    fn the_windows_that_asked_are_woken_once_when_artwork_is_found() {
+        use crate::service::notify::Notify;
+        let (store, _) = store();
+        let counted = |window: u64| {
+            let calls = Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let counter = Arc::clone(&calls);
+            let wake = Notify::for_window(window, move |_| {
+                counter.fetch_add(1, Ordering::SeqCst);
+            });
+            (wake, calls)
+        };
+        for (url, woken) in [(Some("https://x/w.png"), 1), (None, 0)] {
+            let mut entries = HashMap::new();
+            let (wake, calls) = counted(1);
+            let (other, other_calls) = counted(2);
+            assert!(wait_for(&mut entries, "k:wake", wake.clone()), "starts");
+            assert!(!wait_for(&mut entries, "k:wake", wake), "asked again");
+            assert!(!wait_for(&mut entries, "k:wake", other), "another window");
+            settle(
+                &mut entries,
+                "k:wake",
+                url.map(str::to_owned),
+                false,
+                &store,
+            )
+            .notify();
+            assert_eq!(calls.load(Ordering::SeqCst), woken, "{url:?}");
+            assert_eq!(other_calls.load(Ordering::SeqCst), woken, "{url:?}");
+        }
+    }
+
     #[test]
     fn the_first_look_does_not_resolve_what_is_already_stored() {
         // The global store is memory-only under test: this is the public path end to end.
@@ -714,7 +790,11 @@ mod tests {
             get_url(DataSource::Binance, "PERSISTEDTESTUSDT").as_deref(),
             Some("https://x/p.png")
         );
-        request(DataSource::Binance, "PERSISTEDTESTUSDT");
+        request(
+            DataSource::Binance,
+            "PERSISTEDTESTUSDT",
+            crate::service::notify::counting::counter().0,
+        );
         let guard = cache().lock().unwrap();
         // (Another test may have cleared the map meanwhile; either way nothing is resolving.)
         assert!(

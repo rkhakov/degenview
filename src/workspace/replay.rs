@@ -500,10 +500,9 @@ mod tests {
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn rig() -> (ChartWorkspace, u64) {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let chart_id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         workspace
             .charts
@@ -619,10 +618,9 @@ mod tests {
 
     #[test]
     fn a_refused_start_leaves_the_focused_chart_alone() {
-        let ctx = egui::Context::default();
         let (mut workspace, first) = rig();
         let second = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"))
             .chart_id;
         workspace.focus_chart(first);
         assert_eq!(workspace.focused, Some(first));

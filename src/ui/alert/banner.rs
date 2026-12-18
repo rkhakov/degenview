@@ -56,8 +56,13 @@ impl SharedAlertBanner {
         lock(&self.0).show_script(id, name, message, at);
     }
 
-    pub fn is_empty(&self) -> bool {
-        lock(&self.0).is_empty()
+    /// The banner up, by the alert it shows and when it came, if one is.
+    pub fn up(&self) -> Option<(u64, i64)> {
+        let state = lock(&self.0);
+        state
+            .price
+            .as_ref()
+            .map(|banner| (banner.id, banner.shown_at_ms))
     }
 
     /// Paints the banner into the window `ctx` belongs to, if one is up.
@@ -313,7 +318,7 @@ mod tests {
                 .all(|ctx| !painted(ctx, 1_000 + AUTO_DISMISS_MS)),
             "and every window drops it when it expires"
         );
-        assert!(banner.is_empty());
+        assert!(banner.up().is_none());
     }
 
     #[test]

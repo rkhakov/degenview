@@ -270,7 +270,6 @@ impl ChartWorkspace {
     pub(in crate::workspace) fn open_in_last_layout(
         &mut self,
         instrument: &InstrumentId,
-        ctx: &egui::Context,
     ) -> Option<AddChartOutcome> {
         if !self.charts.is_empty()
             || self.layout.active_view_id.is_some()
@@ -279,7 +278,7 @@ impl ChartWorkspace {
             return None;
         }
         let view = self.last_saved_view()?;
-        self.restore_saved_view(&view, ctx);
+        self.restore_saved_view(&view);
         let retarget = if instrument.source == DataSource::CoinMarketCap {
             // CoinMarketCap gauges neither lead nor follow normal price charts: only retarget an
             // existing gauge in the layout, never displace a price pane.
@@ -298,7 +297,7 @@ impl ChartWorkspace {
                 let id = existing.id;
                 self.focus_chart(id);
                 if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
-                    self.follow_symbol(id, ctx);
+                    self.follow_symbol(id);
                 }
                 id
             } else if let Some(target_id) = retarget {
@@ -310,13 +309,13 @@ impl ChartWorkspace {
                 if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == target_id) {
                     chart.replace_market(&item);
                 }
-                self.market_changed(target_id, ctx);
+                self.market_changed(target_id);
                 if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
-                    self.follow_symbol(target_id, ctx);
+                    self.follow_symbol(target_id);
                 }
                 target_id
             } else {
-                self.add_chart_with_symbol(&instrument.symbol, instrument.source, ctx);
+                self.add_chart_with_symbol(&instrument.symbol, instrument.source);
                 self.charts.last().map_or(0, |chart| chart.id)
             };
         // Clean baseline so opening an asset in the last layout does not look unsaved or trigger
@@ -492,24 +491,24 @@ impl ChartWorkspace {
     fn request_pending_layout(&mut self, pending: PendingLayout, ctx: &egui::Context) {
         if self.autosave_enabled() {
             if self.flush_autosave() {
-                self.apply_pending_layout(pending, ctx);
+                self.apply_pending_layout(pending);
             }
         } else if self.is_dirty() {
             self.layout.pending = Some(pending);
             ctx.request_repaint();
         } else {
-            self.apply_pending_layout(pending, ctx);
+            self.apply_pending_layout(pending);
         }
     }
 
-    fn apply_pending_layout(&mut self, pending: PendingLayout, ctx: &egui::Context) {
+    fn apply_pending_layout(&mut self, pending: PendingLayout) {
         match pending {
-            PendingLayout::Open(id) => self.apply_saved_view_by_id(id, ctx),
-            PendingLayout::New => self.reset_to_new_layout(ctx),
+            PendingLayout::Open(id) => self.apply_saved_view_by_id(id),
+            PendingLayout::New => self.reset_to_new_layout(),
         }
     }
 
-    fn reset_to_new_layout(&mut self, ctx: &egui::Context) {
+    fn reset_to_new_layout(&mut self) {
         let kept = self.focused_market_chart().map(Chart::market_state);
         self.charts.clear();
         self.grid = ChartGrid::default();
@@ -526,12 +525,12 @@ impl ChartWorkspace {
         self.drop_unsaved_shared();
         if let Some(market) = kept {
             let id = self.fresh_id();
-            let mut chart = self.new_chart(id, market.symbol, market.source, ctx);
+            let mut chart = self.new_chart(id, market.symbol, market.source);
             chart.chart.set_title(market.title);
             chart.image_url = market.image_url;
             chart.pm_series = market.pm_series;
             if !chart.pm_series.is_empty() {
-                chart.fetch(Timeframe::DAY_1, ctx);
+                chart.fetch(Timeframe::DAY_1, &self.wake);
             }
             self.charts.push(chart);
             self.grid.place(id, &mut self.next_id);
@@ -542,7 +541,7 @@ impl ChartWorkspace {
         self.layout.autosave = AutosaveState::default();
     }
 
-    fn apply_saved_view_by_id(&mut self, id: u64, ctx: &egui::Context) {
+    fn apply_saved_view_by_id(&mut self, id: u64) {
         let Some(view) = self
             .load_saved_views()
             .into_iter()
@@ -550,7 +549,7 @@ impl ChartWorkspace {
         else {
             return;
         };
-        self.apply_saved_view(&view, ctx);
+        self.apply_saved_view(&view);
     }
 
     /// Copies the current layout (unsaved changes included) under a new identity; the original
@@ -626,11 +625,11 @@ impl ChartWorkspace {
 
     /// Rebuilds the workspace's charts, grid and active-layout identity from `view`, without
     /// setting the dirty baseline or touching `last_opened_at_ms`.
-    fn restore_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
+    fn restore_saved_view(&mut self, view: &SavedView) {
         self.charts.clear();
         for saved in &view.charts {
             self.charts
-                .push(Chart::restored(saved.clone(), view.timeframe, ctx));
+                .push(Chart::restored(saved.clone(), view.timeframe, &self.wake));
         }
         self.shared_timeframe = view.timeframe;
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
@@ -651,8 +650,8 @@ impl ChartWorkspace {
     }
 
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
-    fn apply_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
-        self.restore_saved_view(view, ctx);
+    fn apply_saved_view(&mut self, view: &SavedView) {
+        self.restore_saved_view(view);
         self.set_baseline();
         self.layout.autosave = AutosaveState::default();
         let _ = self.update_active_view(|opened| opened.last_opened_at_ms = Some(now_ms()));
@@ -681,7 +680,7 @@ impl ChartWorkspace {
                                 && let Some(pending) = then
                             {
                                 self.layout.pending = None;
-                                self.apply_pending_layout(pending, ctx);
+                                self.apply_pending_layout(pending);
                             }
                         }
                         NamePrompt::Copy => self.copy_layout(name),
@@ -716,12 +715,12 @@ impl ChartWorkspace {
                     );
                 } else if self.save_active(true) {
                     self.layout.pending = None;
-                    self.apply_pending_layout(pending, ctx);
+                    self.apply_pending_layout(pending);
                 }
             }
             Some(UnsavedChoice::Discard) => {
                 self.layout.pending = None;
-                self.apply_pending_layout(pending, ctx);
+                self.apply_pending_layout(pending);
             }
             Some(UnsavedChoice::Cancel) => self.layout.pending = None,
             None => {}
@@ -868,9 +867,7 @@ mod tests {
 
     fn chart_on(workspace: &mut ChartWorkspace, symbol: &str) -> u64 {
         let market = InstrumentId::new(DataSource::Binance, symbol);
-        workspace
-            .add_chart_for(&market, &eframe::egui::Context::default())
-            .chart_id
+        workspace.add_chart_for(&market).chart_id
     }
 
     /// A tab with a chart removed: the id it had.
@@ -919,7 +916,7 @@ mod tests {
         let layout = workspace.load_saved_views()[0].clone();
         let removed = chart_on(&mut workspace, "ETHUSDT");
 
-        workspace.apply_saved_view(&layout, &eframe::egui::Context::default());
+        workspace.apply_saved_view(&layout);
 
         assert!(chart_on(&mut workspace, "SOLUSDT") > removed);
     }
@@ -950,7 +947,6 @@ mod tests {
             workspace.quote_book.clone(),
             workspace.quote_coordinator.clone(),
             workspace.store.clone(),
-            &eframe::egui::Context::default(),
         )
     }
 
@@ -1094,7 +1090,7 @@ mod tests {
         assert!(first.flush_autosave());
         second.follow_stored_layout();
 
-        second.undo(&eframe::egui::Context::default());
+        second.undo();
 
         let mut ids = drawing_ids(&second, chart);
         ids.sort_unstable();
@@ -1123,14 +1119,13 @@ mod tests {
     #[test]
     fn showing_another_market_is_not_a_drawing_edit() {
         use crate::model::watchlist::WatchlistInstrument;
-        let ctx = eframe::egui::Context::default();
         let mut workspace = empty_workspace(8);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
         assert!(workspace.save_named("Nico".to_owned(), Some(true)));
         assert!(!workspace.drawings_dirty());
 
         let other = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
-        workspace.switch_chart(chart, &other, &ctx);
+        workspace.switch_chart(chart, &other);
         assert!(!workspace.drawings_dirty(), "the sets moved, none changed");
         workspace.merge_stored_layout();
         assert!(!workspace.drawings_dirty());
@@ -1140,12 +1135,11 @@ mod tests {
     #[test]
     fn a_drawing_another_mac_made_on_a_market_the_chart_is_not_showing_waits_for_it() {
         use crate::model::watchlist::WatchlistInstrument;
-        let ctx = eframe::egui::Context::default();
         let mut workspace = empty_workspace(8);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
         assert!(workspace.save_named("Nico".to_owned(), Some(true)));
         let other = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
-        workspace.switch_chart(chart, &other, &ctx);
+        workspace.switch_chart(chart, &other);
 
         // The other Mac drew 7 on ETHUSDT, the market this chart now shows, and 8 on BTCUSDT.
         let mut views = workspace.load_saved_views();
@@ -1169,7 +1163,6 @@ mod tests {
         workspace.switch_chart(
             chart,
             &WatchlistInstrument::from_market(DataSource::Binance, "BTCUSDT", "BTCUSDT"),
-            &ctx,
         );
         assert_eq!(live_ids(&workspace, chart), [1, 8]);
     }
@@ -1228,18 +1221,17 @@ mod tests {
         workspace.mark_clean();
         assert!(!workspace.drawings_dirty());
 
-        let ctx = eframe::egui::Context::default();
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(2, 500))]);
         assert!(workspace.is_dirty());
         assert!(!workspace.fingerprint_changed());
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(!workspace.is_dirty(), "back to what is saved");
-        workspace.redo(&ctx);
+        workspace.redo();
         assert!(workspace.is_dirty());
         workspace.mark_clean();
         assert!(!workspace.is_dirty(), "saving takes them in");
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(workspace.is_dirty(), "undo changes drawings too");
     }
 
@@ -1507,7 +1499,6 @@ mod tests {
 
     #[test]
     fn opening_an_asset_on_an_empty_tab_loads_into_the_last_used_layout() {
-        let ctx = egui::Context::default();
         let mut first_tab = empty_workspace(1);
         first_tab.shared_timeframe = Timeframe::HOUR_4;
         let btc = chart_with_drawings(&mut first_tab, "BTCUSDT", &[]);
@@ -1542,7 +1533,7 @@ mod tests {
             first_tab.quote_coordinator.clone(),
             first_tab.store.clone(),
         );
-        let outcome = fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        let outcome = fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         assert!(outcome.created);
         assert_eq!(fresh.layout.active_view_id, Some(older_id));
         assert_eq!(fresh.layout.active_view_name.as_deref(), Some("Older"));
@@ -1566,7 +1557,6 @@ mod tests {
 
     #[test]
     fn opening_an_asset_falls_back_to_most_recently_created_when_none_was_opened() {
-        let ctx = egui::Context::default();
         let mut tab = empty_workspace(1);
         chart_with_drawings(&mut tab, "BTCUSDT", &[]);
         tab.shared_timeframe = Timeframe::HOUR_1;
@@ -1593,7 +1583,7 @@ mod tests {
             tab.quote_coordinator.clone(),
             tab.store.clone(),
         );
-        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx);
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"));
         assert_eq!(fresh.layout.active_view_id, Some(b_id));
         assert_eq!(fresh.shared_timeframe, Timeframe::HOUR_4);
         assert_eq!(fresh.charts[0].symbol, "ETHUSDT");
@@ -1601,7 +1591,6 @@ mod tests {
 
     #[test]
     fn opening_an_asset_into_a_linked_multi_chart_layout_updates_every_linked_pane() {
-        let ctx = egui::Context::default();
         let mut tab = empty_workspace(1);
         chart_with_drawings(&mut tab, "BTCUSDT", &[]);
         chart_with_drawings(&mut tab, "ETHUSDT", &[]);
@@ -1616,7 +1605,7 @@ mod tests {
             tab.quote_coordinator.clone(),
             tab.store.clone(),
         );
-        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         assert_eq!(fresh.charts.len(), 2);
         assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
         assert_eq!(fresh.charts[1].symbol, "SOLUSDT");
@@ -1625,7 +1614,6 @@ mod tests {
 
     #[test]
     fn opening_a_watchlist_item_in_a_new_tab_uses_the_last_layout() {
-        let ctx = egui::Context::default();
         let mut tab = empty_workspace(1);
         tab.shared_timeframe = Timeframe::HOUR_4;
         chart_with_drawings(&mut tab, "BTCUSDT", &[]);
@@ -1644,7 +1632,6 @@ mod tests {
             tab.quote_book.clone(),
             tab.quote_coordinator.clone(),
             tab.store.clone(),
-            &ctx,
         );
         assert_eq!(opened.layout.active_view_id, Some(swing_id));
         assert_eq!(opened.shared_timeframe, Timeframe::HOUR_4);
@@ -1711,7 +1698,7 @@ mod tests {
             saved.store.clone(),
         );
         fresh.request_new_layout(&ctx);
-        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         assert_eq!(fresh.layout.active_view_id, None);
         assert_eq!(fresh.layout.active_view_name, None);
         assert_eq!(fresh.shared_timeframe, Timeframe::DAY_1);
@@ -1739,7 +1726,7 @@ mod tests {
         );
         fresh.request_new_layout(&ctx);
         let mut restored = restart(&fresh);
-        restored.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        restored.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         assert_eq!(restored.layout.active_view_id, None);
         assert_eq!(restored.shared_timeframe, Timeframe::DAY_1);
         assert_eq!(restored.charts.len(), 1);
@@ -1750,29 +1737,28 @@ mod tests {
     #[test]
     fn adding_a_chart_to_a_linked_workspace_leaves_existing_panes_alone() {
         use degenview_market::venue::search::SearchResult;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
-        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
-        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance);
         workspace.sync.symbol = true;
         assert!(workspace.save_named("Linked".to_owned(), None));
 
-        workspace.add_from_search(
-            &SearchResult::new(DataSource::Binance, "ETHUSDT", "ETHUSDT"),
-            &ctx,
-        );
+        workspace.add_from_search(&SearchResult::new(
+            DataSource::Binance,
+            "ETHUSDT",
+            "ETHUSDT",
+        ));
         let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
         assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT"]);
 
         let sol = WatchlistInstrument::from_market(DataSource::Binance, "SOLUSDT", "SOLUSDT");
-        workspace.add_chart_from_instrument(&sol, &ctx);
+        workspace.add_chart_from_instrument(&sol);
         let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
         assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT"]);
     }
 
     #[test]
     fn opening_a_coinmarketcap_gauge_on_an_empty_tab_keeps_linked_price_panes() {
-        let ctx = egui::Context::default();
         let mut tab = empty_workspace(1);
         chart_with_drawings(&mut tab, "BTCUSDT", &[]);
         chart_with_drawings(&mut tab, "ETHUSDT", &[]);
@@ -1788,7 +1774,7 @@ mod tests {
             tab.store.clone(),
         );
         let gauge = InstrumentId::new(DataSource::CoinMarketCap, "fear-greed");
-        let outcome = fresh.add_chart_for(&gauge, &ctx);
+        let outcome = fresh.add_chart_for(&gauge);
         assert!(outcome.created);
         assert_eq!(fresh.charts.len(), 3);
         assert_eq!(fresh.charts[0].symbol, "BTCUSDT");

@@ -110,7 +110,7 @@ fn check(workspace: &ChartWorkspace, context: &str) {
 }
 
 /// Quitting and launching again changes nothing the person set.
-fn relaunched(workspace: &ChartWorkspace, ctx: &egui::Context) -> ChartWorkspace {
+fn relaunched(workspace: &ChartWorkspace) -> ChartWorkspace {
     let json = serde_json::to_string(&workspace.persisted()).expect("encode");
     let saved: PersistedWorkspace = serde_json::from_str(&json).expect("decode");
     ChartWorkspace::restored(
@@ -119,7 +119,6 @@ fn relaunched(workspace: &ChartWorkspace, ctx: &egui::Context) -> ChartWorkspace
         workspace.quote_book.clone(),
         workspace.quote_coordinator.clone(),
         workspace.store.clone(),
-        ctx,
     )
 }
 
@@ -137,7 +136,7 @@ fn step(
             let before = effective(workspace);
             let focused = workspace.focused_market_chart().map(|chart| chart.id);
             let (linked, can) = (workspace.sync.timeframe, workspace.can_pick_timeframe());
-            workspace.pick_timeframe(timeframe, ctx);
+            workspace.pick_timeframe(timeframe);
             let after = effective(workspace);
             for (id, was) in before {
                 let reached = can && (linked || focused == Some(id));
@@ -159,7 +158,7 @@ fn step(
             let mut sync = workspace.sync;
             sync.timeframe = !sync.timeframe;
             let spoke_of = workspace.timeframe();
-            workspace.set_sync(sync, ctx);
+            workspace.set_sync(sync);
             if sync.timeframe {
                 assert!(
                     effective(workspace).values().all(|each| *each == spoke_of),
@@ -173,7 +172,7 @@ fn step(
                 let before = effective(workspace);
                 let spoke_of = workspace.timeframe();
                 *next_market += 1;
-                let added = workspace.add_chart_for(&market(*next_market), ctx).chart_id;
+                let added = workspace.add_chart_for(&market(*next_market)).chart_id;
                 let after = effective(workspace);
                 assert_eq!(after[&added], spoke_of, "a new chart on another timeframe");
                 for (id, was) in before {
@@ -207,7 +206,7 @@ fn step(
                     "m",
                     "m",
                 );
-                workspace.switch_chart_for_fuzz(*id, &item, ctx);
+                workspace.switch_chart_for_fuzz(*id, &item);
                 assert_eq!(
                     effective(workspace),
                     before,
@@ -218,7 +217,7 @@ fn step(
         }
         8 => {
             let before = effective(workspace);
-            workspace.undo(ctx);
+            workspace.undo();
             assert_eq!(effective(workspace), before, "undo moved a timeframe");
             "undo".into()
         }
@@ -227,13 +226,13 @@ fn step(
                 let before = effective(workspace);
                 *next_market += 1;
                 workspace.add_overlay(*id, market(*next_market), None);
-                workspace.tick_overlays(ctx);
+                workspace.tick_overlays();
                 assert_eq!(effective(workspace), before);
             }
             "compare".into()
         }
         10 => {
-            workspace.set_timeframe_for_mcp(timeframe, ctx);
+            workspace.set_timeframe_for_mcp(timeframe);
             assert!(effective(workspace).values().all(|each| *each == timeframe));
             "agent sets timeframe".into()
         }
@@ -274,7 +273,7 @@ fn step(
             let state =
                 |w: &ChartWorkspace| (effective(w), w.sync, w.resolved_focused_id(), w.timeframe());
             let before = state(workspace);
-            let again = relaunched(workspace, ctx);
+            let again = relaunched(workspace);
             assert_eq!(state(&again), before, "a relaunch changed the tab");
             let mut written = workspace.persisted();
             written.focused = again.persisted().focused;
@@ -305,7 +304,7 @@ fn step(
         _ => {
             let views = workspace.load_saved_views();
             if let Some(view) = dice.pick(&views) {
-                workspace.apply_saved_view(view, ctx);
+                workspace.apply_saved_view(view);
                 assert!(!workspace.is_dirty(), "dirty straight after opening");
                 for chart in &view.charts {
                     if chart.card.is_none() {
@@ -330,7 +329,7 @@ fn run(seeds: std::ops::Range<u64>, steps: usize) {
         let mut next_market = 0;
         for _ in 0..2 {
             next_market += 1;
-            workspace.add_chart_for(&market(next_market), &ctx);
+            workspace.add_chart_for(&market(next_market));
         }
         let mut history = Vec::new();
         for number in 0..steps {

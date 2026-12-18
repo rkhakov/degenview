@@ -69,6 +69,8 @@ struct Stored {
 
 struct Inner {
     ctx: Option<egui::Context>,
+    /// Grows with every change of the colours or appearance the windows wear.
+    published: u64,
     book: AppThemeBook,
     slots: AppThemeSlots,
     mode: AppTheme,
@@ -99,7 +101,8 @@ impl Inner {
     }
 
     /// Hands the app its colours and appearance.
-    fn publish(&self) {
+    fn publish(&mut self) {
+        self.published += 1;
         theme::wear(self.ctx.as_ref(), &self.palette(false), &self.palette(true));
         if let Some(ctx) = &self.ctx {
             theme::apply(ctx, self.mode);
@@ -255,6 +258,7 @@ impl AppThemeHost {
         Self {
             inner: Arc::new(Mutex::new(Inner {
                 ctx: None,
+                published: 0,
                 stored: Stored {
                     book: loaded.book.clone(),
                     slots: loaded.slots.clone(),
@@ -280,6 +284,11 @@ impl AppThemeHost {
         let mut inner = self.lock();
         inner.ctx = Some(ctx.clone());
         inner.publish();
+    }
+
+    /// See [`Inner::published`]: the tab windows repaint when it moves.
+    pub fn revision(&self) -> u64 {
+        self.lock().published
     }
 
     /// Once a frame: saves what changed a moment ago.

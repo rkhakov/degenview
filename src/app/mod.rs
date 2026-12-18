@@ -20,7 +20,7 @@ use crate::app::session::SessionState;
 use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
-use crate::app::tabs::TabState;
+use crate::app::tabs::{AppRevisions, TabState};
 use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
@@ -182,6 +182,8 @@ pub struct DegenViewApp {
     mcp: McpState,
     /// Price and script alerts: the host, the runtime, FX rates, the Alerts window, the banner.
     alerts: AlertCoordinator,
+    /// The alerts' revision, and the banner up, the windows were last repainted for.
+    alerts_shown: (u64, Option<(u64, i64)>),
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     _pine_worker: crate::host::alert::pine_worker::PineWorker,
     check_legacy_alerts: bool,
@@ -413,7 +415,6 @@ impl DegenViewApp {
                             quote_book.clone(),
                             quote_coordinator.clone(),
                             store.clone(),
-                            &creation.egui_ctx,
                         )),
                     ))),
                     PersistedTab::Special(PersistedSpecialTab {
@@ -492,6 +493,7 @@ impl DegenViewApp {
             editor_themes,
             mcp,
             alerts,
+            alerts_shown: Default::default(),
             pine_host,
             _pine_worker: pine_worker,
             check_legacy_alerts: true,
@@ -547,17 +549,17 @@ impl eframe::App for DegenViewApp {
         }
         self.tick_sync(ctx);
         self.tick_themes();
-        // Drawings shared between charts change from any tab, window or Mac.
-        self.tabs
-            .each_chart(|workspace| workspace.follow_shared_drawings());
+        self.follow_shared_drawings(ctx);
         let now = std::time::Instant::now();
         self.tabs.each_chart(|workspace| workspace.rest_unseen(now));
-        self.tabs.tick_quotes(
-            ctx,
-            &self.quote_book,
-            &self.quote_coordinator,
-            self.broker_host.revision(),
-        );
+        let app = AppRevisions {
+            broker: self.broker_host.revision(),
+            paper: lock(&self.paper).revision(),
+            editor_themes: self.editor_themes.revision(),
+            app_themes: self.app_themes.revision(),
+        };
+        self.tabs
+            .tick_quotes(ctx, &self.quote_book, &self.quote_coordinator, app);
         self.tick_broker_notices();
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
@@ -616,6 +618,23 @@ impl eframe::App for DegenViewApp {
 }
 
 impl DegenViewApp {
+    /// Brings every chart's shared drawings up to date with what any tab, window or Mac changed,
+    /// and repaints the windows when one did: they show the drawings, the root window applies them.
+    fn follow_shared_drawings(&self, ctx: &egui::Context) {
+        let generations = || {
+            let mut generations = Vec::new();
+            self.tabs
+                .each_chart(|workspace| generations.push(workspace.shared_drawings_generation()));
+            generations
+        };
+        let before = generations();
+        self.tabs
+            .each_chart(|workspace| workspace.follow_shared_drawings());
+        if generations() != before {
+            self.tabs.repaint_windows(ctx);
+        }
+    }
+
     /// Writes the window's frame for the next launch once it has held still for `settle_ms`; a
     /// failed write is offered again on the next tick.
     fn save_window_frame(&self, settle_ms: u64) {

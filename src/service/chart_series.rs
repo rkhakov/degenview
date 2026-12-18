@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-// A chart's workspace requests a frame every 250 ms. A tab that is no longer serviced retains
-// its view, but it no longer owns acquisition for alert readers.
+// A workspace that is drawn publishes the charts alerts read at least every second. A tab that is
+// no longer drawn retains its view, but it no longer owns acquisition for alert readers.
 const CHART_LEASE: Duration = Duration::from_secs(2);
 const SHARED_FETCH: Duration = Duration::from_secs(2);
 

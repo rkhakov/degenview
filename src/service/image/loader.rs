@@ -14,8 +14,12 @@
 //!
 //! A failed download is retried after `FAILURE_RETRY`; egui's own loader remembers a failure for
 //! the whole session. Anything that is not `http(s)` falls through to egui's other loaders.
+//!
+//! A download ends by waking each window that asked for the picture while it was on its way, and
+//! only those: on its worker, `ctx.request_repaint()` would wake whichever window was drawing then.
 
 use crate::service::cache::disk::{self, DiskCache, Kind, digest_name};
+use crate::service::notify::{Notify, Waiters};
 use crate::service::work_queue;
 use eframe::egui::{
     self,
@@ -41,7 +45,8 @@ enum Entry {
         bytes: Arc<[u8]>,
         mime: &'static str,
     },
-    Pending,
+    /// On its way, with the windows that asked for it.
+    Pending(Waiters),
     Failed {
         retry_at: Instant,
         message: String,
@@ -134,7 +139,7 @@ impl BytesLoader for CachedImageLoader {
         self.inner.entries.lock().is_ok_and(|entries| {
             entries
                 .values()
-                .any(|entry| matches!(entry, Entry::Pending))
+                .any(|entry| matches!(entry, Entry::Pending(_)))
         })
     }
 
@@ -175,15 +180,20 @@ impl Inner {
             let Ok(mut entries) = self.entries.lock() else {
                 return Err(LoadError::Loading("image cache unavailable".to_owned()));
             };
-            match entries.get(uri) {
+            match entries.get_mut(uri) {
                 Some(Entry::Ready { bytes, mime }) => return ready(bytes, mime),
-                Some(Entry::Pending) => return Ok(BytesPoll::Pending { size: None }),
+                Some(Entry::Pending(waiting)) => {
+                    waiting.add(Notify::from(ctx));
+                    return Ok(BytesPoll::Pending { size: None });
+                }
                 Some(Entry::Failed { retry_at, message }) if Instant::now() < *retry_at => {
                     return Err(LoadError::Loading(message.clone()));
                 }
                 _ => {}
             }
-            entries.insert(uri.to_owned(), Entry::Pending);
+            let mut waiting = Waiters::default();
+            waiting.add(Notify::from(ctx));
+            entries.insert(uri.to_owned(), Entry::Pending(waiting));
         }
 
         if let Some(stored) = self.disk.read(Kind::Images, &digest_name(uri))
@@ -196,19 +206,18 @@ impl Inner {
                 entries.insert(uri.to_owned(), Entry::Ready { bytes, mime });
             }
             if stale {
-                self.spawn_fetch(ctx, uri, Mode::Refresh);
+                self.spawn_fetch(uri, Mode::Refresh);
             }
             return result;
         }
-        self.spawn_fetch(ctx, uri, Mode::Load);
+        self.spawn_fetch(uri, Mode::Load);
         Ok(BytesPoll::Pending { size: None })
     }
 
-    fn spawn_fetch(self: &Arc<Self>, ctx: &egui::Context, uri: &str, mode: Mode) {
+    fn spawn_fetch(self: &Arc<Self>, uri: &str, mode: Mode) {
         // Read before the download: a `clear` while it runs makes the write below drop.
         let generation = self.disk.generation();
         let inner = Arc::clone(self);
-        let ctx = ctx.clone();
         let uri = uri.to_owned();
         (self.spawn)(Box::new(move || {
             let fetched = (inner.fetch)(&uri).and_then(|bytes| {
@@ -222,36 +231,45 @@ impl Inner {
                         .disk
                         .write(Kind::Images, &digest_name(&uri), &bytes, generation);
                     if mode == Mode::Load {
-                        inner.settle(&uri, |entry| {
-                            *entry = Entry::Ready {
+                        inner.settle(
+                            &uri,
+                            Entry::Ready {
                                 bytes: bytes.into(),
                                 mime,
-                            };
-                        });
+                            },
+                        );
                     }
                 }
                 // A failed refresh leaves the stale copy showing.
                 Err(message) if mode == Mode::Load => {
                     let retry_at = Instant::now() + inner.failure_retry;
-                    inner.settle(&uri, |entry| {
-                        *entry = Entry::Failed { retry_at, message };
-                    });
+                    inner.settle(&uri, Entry::Failed { retry_at, message });
                 }
                 Err(_) => {}
             }
-            ctx.request_repaint();
         }));
     }
 
-    /// Applies `update` to a request still waiting for its answer. If the entry is gone (the
-    /// cache was cleared, or the image forgotten) the answer is no longer wanted.
-    fn settle(&self, uri: &str, update: impl FnOnce(&mut Entry)) {
-        if let Ok(mut entries) = self.entries.lock()
-            && let Some(entry) = entries.get_mut(uri)
-            && matches!(entry, Entry::Pending)
-        {
-            update(entry);
-        }
+    /// Answers a request still waiting, and wakes the windows that asked for it. If the entry is
+    /// gone (the cache was cleared, or the image forgotten) the answer is no longer wanted.
+    fn settle(&self, uri: &str, answer: Entry) {
+        let waiting = {
+            let Ok(mut entries) = self.entries.lock() else {
+                return;
+            };
+            let Some(entry) = entries.get_mut(uri) else {
+                return;
+            };
+            if !matches!(entry, Entry::Pending(_)) {
+                return;
+            }
+            let Entry::Pending(waiting) = std::mem::replace(entry, answer) else {
+                return;
+            };
+            waiting
+        };
+        // With the entries unlocked: egui reads them under its own lock (`has_pending_images`).
+        waiting.notify();
     }
 }
 
@@ -538,6 +556,48 @@ mod tests {
         assert_eq!(loader.byte_size(), 0);
         // Asking again starts over.
         assert!(is_pending(&loader.load(&ctx, URL)));
+    }
+
+    /// One frame of `window`, as its backend runs it.
+    fn frame(ctx: &egui::Context, window: egui::ViewportId, body: impl FnMut(&mut egui::Ui)) {
+        let input = egui::RawInput {
+            viewport_id: window,
+            viewports: std::iter::once((window, egui::ViewportInfo::default())).collect(),
+            ..Default::default()
+        };
+        ctx.run_ui(input, body).textures_delta.clear();
+    }
+
+    /// The windows that drew while a picture downloaded are drawn again when it arrives, however
+    /// long after their frames: nothing else would draw them before the user moves the mouse.
+    #[test]
+    fn a_download_wakes_every_window_that_asked_for_it() {
+        let fixture = Fixture::new();
+        let loader = fixture.loader(true);
+        let ctx = egui::Context::default();
+        let windows = [
+            egui::ViewportId::from_hash_of("first window"),
+            egui::ViewportId::from_hash_of("second window"),
+        ];
+        for window in windows {
+            frame(&ctx, window, |ui| {
+                assert!(is_pending(&loader.load(ui.ctx(), URL)));
+            });
+            for _ in 0..10 {
+                if !ctx.has_requested_repaint_for(&window) {
+                    break;
+                }
+                frame(&ctx, window, |_| {});
+            }
+            assert!(!ctx.has_requested_repaint_for(&window), "settled");
+        }
+
+        fixture.run_deferred();
+
+        for window in windows {
+            assert!(ctx.has_requested_repaint_for(&window));
+        }
+        assert!(is_ready(&loader.load(&ctx, URL)));
     }
 
     #[test]

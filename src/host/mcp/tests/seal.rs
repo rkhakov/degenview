@@ -490,10 +490,9 @@ fn confirmation_summaries_name_the_alert_the_chart_the_drawings_and_the_script()
         Err(McpError::NotFound(_))
     ));
 
-    let ctx = eframe::egui::Context::default();
     let mut workspace = empty_workspace(3);
     let chart_id = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     let chart = describe::remove_chart(&workspace, chart_id).unwrap();
     assert_eq!(chart.client_line(), "Remove a chart");

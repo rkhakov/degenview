@@ -14,7 +14,7 @@ pub(in crate::workspace) fn extended_quote_owner(workspace_id: u64) -> u64 {
 impl ChartWorkspace {
     /// Gives every stock chart the extended-hours price of its market while there is one, and asks
     /// for those markets. Renewed every frame, so the demand lapses with a background tab.
-    pub(in crate::workspace) fn sync_extended_quotes(&mut self) {
+    pub(in crate::workspace) fn sync_extended_quotes(&mut self, deadlines: &mut Deadlines) {
         let mut demand = Vec::new();
         let now_ms = crate::clock::now_ms();
         // Inside the regular session there is no such price, and nothing is asked for one.
@@ -39,7 +39,6 @@ impl ChartWorkspace {
             }
             chart.chart.set_extended_quote(extended);
         }
-        self.quote_coordinator
-            .set_sidebar_demand(extended_quote_owner(self.id), demand, true);
+        self.lease_quotes(extended_quote_owner(self.id), demand, deadlines);
     }
 }

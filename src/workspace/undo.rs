@@ -13,7 +13,6 @@ use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::session::SessionMode;
-use eframe::egui;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -463,12 +462,12 @@ impl ChartWorkspace {
         self.history.forget(gone);
     }
 
-    pub(super) fn undo(&mut self, ctx: &egui::Context) {
-        self.step_through(true, ctx);
+    pub(super) fn undo(&mut self) {
+        self.step_through(true);
     }
 
-    pub(super) fn redo(&mut self, ctx: &egui::Context) {
-        self.step_through(false, ctx);
+    pub(super) fn redo(&mut self) {
+        self.step_through(false);
     }
 
     /// Shows `item` on `chart_id` as one undo step: the market it had comes back, with the
@@ -480,13 +479,12 @@ impl ChartWorkspace {
         chart_id: u64,
         item: &WatchlistInstrument,
         prediction: Option<&SearchResult>,
-        ctx: &egui::Context,
     ) -> bool {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return false;
         };
         let before = Snapshot::market_of(chart);
-        self.replace_market_from(chart_id, item, prediction, before, ctx)
+        self.replace_market_from(chart_id, item, prediction, before)
     }
 
     /// [`Self::replace_chart_market`] to a market picked for the hours it has: the chart shows
@@ -496,20 +494,13 @@ impl ChartWorkspace {
         chart_id: u64,
         item: &WatchlistInstrument,
         session: SessionMode,
-        ctx: &egui::Context,
     ) -> bool {
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return false;
         };
         let before = Snapshot::market_of(chart);
         let shown = std::mem::replace(&mut chart.session, session);
-        self.replace_market_from(
-            chart_id,
-            item,
-            None,
-            before.and(Snapshot::Session(shown)),
-            ctx,
-        )
+        self.replace_market_from(chart_id, item, None, before.and(Snapshot::Session(shown)))
     }
 
     fn replace_market_from(
@@ -518,15 +509,14 @@ impl ChartWorkspace {
         item: &WatchlistInstrument,
         prediction: Option<&SearchResult>,
         before: Snapshot,
-        ctx: &egui::Context,
     ) -> bool {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return false;
         };
         let market = chart.market_state();
-        self.switch_chart(chart_id, item, ctx);
+        self.switch_chart(chart_id, item);
         if let Some(result) = prediction {
-            self.title_prediction(chart_id, result, ctx);
+            self.title_prediction(chart_id, result);
         }
         let mut parts = Vec::new();
         if self
@@ -536,7 +526,7 @@ impl ChartWorkspace {
         {
             parts.push((chart_id, before));
         }
-        parts.extend(self.follow_symbol(chart_id, ctx));
+        parts.extend(self.follow_symbol(chart_id));
         let changed = !parts.is_empty();
         self.history.record_change(chart_id, parts);
         changed
@@ -558,7 +548,7 @@ impl ChartWorkspace {
         }
     }
 
-    fn step_through(&mut self, undoing: bool, ctx: &egui::Context) {
+    fn step_through(&mut self, undoing: bool) {
         self.end_drawing_moves();
         self.follow_shared_drawings();
         loop {
@@ -593,10 +583,10 @@ impl ChartWorkspace {
             // The chart the change was made on is turned to and told to linked tabs; those that
             // followed it only load.
             for &chart_id in reloads.iter().filter(|&&id| id != entry.chart_id) {
-                self.reload_market(chart_id, ctx);
+                self.reload_market(chart_id);
             }
             if reloads.contains(&entry.chart_id) {
-                self.market_changed(entry.chart_id, ctx);
+                self.market_changed(entry.chart_id);
                 if let Some(chart) = self.charts.iter().find(|chart| chart.id == entry.chart_id) {
                     let item = self.favorite_item(chart);
                     self.announce_market(&item);
@@ -607,14 +597,14 @@ impl ChartWorkspace {
     }
 
     /// Puts `before` back on a chart outside the undo stacks.
-    pub(super) fn put_back(&mut self, chart_id: u64, before: Snapshot, ctx: &egui::Context) {
+    pub(super) fn put_back(&mut self, chart_id: u64, before: Snapshot) {
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             let mut shared = SharedChanges::default();
             let reloads = before.changes_market();
             before.swap_into(chart, &mut shared);
             self.publish_shared(shared);
             if reloads {
-                self.reload_market(chart_id, ctx);
+                self.reload_market(chart_id);
             }
         }
     }
@@ -706,7 +696,7 @@ mod tests {
         }
         assert_eq!(workspace.history.undo.len(), STEP_LIMIT);
         for _ in 0..STEP_LIMIT + 5 {
-            workspace.undo(&egui::Context::default());
+            workspace.undo();
         }
         assert_eq!(workspace.history.redo.len(), STEP_LIMIT);
         assert_eq!(
@@ -823,18 +813,18 @@ mod tests {
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(1)]);
         assert_eq!(drawing_ids(&workspace, chart), vec![2]);
 
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
         assert_eq!(
             workspace.charts[0].drawings[0].anchors()[0].time_ms,
             900,
             "the move came back as one step"
         );
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(workspace.charts[0].drawings[0].anchors()[0].time_ms, 100);
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(drawing_ids(&workspace, chart), vec![1]);
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(
             drawing_ids(&workspace, chart),
             vec![1],
@@ -842,13 +832,13 @@ mod tests {
         );
 
         for _ in 0..3 {
-            workspace.redo(&egui::Context::default());
+            workspace.redo();
         }
         assert_eq!(drawing_ids(&workspace, chart), vec![2]);
         // A new edit clears what could be redone.
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(3, 0))]);
-        workspace.redo(&egui::Context::default());
+        workspace.redo();
         assert_eq!(drawing_ids(&workspace, chart), vec![1, 2, 3]);
     }
 
@@ -933,7 +923,7 @@ mod tests {
                 .width,
             6.0
         );
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(
             workspace.charts[0].drawings[0]
                 .style()
@@ -1021,11 +1011,11 @@ mod tests {
         workspace.mark_clean();
         zoomed(&mut workspace, chart, 40, 30.0);
 
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(chart_offset(&workspace, chart), 0.0, "back where it was");
-        workspace.redo(&egui::Context::default());
+        workspace.redo();
         assert_eq!(chart_offset(&workspace, chart), 30.0, "zoomed again");
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(chart_offset(&workspace, chart), 0.0);
         assert!(
             !workspace.is_dirty(),
@@ -1041,13 +1031,13 @@ mod tests {
         zoomed(&mut workspace, chart, 40, 30.0);
 
         // Undo takes the zoom first, then the removal.
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(chart_offset(&workspace, chart), 0.0);
         assert!(
             drawing_ids(&workspace, chart).is_empty(),
             "the zoom came last"
         );
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(drawing_ids(&workspace, chart), vec![1]);
 
         // Zooming again after an undo drops what could have been redone.
@@ -1069,18 +1059,18 @@ mod tests {
         assert_eq!(workspace.history.undo.len(), 2, "Zoom out is a step too");
 
         // Undoing it zooms back in, and Zoom out is offered again.
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(chart_offset(&workspace, chart), 30.0);
         assert!(workspace.charts[0].chart.can_zoom_out());
         // Undoing the zoom itself leaves nothing to zoom out of.
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(chart_offset(&workspace, chart), 0.0);
         assert!(!workspace.charts[0].chart.can_zoom_out());
         // Redo brings both back, history included.
-        workspace.redo(&egui::Context::default());
+        workspace.redo();
         assert_eq!(chart_offset(&workspace, chart), 30.0);
         assert!(workspace.charts[0].chart.can_zoom_out());
-        workspace.redo(&egui::Context::default());
+        workspace.redo();
         assert_eq!(chart_offset(&workspace, chart), 0.0);
         assert!(!workspace.charts[0].chart.can_zoom_out());
     }
@@ -1099,7 +1089,7 @@ mod tests {
         // Undo every zoom: the history empties as the zooms it lists are undone and stays empty
         // for the ones it had already forgotten.
         for undone in 1..=zooms {
-            workspace.undo(&egui::Context::default());
+            workspace.undo();
             assert_eq!(
                 history(&workspace),
                 cap.saturating_sub(undone),
@@ -1115,7 +1105,7 @@ mod tests {
 
         // Redo them all: each one offers the view it came from, up to the cap.
         for redone in 1..=zooms {
-            workspace.redo(&egui::Context::default());
+            workspace.redo();
             assert_eq!(
                 history(&workspace),
                 redone.min(cap),
@@ -1138,7 +1128,7 @@ mod tests {
             .set_chart_type(crate::model::ChartType::Renko);
         let viewport = workspace.charts[0].chart.saved_viewport();
 
-        workspace.undo(&egui::Context::default());
+        workspace.undo();
         assert_eq!(
             workspace.charts[0].chart.saved_viewport(),
             viewport,
@@ -1181,10 +1171,9 @@ mod tests {
         chart: u64,
         source: degenview_market_core::DataSource,
         symbol: &str,
-        ctx: &egui::Context,
     ) -> bool {
         let item = WatchlistInstrument::from_market(source, symbol, symbol);
-        workspace.replace_chart_market(chart, &item, None, ctx)
+        workspace.replace_chart_market(chart, &item, None)
     }
 
     fn market(workspace: &ChartWorkspace) -> (degenview_market_core::DataSource, String) {
@@ -1197,7 +1186,6 @@ mod tests {
     #[test]
     fn replacing_a_chart_is_one_undo_step_that_brings_back_its_market() {
         use degenview_market_core::DataSource;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(11);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
         workspace.charts[0].indicators.show_ema = true;
@@ -1206,8 +1194,7 @@ mod tests {
             &mut workspace,
             chart,
             DataSource::Coinbase,
-            "ETH-USD",
-            &ctx
+            "ETH-USD"
         ));
         assert_eq!(market(&workspace), (DataSource::Coinbase, "ETH-USD".into()));
         assert!(
@@ -1216,19 +1203,18 @@ mod tests {
         );
         assert_eq!(workspace.history.undo.len(), 1);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(market(&workspace), (DataSource::Binance, "BTCUSDT".into()));
         assert_eq!(drawing_ids(&workspace, chart), vec![1]);
-        workspace.redo(&ctx);
+        workspace.redo();
         assert_eq!(market(&workspace), (DataSource::Coinbase, "ETH-USD".into()));
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(market(&workspace), (DataSource::Binance, "BTCUSDT".into()));
     }
 
     #[test]
     fn undo_walks_back_through_drawings_and_market_changes_in_the_order_they_happened() {
         use degenview_market_core::DataSource;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
         let add = |workspace: &mut ChartWorkspace, id| {
@@ -1242,32 +1228,30 @@ mod tests {
             &mut workspace,
             chart,
             DataSource::Binance,
-            "ETHUSDT",
-            &ctx
+            "ETHUSDT"
         ));
         add(&mut workspace, 3);
         assert_eq!(drawing_ids(&workspace, chart), vec![3]);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(drawing_ids(&workspace, chart).is_empty());
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(market(&workspace).1, "BTCUSDT");
         assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(drawing_ids(&workspace, chart), vec![1]);
 
-        workspace.redo(&ctx);
-        workspace.redo(&ctx);
+        workspace.redo();
+        workspace.redo();
         assert_eq!(market(&workspace).1, "ETHUSDT");
         assert!(drawing_ids(&workspace, chart).is_empty());
-        workspace.redo(&ctx);
+        workspace.redo();
         assert_eq!(drawing_ids(&workspace, chart), vec![3]);
     }
 
     #[test]
     fn a_market_that_takes_no_indicators_removes_them_and_undo_brings_them_back() {
         use degenview_market_core::DataSource;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(12);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.charts[0].indicators.show_ema = true;
@@ -1279,18 +1263,18 @@ mod tests {
             (DataSource::Polymarket, "some-market"),
             (DataSource::CoinMarketCap, "fear-greed"),
         ] {
-            assert!(replace(&mut workspace, chart, source, symbol, &ctx));
+            assert!(replace(&mut workspace, chart, source, symbol));
             assert_eq!(workspace.charts[0].indicators, IndicatorConfig::default());
             assert!(workspace.charts[0].chart.pine_instances().is_empty());
             assert_eq!(workspace.history.undo.len(), 1, "one step for both");
 
-            workspace.undo(&ctx);
+            workspace.undo();
             assert_eq!(market(&workspace), (DataSource::Binance, "BTCUSDT".into()));
             assert!(workspace.charts[0].indicators.show_ema);
             assert_eq!(workspace.charts[0].chart.pine_instances().len(), 1);
-            workspace.redo(&ctx);
+            workspace.redo();
             assert!(workspace.charts[0].chart.pine_instances().is_empty());
-            workspace.undo(&ctx);
+            workspace.undo();
         }
     }
 
@@ -1316,7 +1300,6 @@ mod tests {
 
     #[test]
     fn undo_and_redo_of_a_script_change_leave_the_panes_as_the_user_has_them() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(14);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.charts[0]
@@ -1334,17 +1317,16 @@ mod tests {
             script.pane.collapsed = true;
         });
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(workspace.charts[0].chart.pine_instances().len(), 1);
         assert_eq!(layout_of(&workspace, "First"), (true, Some(0.25)));
-        workspace.redo(&ctx);
+        workspace.redo();
         assert_eq!(workspace.charts[0].chart.pine_instances().len(), 2);
         assert_eq!(layout_of(&workspace, "First"), (true, Some(0.25)));
     }
 
     #[test]
     fn undoing_a_script_step_leaves_the_built_in_indicators_alone() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(16);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let id = workspace
@@ -1359,17 +1341,16 @@ mod tests {
         workspace.charts[0].indicators.ema_period = 200;
         let as_set = workspace.charts[0].indicators;
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(workspace.charts[0].chart.pine_instances()[0].visible);
         assert_eq!(workspace.charts[0].indicators, as_set);
-        workspace.undo(&ctx);
+        workspace.undo();
         assert!(workspace.charts[0].chart.pine_instances().is_empty());
         assert_eq!(workspace.charts[0].indicators, as_set);
     }
 
     #[test]
     fn undoing_a_script_step_keeps_the_runs_of_the_scripts_that_stay() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(17);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let script =
@@ -1383,14 +1364,13 @@ mod tests {
         // As the person leaves it after a run: a choice only a run's bookkeeping holds.
         workspace.charts[0].chart.set_pine_logging(kept, false);
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(workspace.charts[0].chart.pine_instances().len(), 1);
         assert!(!workspace.charts[0].chart.pine_logging(kept));
     }
 
     #[test]
     fn a_script_that_comes_back_has_the_layout_it_was_removed_with() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(15);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.charts[0]
@@ -1404,50 +1384,46 @@ mod tests {
             .record(chart, Snapshot::scripts_of(&workspace.charts[0]));
         workspace.charts[0].chart.set_pine_instances(Vec::new());
 
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(layout_of(&workspace, "Mine"), (false, Some(0.4)));
     }
 
     #[test]
     fn showing_the_same_market_or_following_a_link_leaves_no_step() {
         use degenview_market_core::DataSource;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         assert!(!replace(
             &mut workspace,
             chart,
             DataSource::Binance,
-            "BTCUSDT",
-            &ctx
+            "BTCUSDT"
         ));
         assert!(!replace(
             &mut workspace,
             999,
             DataSource::Binance,
-            "ETHUSDT",
-            &ctx
+            "ETHUSDT"
         ));
         assert!(workspace.history.undo.is_empty());
 
         // Tab Linking moves the market without it being this tab's own edit.
         let item = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
-        assert!(workspace.switch_chart(chart, &item, &ctx));
+        assert!(workspace.switch_chart(chart, &item));
         assert!(workspace.history.undo.is_empty());
     }
 
     #[test]
     fn a_new_replacement_ends_the_redo_line() {
         use degenview_market_core::DataSource;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(14);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
-        replace(&mut workspace, chart, DataSource::Binance, "ETHUSDT", &ctx);
-        workspace.undo(&ctx);
+        replace(&mut workspace, chart, DataSource::Binance, "ETHUSDT");
+        workspace.undo();
         assert_eq!(workspace.history.redo.len(), 1);
-        replace(&mut workspace, chart, DataSource::Binance, "SOLUSDT", &ctx);
+        replace(&mut workspace, chart, DataSource::Binance, "SOLUSDT");
         assert!(workspace.history.redo.is_empty());
-        workspace.undo(&ctx);
+        workspace.undo();
         assert_eq!(market(&workspace), (DataSource::Binance, "BTCUSDT".into()));
     }
 }

@@ -16,20 +16,20 @@ const UNLINKED: ChartSyncSettings = ChartSyncSettings {
 };
 
 /// Two charts on the one-hour timeframe, the first focused.
-fn rig(ctx: &egui::Context) -> (ChartWorkspace, u64, u64) {
-    rig_numbered(ctx, 1)
+fn rig() -> (ChartWorkspace, u64, u64) {
+    rig_numbered(1)
 }
 
 /// [`rig`] as the tab `tab`.
-fn rig_numbered(ctx: &egui::Context, tab: u64) -> (ChartWorkspace, u64, u64) {
+fn rig_numbered(tab: u64) -> (ChartWorkspace, u64, u64) {
     let mut workspace = empty_workspace(tab);
     let mut add = |symbol: &str| {
         workspace
-            .add_chart_for(&InstrumentId::new(DataSource::DexScreener, symbol), ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::DexScreener, symbol))
             .chart_id
     };
     let (first, second) = (add("one"), add("two"));
-    workspace.reload_for_timeframe(Timeframe::HOUR_1, ctx);
+    workspace.reload_for_timeframe(Timeframe::HOUR_1);
     workspace.focus_chart(first);
     (workspace, first, second)
 }
@@ -44,28 +44,25 @@ fn timeframes(workspace: &ChartWorkspace) -> Vec<Timeframe> {
 
 #[test]
 fn a_linked_pick_moves_every_chart() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    let (mut workspace, ..) = rig();
+    workspace.pick_timeframe(Timeframe::DAY_1);
     assert_eq!(timeframes(&workspace), [Timeframe::DAY_1; 2]);
 }
 
 #[test]
 fn a_new_timeframe_is_not_told_what_the_old_one_answered() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     for chart in &mut workspace.charts {
         chart.error = Some(ProviderError::refused(chart.source, "no such bars"));
     }
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     assert!(workspace.charts.iter().all(|chart| chart.error.is_none()));
 }
 
 #[test]
 fn an_unlinked_pick_moves_the_focused_chart_alone() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     assert_eq!(
         timeframes(&workspace),
         [Timeframe::HOUR_1; 2],
@@ -74,7 +71,7 @@ fn an_unlinked_pick_moves_the_focused_chart_alone() {
 
     workspace.focus_chart(second);
     workspace.charts[0].candles = vec![candle(0, 1.0)];
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
 
     assert_eq!(
         timeframes(&workspace),
@@ -94,24 +91,22 @@ fn an_unlinked_pick_moves_the_focused_chart_alone() {
 
 #[test]
 fn a_new_chart_starts_on_the_focused_charts_timeframe() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
-    workspace.add_chart_for(&InstrumentId::new(DataSource::DexScreener, "three"), &ctx);
+    let (mut workspace, ..) = rig();
+    workspace.set_sync(UNLINKED);
+    workspace.pick_timeframe(Timeframe::DAY_1);
+    workspace.add_chart_for(&InstrumentId::new(DataSource::DexScreener, "three"));
     assert_eq!(timeframes(&workspace)[2], Timeframe::DAY_1);
 }
 
 #[test]
 fn linking_again_puts_every_chart_on_the_focused_ones() {
-    let ctx = egui::Context::default();
-    let (mut workspace, _, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, _, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     workspace.charts[1].candles = vec![candle(0, 1.0)];
 
-    workspace.set_sync(ChartSyncSettings::default(), &ctx);
+    workspace.set_sync(ChartSyncSettings::default());
 
     assert_eq!(timeframes(&workspace), [Timeframe::DAY_1; 2]);
     assert!(
@@ -125,11 +120,10 @@ fn linking_again_puts_every_chart_on_the_focused_ones() {
 
 #[test]
 fn each_charts_timeframe_is_saved_and_restored() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, ..) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.mark_clean();
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     assert!(
         workspace.is_dirty(),
         "a chart's timeframe is part of the layout"
@@ -153,23 +147,21 @@ fn rows_saved_before_unlinking_existed_open_linked() {
 
 #[test]
 fn an_agent_setting_the_timeframe_moves_every_chart() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    let (mut workspace, ..) = rig();
+    workspace.set_sync(UNLINKED);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     // The unfocused chart is still on the hour, so this is not a no-op.
-    assert!(workspace.set_timeframe_for_mcp(Timeframe::DAY_1, &ctx));
+    assert!(workspace.set_timeframe_for_mcp(Timeframe::DAY_1));
     assert_eq!(timeframes(&workspace), [Timeframe::DAY_1; 2]);
-    assert!(!workspace.set_timeframe_for_mcp(Timeframe::DAY_1, &ctx));
+    assert!(!workspace.set_timeframe_for_mcp(Timeframe::DAY_1));
 }
 
 #[test]
 fn a_replay_never_shows_a_coarser_chart_a_bar_that_is_not_over() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     workspace.charts[0].candles = (0..72).map(|n| candle(n * HOUR, 1.0)).collect();
     workspace.charts[1].candles = (0..3).map(|n| candle(n * 24 * HOUR, 1.0)).collect();
     let shown = |workspace: &ChartWorkspace, id| {
@@ -202,13 +194,12 @@ fn a_replay_never_shows_a_coarser_chart_a_bar_that_is_not_over() {
 /// A day's last 22-minute bar is cut short at midnight: the minutes after it are the future.
 #[test]
 fn a_replay_ends_a_short_bar_where_its_market_does() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
+    let (mut workspace, first, second) = rig();
     let (minute, midnight) = (60_000, 24 * HOUR);
-    workspace.set_sync(UNLINKED, &ctx);
-    workspace.pick_timeframe(Timeframe::parse("22m").unwrap(), &ctx);
+    workspace.set_sync(UNLINKED);
+    workspace.pick_timeframe(Timeframe::parse("22m").unwrap());
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::MINUTE_1, &ctx);
+    workspace.pick_timeframe(Timeframe::MINUTE_1);
     let last_open = midnight - 10 * minute;
     workspace.charts[0].candles = vec![candle(last_open, 1.0)];
     workspace.charts[1].candles = (-20..20)
@@ -231,9 +222,8 @@ fn a_replay_ends_a_short_bar_where_its_market_does() {
 
 #[test]
 fn a_replay_stays_with_the_chart_it_started_on() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.charts[0].candles = (0..48).map(|n| candle(n * HOUR, 1.0)).collect();
     workspace
         .replay_command(ReplayCommand::Start {
@@ -243,7 +233,7 @@ fn a_replay_stays_with_the_chart_it_started_on() {
         .expect("starts");
 
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     workspace.charts[1].candles = (0..3).map(|n| candle(n * 24 * HOUR, 1.0)).collect();
     workspace.tick_replay();
 
@@ -256,34 +246,32 @@ fn a_replay_stays_with_the_chart_it_started_on() {
 
 #[test]
 fn a_card_in_focus_leaves_unlinked_charts_their_timeframes() {
-    let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    let (mut workspace, ..) = rig();
+    workspace.set_sync(UNLINKED);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     let card = workspace
         .add_card(PortfolioCard::new(CardKind::Allocation, None))
         .chart_id;
     workspace.focus_chart(card);
 
     assert!(!workspace.can_pick_timeframe());
-    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    workspace.pick_timeframe(Timeframe::WEEK_1);
 
     assert_eq!(
         timeframes(&workspace)[..2],
         [Timeframe::DAY_1, Timeframe::HOUR_1]
     );
     // Linked, the pick is the whole tab's, card or not.
-    workspace.set_sync(ChartSyncSettings::default(), &ctx);
+    workspace.set_sync(ChartSyncSettings::default());
     assert!(workspace.can_pick_timeframe());
 }
 
 #[test]
 fn what_an_agent_reads_of_a_chart_names_that_charts_timeframe() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    workspace.pick_timeframe(Timeframe::WEEK_1);
 
     assert_eq!(
         workspace.chart_data(first).unwrap().timeframe,
@@ -298,9 +286,8 @@ fn what_an_agent_reads_of_a_chart_names_that_charts_timeframe() {
 /// the stock shows no crypto day that was still forming.
 #[test]
 fn a_replay_cuts_another_market_grid_on_the_same_timeframe() {
-    let ctx = egui::Context::default();
-    let (mut workspace, stock, crypto) = rig(&ctx);
-    workspace.reload_for_timeframe(Timeframe::DAY_1, &ctx);
+    let (mut workspace, stock, crypto) = rig();
+    workspace.reload_for_timeframe(Timeframe::DAY_1);
     workspace.charts[0].source = DataSource::Yahoo;
     // A Wednesday, 2026-01-07, and the day before it.
     let day = 24 * HOUR;
@@ -325,8 +312,7 @@ fn a_replay_cuts_another_market_grid_on_the_same_timeframe() {
 
 #[test]
 fn the_picker_warns_only_of_charts_a_pick_would_change() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, _) = rig(&ctx);
+    let (mut workspace, first, _) = rig();
     let reached = |workspace: &ChartWorkspace| {
         workspace
             .charts_a_pick_reaches()
@@ -334,7 +320,7 @@ fn the_picker_warns_only_of_charts_a_pick_would_change() {
             .collect::<Vec<_>>()
     };
     assert_eq!(reached(&workspace).len(), 2);
-    workspace.set_sync(UNLINKED, &ctx);
+    workspace.set_sync(UNLINKED);
     assert_eq!(reached(&workspace), [first]);
 }
 
@@ -367,22 +353,21 @@ fn start_at(workspace: &mut ChartWorkspace, chart_id: u64, at: i64) {
 /// closes hours later. And a day that is over is the day's last hour, not its first.
 #[test]
 fn changing_the_replayed_charts_timeframe_keeps_the_moment() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     let day = 24 * HOUR;
     answer(&mut workspace, 0, series(HOUR, 0, 96));
     answer(&mut workspace, 1, series(HOUR, 0, 96));
     start_at(&mut workspace, first, 2 * day + 13 * HOUR);
 
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     answer(&mut workspace, 0, series(day, 0, 4));
     workspace.tick_replay();
     assert_eq!(workspace.replay_view().current_ms, Some(day));
     let other = workspace.chart_data(second).unwrap();
     assert!(other.candles.last().unwrap().open_time <= 2 * day + 13 * HOUR);
 
-    workspace.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    workspace.pick_timeframe(Timeframe::HOUR_1);
     answer(&mut workspace, 0, series(HOUR, 0, 96));
     workspace.tick_replay();
     assert_eq!(workspace.replay_view().current_ms, Some(day + 23 * HOUR));
@@ -392,14 +377,13 @@ fn changing_the_replayed_charts_timeframe_keeps_the_moment() {
 /// jumping forward to where they begin and showing every chart what had not happened.
 #[test]
 fn a_rebase_waits_for_the_history_to_reach_the_replay() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, _) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, _) = rig();
+    workspace.set_sync(UNLINKED);
     answer(&mut workspace, 0, series(HOUR, 0, 100));
     start_at(&mut workspace, first, 10 * HOUR);
 
     let quarter = HOUR / 4;
-    workspace.pick_timeframe(Timeframe::MINUTE_15, &ctx);
+    workspace.pick_timeframe(Timeframe::MINUTE_15);
     // A source with older pages, whose newest candles begin long after the replay.
     workspace.charts[0].source = DataSource::Binance;
     answer(&mut workspace, 0, series(quarter, 2_000, 2_400));
@@ -418,11 +402,10 @@ fn a_rebase_waits_for_the_history_to_reach_the_replay() {
 
 #[test]
 fn removing_the_replayed_chart_moves_the_replay_to_another() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     answer(&mut workspace, 0, series(HOUR, 0, 96));
     answer(&mut workspace, 1, series(24 * HOUR, 0, 4));
     start_at(&mut workspace, first, 50 * HOUR);
@@ -439,9 +422,8 @@ fn removing_the_replayed_chart_moves_the_replay_to_another() {
 /// be a day behind because the other's open time is earlier.
 #[test]
 fn a_replay_cuts_the_same_day_of_two_providers_alike() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.reload_for_timeframe(Timeframe::DAY_1, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.reload_for_timeframe(Timeframe::DAY_1);
     workspace.charts[0].source = DataSource::Yahoo;
     workspace.charts[1].source = DataSource::Alpaca;
     let day = 24 * HOUR;
@@ -472,20 +454,19 @@ fn a_replay_cuts_the_same_day_of_two_providers_alike() {
 /// happened: the replay re-enters on the new bars at the moment it had reached.
 #[test]
 fn a_market_change_on_the_replayed_chart_keeps_the_moment() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     let day = 24 * HOUR;
     answer(&mut workspace, 0, series(HOUR, 0, 96));
     answer(&mut workspace, 1, series(HOUR, 0, 96));
     start_at(&mut workspace, first, day + 10 * HOUR);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     let item = crate::model::watchlist::WatchlistInstrument::new(
         InstrumentId::new(DataSource::DexScreener, "three"),
         "three",
         "three",
     );
-    workspace.switch_chart(first, &item, &ctx);
+    workspace.switch_chart(first, &item);
     // Still waiting for the new bars: the other chart sees nothing past the moment.
     let seen = |workspace: &ChartWorkspace| {
         let data = workspace.chart_data(second).unwrap();
@@ -507,11 +488,10 @@ fn a_market_change_on_the_replayed_chart_keeps_the_moment() {
 /// A script alert watches a chart's market on that chart's timeframe, whichever is selected.
 #[test]
 fn legacy_alert_migration_reads_each_charts_own_timeframe() {
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    workspace.pick_timeframe(Timeframe::DAY_1);
     for focus in [first, second] {
         workspace.focus_chart(focus);
         let feeds: Vec<String> = workspace
@@ -530,11 +510,10 @@ fn the_mcp_answers_follow_each_charts_timeframe() {
     use crate::host::mcp::chart::{
         chart_candles, session_statistics, set_timeframe, workspace_info,
     };
-    let ctx = egui::Context::default();
-    let (mut workspace, first, second) = rig(&ctx);
-    workspace.set_sync(UNLINKED, &ctx);
+    let (mut workspace, first, second) = rig();
+    workspace.set_sync(UNLINKED);
     workspace.focus_chart(second);
-    workspace.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    workspace.pick_timeframe(Timeframe::WEEK_1);
     answer(&mut workspace, 0, series(HOUR, 0, 48));
 
     // The focused chart is the weekly one; the hourly one's answers say hourly.
@@ -549,7 +528,7 @@ fn the_mcp_answers_follow_each_charts_timeframe() {
     // Hourly bars are fine enough for a day's statistics; the weekly label would refuse them.
     assert_eq!(statistics.expect("statistics").timeframe, "1h");
 
-    let moved = set_timeframe(&mut workspace, Timeframe::DAY_1, &ctx);
+    let moved = set_timeframe(&mut workspace, Timeframe::DAY_1);
     assert_eq!(
         (moved.timeframe.as_str(), moved.status.as_str()),
         ("1D", "changed")
@@ -574,7 +553,7 @@ fn type_on_chart(workspace: &mut ChartWorkspace, ctx: &egui::Context, events: Ve
 #[test]
 fn a_digit_typed_on_the_chart_opens_the_interval_box_and_return_charts_it() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("5".into())]);
     assert!(workspace.interval_jump.is_some());
     let enter = egui::Event::Key {
@@ -646,7 +625,7 @@ fn charted(workspace: &ChartWorkspace) -> String {
 #[test]
 fn down_and_up_choose_the_unit_return_charts() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     let press = |k| vec![key(k, egui::Modifiers::NONE)];
     use_interval_box(
         &mut workspace,
@@ -666,7 +645,7 @@ fn down_and_up_choose_the_unit_return_charts() {
 #[test]
 fn a_digit_and_return_in_one_frame_chart_the_whole_number() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     use_interval_box(
         &mut workspace,
         &ctx,
@@ -683,7 +662,7 @@ fn a_digit_and_return_in_one_frame_chart_the_whole_number() {
 #[test]
 fn the_caret_follows_the_typed_digit_whatever_the_box_last_held() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     // An empty box leaves the field's caret at the start, and egui remembers it.
     use_interval_box(&mut workspace, &ctx, ",", vec![Vec::new()]);
     workspace.interval_jump = None;
@@ -704,8 +683,8 @@ fn the_caret_follows_the_typed_digit_whatever_the_box_last_held() {
 #[test]
 fn a_box_left_on_another_tab_does_not_come_back() {
     let ctx = egui::Context::default();
-    let (mut left, ..) = rig(&ctx);
-    let (mut shown, ..) = rig_numbered(&ctx, 2);
+    let (mut left, ..) = rig();
+    let (mut shown, ..) = rig_numbered(2);
     let before = charted(&left);
     use_interval_box(&mut left, &ctx, "5", vec![Vec::new()]);
     // The other tab is drawn in its place, and opens a box of its own.
@@ -730,7 +709,7 @@ fn a_box_left_on_another_tab_does_not_come_back() {
 fn return_with_nothing_to_chart_keeps_the_interval_box_up() {
     for (seed, typed) in [(",", None), ("5", Some("x"))] {
         let ctx = egui::Context::default();
-        let (mut workspace, ..) = rig(&ctx);
+        let (mut workspace, ..) = rig();
         let before = charted(&workspace);
         let enter = key(egui::Key::Enter, egui::Modifiers::NONE);
         let mut frames: Vec<Vec<egui::Event>> = Vec::new();
@@ -747,7 +726,7 @@ fn no_key_moves_the_focus_off_the_interval_box() {
     // Pressed on the very next frame, before egui would heed a focus filter.
     for pressed in [egui::Key::Tab, egui::Key::ArrowLeft, egui::Key::ArrowDown] {
         let ctx = egui::Context::default();
-        let (mut workspace, ..) = rig(&ctx);
+        let (mut workspace, ..) = rig();
         let press = key(pressed, egui::Modifiers::NONE);
         use_interval_box(&mut workspace, &ctx, "5", vec![vec![press], Vec::new()]);
         assert!(workspace.interval_jump.is_some(), "{pressed:?}");
@@ -757,7 +736,7 @@ fn no_key_moves_the_focus_off_the_interval_box() {
 #[test]
 fn shift_return_charts_the_timeframe_and_keeps_it_among_the_chips() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     let enter = key(egui::Key::Enter, egui::Modifiers::SHIFT);
     use_interval_box(&mut workspace, &ctx, "7", vec![vec![enter]]);
     assert_eq!(charted(&workspace), "7m");
@@ -771,7 +750,7 @@ fn shift_return_charts_the_timeframe_and_keeps_it_among_the_chips() {
 #[test]
 fn letters_typed_on_the_chart_leave_the_interval_box_closed() {
     let ctx = egui::Context::default();
-    let (mut workspace, ..) = rig(&ctx);
+    let (mut workspace, ..) = rig();
     type_on_chart(&mut workspace, &ctx, vec![egui::Event::Text("h".into())]);
     assert!(workspace.interval_jump.is_none());
 }

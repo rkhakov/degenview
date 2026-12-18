@@ -50,7 +50,7 @@ impl Rig {
     fn chart(&mut self, symbol: &str, last: f64) -> u64 {
         let id = self
             .workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol), &self.ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol))
             .chart_id;
         let chart = self.chart_mut(id);
         chart.candles = (0..10).map(|index| kline(index, last)).collect();
@@ -60,7 +60,7 @@ impl Rig {
     /// A second chart of a market a chart already shows.
     fn another_chart(&mut self, symbol: &str, last: f64) -> u64 {
         self.workspace
-            .add_chart_with_symbol(symbol, DataSource::Binance, &self.ctx);
+            .add_chart_with_symbol(symbol, DataSource::Binance);
         let id = self.workspace.charts.last().expect("added").id;
         self.chart_mut(id).candles = (0..10).map(|index| kline(index, last)).collect();
         id
@@ -279,10 +279,7 @@ fn add_alert_is_refused_for_a_market_without_alerts() {
     let mut rig = Rig::new();
     let id = rig
         .workspace
-        .add_chart_for(
-            &InstrumentId::new(DataSource::CoinMarketCap, "fear-greed"),
-            &rig.ctx,
-        )
+        .add_chart_for(&InstrumentId::new(DataSource::CoinMarketCap, "fear-greed"))
         .chart_id;
     rig.chart_mut(id).candles = vec![kline(0, 50.0)];
     let context = rig.open(id, 50.0);
@@ -561,7 +558,7 @@ fn paste_from_the_menu_adds_new_drawings_as_one_undoable_step() {
         1,
         "one step for the whole paste"
     );
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(rig.drawing_ids(target).is_empty());
 }
 
@@ -696,13 +693,13 @@ fn removing_indicators_asks_first_and_undo_brings_them_back() {
     // What the confirmation does on Remove All.
     rig.workspace.remove_all_indicators(chart);
     assert!(rig.chart_mut(chart).chart.pine_instances().is_empty());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     let restored = rig.chart_mut(chart);
     assert!(BuiltIn::Ema.applied(&restored.indicators));
     assert!(BuiltIn::Bollinger.applied(&restored.indicators));
     assert_eq!(restored.chart.pine_instances().len(), 1);
     assert_eq!(restored.chart.pine_instances()[0].name, "My script");
-    rig.workspace.redo(&rig.ctx);
+    rig.workspace.redo();
     assert!(rig.chart_mut(chart).chart.pine_instances().is_empty());
 }
 
@@ -740,10 +737,10 @@ fn remove_indicators_counts_and_takes_the_compared_markets_in_one_undo_step() {
     );
     assert!(!BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     assert!(rig.chart_mut(chart).overlays.is_empty());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     assert_eq!(rig.chart_mut(chart).overlays.len(), 1, "the market is back");
-    rig.workspace.redo(&rig.ctx);
+    rig.workspace.redo();
     assert!(rig.chart_mut(chart).overlays.is_empty());
 }
 
@@ -755,10 +752,10 @@ fn indicator_history_and_drawing_history_share_one_stack_in_order() {
         .apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(1, 0))]);
     rig.workspace
         .edit_built_ins(chart, |config| BuiltIn::Ema.set_applied(config, true));
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(!BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     assert_eq!(rig.drawing_ids(chart), [1], "the drawing is still there");
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(rig.drawing_ids(chart).is_empty());
 }
 
@@ -771,7 +768,7 @@ fn a_script_picked_from_the_plus_menu_is_applied_by_id_and_undo_takes_it_off() {
     assert!(added.is_some());
     let instances = rig.chart_mut(chart).chart.pine_instances().to_vec();
     assert_eq!(instances[0].script_id.as_deref(), Some("saved-script"));
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(rig.chart_mut(chart).chart.pine_instances().is_empty());
 }
 
@@ -790,7 +787,7 @@ fn removing_a_script_leaves_its_alert_subscriptions_and_source_alone() {
     pane.target = Target::Pane { instance: 1 };
     rig.run(pane, Command::PaneRemove(1));
     assert!(rig.chart_mut(chart).chart.pine_instances().is_empty());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     let restored = rig.chart_mut(chart).chart.pine_instances().to_vec();
     assert_eq!(restored[0].script_id.as_deref(), Some("saved-script"));
 }
@@ -1125,7 +1122,7 @@ fn the_tags_of_a_replayed_chart_are_not_draggable() {
 fn a_menu_names_a_market_as_its_chart_does() {
     let mut rig = Rig::new();
     let formula = InstrumentId::new(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
-    let chart = rig.workspace.add_chart_for(&formula, &rig.ctx).chart_id;
+    let chart = rig.workspace.add_chart_for(&formula).chart_id;
     rig.chart_mut(chart).candles = (0..10).map(|index| kline(index, 0.03)).collect();
     let context = rig.open(chart, 0.03);
     assert_eq!(context.symbol, formula.symbol);
@@ -1219,7 +1216,7 @@ fn the_tree_hides_and_shows_a_drawing_and_undo_reverts_it() {
     rig.workspace
         .apply_tree_action(&rig.ctx, chart, TreeAction::SetShown(vec![1], true));
     assert!(!rig.chart_mut(chart).drawings[0].hidden());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(rig.chart_mut(chart).drawings[0].hidden());
 }
 
@@ -1249,7 +1246,7 @@ fn the_tree_deletes_a_drawing_undoably_and_never_a_locked_one() {
         Some((chart, vec![2])),
         "the deleted drawing leaves the selection"
     );
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(rig.drawing_ids(chart), [1, 2]);
 
     rig.workspace
@@ -1295,13 +1292,13 @@ fn the_tree_hides_and_removes_a_compared_market_and_undo_restores_it() {
     );
     assert_eq!(visible(&mut rig), Some(false));
     assert_eq!(rig.workspace.history.steps(), before + 1, "one undo step");
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(visible(&mut rig), Some(true));
 
     rig.workspace
         .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Overlay(id)));
     assert_eq!(visible(&mut rig), None, "removed");
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(visible(&mut rig), Some(true), "and back");
 }
 
@@ -1344,7 +1341,7 @@ fn the_tree_reorders_drawings_in_the_stack() {
     rig.workspace
         .apply_tree_action(&rig.ctx, chart, TreeAction::Reorder(1, 1));
     assert_eq!(rig.drawing_ids(chart), [2, 1]);
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(rig.drawing_ids(chart), [1, 2]);
 }
 
@@ -1377,7 +1374,7 @@ fn a_drawing_dragged_in_the_tree_moves_in_the_stack_in_one_undo_step() {
     drag(&mut rig, 3, Place::Above(Item::Drawing(2)));
     assert_eq!(rig.drawing_ids(chart), [1, 0, 2, 3]);
     assert_eq!(rig.workspace.history.steps(), 2, "one undo step each");
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(rig.drawing_ids(chart), [3, 1, 0, 2]);
     // Where it already is, or beside a drawing that is not there, is nothing.
     let steps = rig.workspace.history.steps();
@@ -1459,7 +1456,7 @@ fn the_tree_groups_renames_moves_and_deletes_a_selection() {
     rig.workspace.answer_locked_removal(false);
     assert_eq!(rig.drawing_ids(chart), [1], "the locked drawing is kept");
     assert!(!rig.workspace.tools.has_dialog());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(rig.drawing_ids(chart), [1, 3, 2]);
 
     // "Yes, remove them" with "Don't show again" is not asked a second time.
@@ -1472,7 +1469,7 @@ fn the_tree_groups_renames_moves_and_deletes_a_selection() {
         .remember = true;
     rig.workspace.answer_locked_removal(true);
     assert!(rig.drawing_ids(chart).is_empty());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     act(&mut rig, TreeAction::DeleteDrawings(members));
     assert!(!rig.workspace.tools.has_dialog());
     assert!(rig.drawing_ids(chart).is_empty());
@@ -1538,7 +1535,7 @@ fn a_drop_in_the_tree_reorders_compared_markets_and_undo_restores_the_order() {
     );
     assert_eq!(order(&mut rig), [doge, eth, sol]);
     assert_eq!(rig.workspace.history.steps(), before + 1);
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(order(&mut rig), [eth, sol, doge]);
     // A drop onto a row of another kind changes nothing.
     rig.workspace.apply_tree_action(
@@ -1583,7 +1580,7 @@ fn a_drop_in_the_tree_reorders_scripts_and_undo_restores_the_order() {
         },
     );
     assert_eq!(order(&mut rig), [2, 3, 1]);
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(order(&mut rig), [1, 2, 3]);
     // Onto a built-in indicator, onto itself: no move and no undo step.
     let steps = rig.workspace.history.steps();
@@ -1636,9 +1633,9 @@ fn the_tree_hides_and_removes_indicators_and_scripts() {
         .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(ema));
     assert!(!BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
     // Both removals undo, newest first.
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert!(BuiltIn::Ema.applied(&rig.chart_mut(chart).indicators));
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(rig.chart_mut(chart).chart.pine_instances().len(), 1);
 }
 
@@ -1675,7 +1672,7 @@ fn the_tree_can_delete_a_drawing_from_a_newer_version_and_nothing_else_touches_i
     rig.workspace
         .apply_tree_action(&rig.ctx, chart, TreeAction::Delete(TreeKey::Drawing(40)));
     assert_eq!(stored(&mut rig), [1, 2]);
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(stored(&mut rig), [1, 2, 40]);
     assert_eq!(
         rig.chart_mut(chart).drawings[2],
@@ -2040,7 +2037,7 @@ fn a_fetched_preview_is_written_to_its_card_as_one_undo_step() {
     );
     assert_eq!(rig.workspace.history.steps(), 1);
     assert!(rig.workspace.content.links.inbox.is_none());
-    rig.workspace.undo(&rig.ctx);
+    rig.workspace.undo();
     assert_eq!(card_of(&mut rig, chart, 1).meta, None);
 }
 

@@ -104,7 +104,7 @@ fn overlays(symbols: &[&str]) -> OverlayList {
 /// One frame: the hub is told the chart's overlays, then polled. Jobs are not run.
 fn frame(hub: &mut OverlayHub, chart: u64, list: &OverlayList, now: Instant) {
     hub.sync_chart(chart, list, Timeframe::HOUR_1, Some(10 * HOUR));
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn removing_an_overlay_while_its_request_is_in_flight_is_safe() {
     // The user removes ETH before the answers arrive.
     frame(&mut hub, 1, &overlays(&["SOLUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(hub.series_count(), 1);
     assert!(hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).is_none());
     assert_eq!(
@@ -171,7 +171,7 @@ fn a_refresh_adds_to_an_overlays_candles_and_a_gap_starts_them_again() {
         );
         frame(&mut hub, 1, &list, now);
         fake.run_jobs();
-        hub.poll(&egui::Context::default(), now);
+        hub.poll(&Default::default(), now);
         now += refresh_after(DataSource::CoinGecko, "X", 1, false, None);
         hub.feed(&bitcoin, Timeframe::HOUR_1)
             .unwrap()
@@ -191,7 +191,7 @@ fn a_market_that_stays_keeps_its_candles_when_the_chart_changes() {
     let now = Instant::now();
     frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(
         hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1)
             .unwrap()
@@ -275,7 +275,7 @@ fn one_failing_market_does_not_touch_the_others_and_is_retried_later() {
     let list = overlays(&["BADUSDT", "ETHUSDT"]);
     frame(&mut hub, 1, &list, now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(
         hub.feed(&market("BADUSDT"), Timeframe::HOUR_1)
             .unwrap()
@@ -290,14 +290,14 @@ fn one_failing_market_does_not_touch_the_others_and_is_retried_later() {
     );
 
     // Not hammered: nothing before the back-off passes.
-    hub.poll(&egui::Context::default(), now + Duration::from_secs(6));
+    hub.poll(&Default::default(), now + Duration::from_secs(6));
     assert!(fake.calls().iter().filter(|c| c.contains("BAD")).count() == 1);
     // After it, the failing market is asked again.
     fake.answer("BADUSDT", Ok(vec![candle(10 * HOUR, 3.0)]));
     let later = now + RETRY_AFTER + Duration::from_secs(1);
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     assert_eq!(
         hub.feed(&market("BADUSDT"), Timeframe::HOUR_1)
             .unwrap()
@@ -319,7 +319,7 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
     );
     frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(
         hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1)
             .unwrap()
@@ -329,7 +329,7 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
 
     // Neither the back-off of an error nor the refresh period asks again.
     for wait in [6, 30, 600] {
-        hub.poll(&egui::Context::default(), now + Duration::from_secs(wait));
+        hub.poll(&Default::default(), now + Duration::from_secs(wait));
     }
     assert_eq!(fake.pending(), 0);
     assert_eq!(fake.calls(), ["klines ETHUSDT"]);
@@ -343,9 +343,9 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
         Timeframe::DAY_1,
         Some(10 * HOUR),
     );
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     assert_eq!(
         hub.feed(&market("ETHUSDT"), Timeframe::DAY_1)
             .unwrap()
@@ -433,10 +433,10 @@ fn a_market_is_refreshed_only_after_its_interval() {
     let list = overlays(&["ETHUSDT"]);
     frame(&mut hub, 1, &list, now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
-    hub.poll(&egui::Context::default(), now + Duration::from_secs(2));
+    hub.poll(&Default::default(), now);
+    hub.poll(&Default::default(), now + Duration::from_secs(2));
     assert_eq!(fake.pending(), 0);
-    hub.poll(&egui::Context::default(), now + Duration::from_secs(6));
+    hub.poll(&Default::default(), now + Duration::from_secs(6));
     assert_eq!(fake.pending(), 1);
 }
 
@@ -447,7 +447,7 @@ fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
     let list = overlays(&["ETHUSDT"]);
     frame(&mut hub, 1, &list, now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(
         hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1)
             .unwrap()
@@ -458,10 +458,10 @@ fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
 
     // Switch to daily while a refresh is queued for hourly.
     let later = now + Duration::from_secs(10);
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     assert_eq!(fake.pending(), 1);
     hub.sync_chart(1, &list, Timeframe::DAY_1, Some(10 * HOUR));
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     let feed = hub.feed(&market("ETHUSDT"), Timeframe::DAY_1).unwrap();
     assert!(feed.candles.is_empty());
     assert_eq!(
@@ -478,7 +478,7 @@ fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
             .count(),
         2
     );
-    hub.poll(&egui::Context::default(), later);
+    hub.poll(&Default::default(), later);
     assert_eq!(
         hub.feed(&market("ETHUSDT"), Timeframe::DAY_1)
             .unwrap()
@@ -497,7 +497,7 @@ fn an_overlay_spelled_any_way_the_source_takes_streams_and_takes_the_bar_by_its_
     list.add(&main, alias.clone(), None);
     frame(&mut hub, 1, &list, now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
 
     // The feed streams and names the market as OKX does.
     assert_eq!(
@@ -532,7 +532,7 @@ fn a_live_candle_updates_every_holder_of_the_symbol_and_nothing_else() {
     frame(&mut hub, 1, &overlays(&["ETHUSDT", "SOLUSDT"]), now);
     frame(&mut hub, 2, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     let before = hub.version();
     let sol_before = hub.feed(&market("SOLUSDT"), Timeframe::HOUR_1).unwrap();
 
@@ -589,13 +589,13 @@ fn refreshing_hub() -> (OverlayHub, Arc<Fake>, Instant) {
     let now = Instant::now();
     frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     fake.answer(
         "ETHUSDT",
         Ok(vec![candle(10 * HOUR, 1.0), candle(11 * HOUR, 2.0)]),
     );
     let begun = now + Duration::from_secs(6);
-    hub.poll(&egui::Context::default(), begun);
+    hub.poll(&Default::default(), begun);
     assert_eq!(fake.pending(), 1, "the refresh is out");
     (hub, fake, begun)
 }
@@ -620,7 +620,7 @@ fn a_refresh_does_not_undo_a_live_candle_that_arrived_while_it_was_out() {
         begun + Duration::from_secs(1),
     );
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), begun + Duration::from_secs(2));
+    hub.poll(&Default::default(), begun + Duration::from_secs(2));
     assert_eq!(last_close(&hub), 7.5);
 }
 
@@ -635,7 +635,7 @@ fn a_refresh_updates_the_forming_bar_once_the_socket_went_quiet() {
         begun - Duration::from_secs(3),
     );
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), begun + Duration::from_secs(2));
+    hub.poll(&Default::default(), begun + Duration::from_secs(2));
     assert_eq!(last_close(&hub), 2.0);
 }
 
@@ -646,22 +646,22 @@ fn history_is_paged_back_toward_the_charts_own_oldest_candle_and_stops() {
     let list = overlays(&["ETHUSDT"]);
     // The chart holds candles from hour 2; the overlay's first is hour 10.
     hub.sync_chart(1, &list, Timeframe::HOUR_1, Some(2 * HOUR));
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     hub.sync_chart(1, &list, Timeframe::HOUR_1, Some(2 * HOUR));
     fake.pages.lock().unwrap().insert(
         "ETHUSDT".into(),
         (2..10).map(|n| candle(n * HOUR, 1.0)).collect(),
     );
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(fake.pending(), 1);
     let revision = hub
         .feed(&market("ETHUSDT"), Timeframe::HOUR_1)
         .unwrap()
         .revision;
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
     assert_eq!(feed.candles.first().unwrap().open_time, 2 * HOUR);
     assert!(feed.revision > revision);
@@ -670,7 +670,7 @@ fn history_is_paged_back_toward_the_charts_own_oldest_candle_and_stops() {
             .contains(&format!("page ETHUSDT {}", 10 * HOUR))
     );
     // It reaches the chart's oldest candle: no more pages are asked for.
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(fake.pending(), 0);
 }
 
@@ -680,13 +680,13 @@ fn a_market_with_no_older_history_stops_asking() {
     let now = Instant::now();
     let list = overlays(&["ETHUSDT"]);
     hub.sync_chart(1, &list, Timeframe::HOUR_1, Some(0));
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
+    hub.poll(&Default::default(), now);
     fake.run_jobs(); // the page: empty, so the provider has nothing older
-    hub.poll(&egui::Context::default(), now);
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(fake.pending(), 0);
     assert_eq!(
         fake.calls()
@@ -728,15 +728,15 @@ fn a_live_kline_of_a_finer_length_is_folded_into_each_holders_candles() {
     let now = Instant::now();
     frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     // Binance has no three-hour candle: it is built from the hourly klines.
     let three_hours = Timeframe::parse("3h").unwrap();
     hub.sync_chart(1, &overlays(&["ETHUSDT"]), three_hours, Some(10 * HOUR));
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     fake.answer("ETHUSDT", Ok(vec![candle(10 * HOUR, 1.0)]));
-    hub.poll(&egui::Context::default(), now + Duration::from_secs(1));
+    hub.poll(&Default::default(), now + Duration::from_secs(1));
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now + Duration::from_secs(2));
+    hub.poll(&Default::default(), now + Duration::from_secs(2));
 
     // The 12:00 three-hour candle takes the hourly klines at 12:00 and 13:00, counted once each.
     let live = |open: i64, close: f64, volume: f64| Kline {
@@ -778,10 +778,10 @@ fn charts_on_different_timeframes_hold_their_own_candles_of_a_market() {
     let list = overlays(&["ETHUSDT"]);
     hub.sync_chart(1, &list, Timeframe::HOUR_1, Some(10 * HOUR));
     hub.sync_chart(2, &list, Timeframe::DAY_1, Some(10 * HOUR));
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
     assert_eq!(hub.series_count(), 2);
     fake.run_jobs();
-    hub.poll(&egui::Context::default(), now);
+    hub.poll(&Default::default(), now);
 
     // A one-hour candle of the socket is not a daily chart's.
     hub.apply_live(

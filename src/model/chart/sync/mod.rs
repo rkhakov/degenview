@@ -971,6 +971,12 @@ impl SyncHub {
         })
     }
 
+    /// Whether a burst of zooming is under way: the next frame that does not zoom ends it, so one
+    /// must be drawn after the last zoom.
+    pub fn is_zooming(&self) -> bool {
+        self.zoom.is_some()
+    }
+
     /// Call once after every chart has been drawn: a burst of zooming ends with the first frame
     /// that did not zoom.
     pub fn end_frame(&mut self) {

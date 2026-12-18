@@ -1,5 +1,6 @@
 //! Paper trading on charts: quotes handed to the paper host, portfolio cards and chart orders.
 
+use crate::host::Deadlines;
 use crate::host::paper::PaperHost;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperQuote};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
@@ -16,7 +17,11 @@ impl ChartWorkspace {
     /// Trading panel is open, so a working order keeps filling while any chart for its instrument
     /// is on screen. With the panel closed only instruments the host holds an order or a position
     /// on are sent. Nothing runs while the app is quit, asleep or showing no such chart.
-    pub(in crate::workspace) fn sync_paper_quotes(&mut self, host: &mut PaperHost) {
+    pub(in crate::workspace) fn sync_paper_quotes(
+        &mut self,
+        host: &mut PaperHost,
+        deadlines: &mut Deadlines,
+    ) {
         let now = Instant::now();
         let wall_clock = crate::clock::now_ms();
         let shared_timeframe = self.shared_timeframe;
@@ -59,23 +64,27 @@ impl ChartWorkspace {
             let Some(last) = quote.last else {
                 continue;
             };
-            let should_send = chart.last_paper_quote.is_none_or(|(price, sent_at)| {
-                let elapsed = sent_at.elapsed();
-                (price != last && elapsed >= PAPER_QUOTE_FLUSH_INTERVAL)
-                    || elapsed >= REFRESH_INTERVAL
-            });
-            if !should_send {
-                continue;
+            // A new price is held back until the flush interval is up; the price is sent again
+            // when the refresh interval is, unchanged or not.
+            let next_send = |(price, sent_at): (f64, Instant)| {
+                let wait = if price != last {
+                    PAPER_QUOTE_FLUSH_INTERVAL
+                } else {
+                    REFRESH_INTERVAL
+                };
+                sent_at + wait
+            };
+            if chart
+                .last_paper_quote
+                .is_none_or(|sent| next_send(sent) <= now)
+            {
+                let _ = host.process_quote(quote);
+                chart.last_paper_quote = Some((last, now));
             }
-            let _ = host.process_quote(quote);
-            chart.last_paper_quote = Some((last, now));
+            deadlines.add(chart.last_paper_quote.map(next_send));
         }
         // Renewed every frame, so it lapses with the workspace (a background tab stops asking).
-        self.quote_coordinator.set_sidebar_demand(
-            paper_quote_owner(self.id),
-            snapshot_demand,
-            true,
-        );
+        self.lease_quotes(paper_quote_owner(self.id), snapshot_demand, deadlines);
     }
 
     pub(in crate::workspace) fn configure_paper_cards(&mut self, host: &PaperHost) {
@@ -236,7 +245,6 @@ mod tests {
     use crate::workspace::chart::displayed_candles;
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market_core::Timeframe;
-    use eframe::egui;
     use std::collections::HashMap;
 
     #[test]
@@ -373,7 +381,7 @@ mod tests {
     fn synced_last(workspace: &mut ChartWorkspace, symbol: &str) -> Option<f64> {
         let mut host = PaperHost::load(workspace.store.clone());
         workspace.trade.panel_visible = true;
-        workspace.sync_paper_quotes(&mut host);
+        workspace.sync_paper_quotes(&mut host, &mut Deadlines::new(Instant::now()));
         let key = PaperInstrument::chart(symbol, symbol, DataSource::Alpaca).key;
         host.snapshot()
             .quotes
@@ -384,8 +392,7 @@ mod tests {
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {
         let mut workspace = empty_workspace(7);
         workspace.shared_timeframe = timeframe;
-        let ctx = egui::Context::default();
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Alpaca, "AAPL"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Alpaca, "AAPL"));
         let chart = workspace.charts.last_mut().expect("chart");
         chart.candles = vec![candle(1_000, close)];
         chart.last_data_ms = Some(crate::clock::now_ms());
@@ -436,7 +443,7 @@ mod tests {
             let mut workspace = empty_workspace(7);
             workspace.shared_timeframe = Timeframe::MINUTE_1;
             let market = InstrumentId::new(DataSource::Biquote, "BTCUSD");
-            workspace.add_chart_for(&market, &egui::Context::default());
+            workspace.add_chart_for(&market);
             let chart = workspace.charts.last_mut().expect("chart");
             // The chart's own close is not the price an order takes.
             chart.candles = vec![candle(1_000, 100.0)];
@@ -460,7 +467,7 @@ mod tests {
             workspace
                 .quote_book
                 .apply(HashMap::from([(market.key(), quote)]));
-            workspace.sync_paper_quotes(&mut host);
+            workspace.sync_paper_quotes(&mut host, &mut Deadlines::new(Instant::now()));
             host.submit(PaperOrderRequest {
                 account_id,
                 instrument,

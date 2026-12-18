@@ -13,6 +13,7 @@ use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 /// How often a series has changed since the app started.
@@ -37,6 +38,8 @@ struct Known {
     until_ms: Option<i64>,
 }
 static WAKER: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+/// Grows with every change to any series.
+static REVISION: AtomicU64 = AtomicU64::new(0);
 
 /// The version of the series `symbol` names, with or without a field.
 pub fn version(symbol: &str) -> Version {
@@ -97,6 +100,11 @@ pub fn set_waker(waker: impl Fn() + Send + Sync + 'static) {
     let _ = WAKER.set(Box::new(waker));
 }
 
+/// Grows with every change to any of the user's series: whoever draws them reads them again.
+pub fn revision() -> u64 {
+    REVISION.load(Ordering::Acquire)
+}
+
 pub(super) fn note(code: &SymbolCode, restated: bool) {
     {
         let mut versions = lock(&VERSIONS);
@@ -105,6 +113,7 @@ pub(super) fn note(code: &SymbolCode, restated: bool) {
         version.restated += u64::from(restated);
     }
     lock(&KNOWN).remove(code);
+    REVISION.fetch_add(1, Ordering::AcqRel);
     if let Some(wake) = WAKER.get() {
         wake();
     }
@@ -235,10 +244,17 @@ mod tests {
         let code = SymbolCode::parse("CHANGES_KINDS").unwrap();
         let tick = |at, price| Observation::at(at, Values::Tick { price });
         let mut expected = Version::default();
+        let mut revision = revision();
         let mut after = |any, restated| {
             expected.any += any;
             expected.restated += restated;
             assert_eq!(version("CHANGES_KINDS"), expected);
+            // The windows that draw the user's series repaint when the revision moves. Other
+            // tests write at the same time, so it can only be said to move, not by how much.
+            if any > 0 {
+                assert!(super::revision() > revision, "a change moves the revision");
+            }
+            revision = super::revision();
         };
 
         store.write(&code, &[tick(10, 1.0)]).unwrap();

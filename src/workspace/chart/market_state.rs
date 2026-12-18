@@ -15,7 +15,7 @@ impl ChartWorkspace {
     /// Tells every chart that counts down whether its market is trading, and asks for those
     /// markets. A quote reads `Live` only while the provider says so and keeps answering. Renewed
     /// every frame, so the demand lapses with a background tab.
-    pub(in crate::workspace) fn sync_market_states(&mut self) {
+    pub(in crate::workspace) fn sync_market_states(&mut self, deadlines: &mut Deadlines) {
         let mut demand = Vec::new();
         for chart in &mut self.charts {
             chart.said_open = false;
@@ -32,8 +32,7 @@ impl ChartWorkspace {
                 .is_some_and(|quote| quote.freshness == Freshness::Live);
             demand.push(market);
         }
-        self.quote_coordinator
-            .set_sidebar_demand(market_state_owner(self.id), demand, true);
+        self.lease_quotes(market_state_owner(self.id), demand, deadlines);
     }
 }
 
@@ -59,7 +58,7 @@ mod tests {
             workspace
                 .quote_book
                 .apply(HashMap::from([(key.clone(), quote)]));
-            workspace.sync_market_states();
+            workspace.sync_market_states(&mut Deadlines::new(Instant::now()));
             workspace.charts[0].said_open
         };
         assert!(said(Freshness::Live));

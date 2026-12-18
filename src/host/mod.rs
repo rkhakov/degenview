@@ -27,9 +27,10 @@ pub mod tradingview;
 pub mod update;
 
 use crate::service::notify::Notify;
+use degenview_market_core::lock::lock;
 use eframe::egui;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// The least delay egui takes as one frame asked for rather than two: it answers a request with no
 /// delay with a second pass, to settle what the first changed.
@@ -50,7 +51,94 @@ impl From<&egui::Context> for Notify {
     fn from(ctx: &egui::Context) -> Self {
         let ctx = ctx.clone();
         let viewport = ctx.viewport_id();
-        Notify::within(move |delay| ctx.request_repaint_after_for(delay.max(ONE_PASS), viewport))
+        Notify::for_window(viewport.0.value(), move |delay| {
+            ctx.request_repaint_after_for(delay.max(ONE_PASS), viewport);
+        })
+    }
+}
+
+/// The wake of a tab's own background work (its charts' candles, sockets, older pages and
+/// compared markets), which outlives the frame that started it. It wakes the window that drew the
+/// tab last, wherever the tab has moved since. A [`Notify::from`] keeps the window it was made in:
+/// for work started from the root (a restored session, a linked tab, MCP) that is the root, and for
+/// a tab dragged to another window the one it left.
+#[derive(Clone, Default)]
+pub struct TabWake(Arc<Mutex<TabWakeTarget>>);
+
+#[derive(Clone, Default)]
+struct TabWakeTarget {
+    ctx: Option<egui::Context>,
+    window: Option<egui::ViewportId>,
+}
+
+impl TabWake {
+    /// The tab is being drawn in `ctx`'s window: its work wakes that one from now on.
+    pub fn shown_in(&self, ctx: &egui::Context) {
+        let window = ctx.viewport_id();
+        let mut target = lock(&self.0);
+        if target.window != Some(window) || target.ctx.is_none() {
+            target.window = Some(window);
+            target.ctx = Some(ctx.clone());
+        }
+    }
+
+    /// The wake to give work started now. Until the tab is drawn it wakes nobody: what arrives
+    /// waits for the frame that first draws the tab.
+    pub fn notify(&self) -> Notify {
+        let target = Arc::clone(&self.0);
+        Notify::within(move |delay| {
+            if let TabWakeTarget {
+                ctx: Some(ctx),
+                window: Some(window),
+            } = lock(&target).clone()
+            {
+                ctx.request_repaint_after_for(delay.max(ONE_PASS), window);
+            }
+        })
+    }
+}
+
+/// The moments a frame's parts fall due by themselves (a refresh, a retry, a lease to keep), and
+/// the soonest of them, at which the window must draw again: nothing else wakes it for them.
+/// Moments already past are left out: what is due and was not done waits on something else (an
+/// answer, the user), which wakes the window itself.
+pub struct Deadlines {
+    now: Instant,
+    soonest: Option<Instant>,
+}
+
+impl Deadlines {
+    pub fn new(now: Instant) -> Self {
+        Self { now, soonest: None }
+    }
+
+    /// The moment it was made at.
+    pub fn now(&self) -> Instant {
+        self.now
+    }
+
+    pub fn add(&mut self, at: Option<Instant>) {
+        if let Some(at) = at.filter(|at| *at > self.now) {
+            self.soonest = Some(self.soonest.map_or(at, |soonest| soonest.min(at)));
+        }
+    }
+
+    /// [`Self::add`] for a moment by the wall clock, `now_ms` being this one.
+    pub fn add_ms(&mut self, at_ms: Option<i64>, now_ms: i64) {
+        let ahead = at_ms.and_then(|at| u64::try_from(at.saturating_sub(now_ms)).ok());
+        self.add(ahead.map(|ms| self.now + Duration::from_millis(ms)));
+    }
+
+    #[cfg(test)]
+    pub fn soonest(&self) -> Option<Instant> {
+        self.soonest
+    }
+
+    /// Asks the window `ctx` is drawing for its frame at the soonest.
+    pub fn ask(&self, ctx: &egui::Context) {
+        if let Some(at) = self.soonest {
+            ctx.request_repaint_after(at.saturating_duration_since(Instant::now()));
+        }
     }
 }
 
@@ -63,7 +151,6 @@ pub fn waker(ctx: &egui::Context) -> Arc<dyn Fn() + Send + Sync> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// A frame's input as a backend gives it for `viewport`.
@@ -122,6 +209,36 @@ mod tests {
             !ctx.has_requested_repaint_for(&window),
             "the job's frame wants no other"
         );
+    }
+
+    /// Work a tab started keeps waking the tab: from the window that drew it last, wherever it was
+    /// started (the root restored it) and wherever the tab went since (dragged to another window).
+    #[test]
+    fn a_tabs_work_wakes_the_window_showing_it() {
+        let ctx = egui::Context::default();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::clone(&asked);
+        ctx.set_request_repaint_callback(move |info| lock(&heard).push(info.viewport_id));
+        let (first, second) = (
+            egui::ViewportId::from_hash_of("first window"),
+            egui::ViewportId::from_hash_of("second window"),
+        );
+        let wake = TabWake::default();
+        let started_from_the_root = wake.notify();
+        started_from_the_root.notify();
+        assert!(lock(&asked).is_empty(), "not drawn yet: nobody to wake");
+
+        pass_with(&ctx, first, |ui| wake.shown_in(ui.ctx()));
+        settle(&ctx, first);
+        lock(&asked).clear();
+        started_from_the_root.notify();
+        assert_eq!(*lock(&asked), [first]);
+
+        pass_with(&ctx, second, |ui| wake.shown_in(ui.ctx()));
+        settle(&ctx, second);
+        lock(&asked).clear();
+        started_from_the_root.notify();
+        assert_eq!(*lock(&asked), [second], "the tab moved");
     }
 
     #[test]

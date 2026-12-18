@@ -43,6 +43,10 @@ pub fn play_alert_sounds(events: &[AlertTriggerEvent], sounder: &dyn Sounder) {
 pub struct AlertHost {
     engine: AlertEngine,
     unseen: UnseenAlerts,
+    /// Grows with every change the windows show: alerts, triggers and deliveries saved, a
+    /// snapshot the agent wrote, the unseen count. Not with the runtime's health, which changes
+    /// every second.
+    changes: u64,
     dirty: bool,
     pending_ack_ids: Vec<u64>,
     load_error: Option<String>,
@@ -64,6 +68,7 @@ impl AlertHost {
         Self {
             engine,
             unseen,
+            changes: 0,
             dirty: false,
             pending_ack_ids: Vec::new(),
             load_error,
@@ -103,6 +108,11 @@ impl AlertHost {
 
     pub fn load_error(&self) -> Option<&str> {
         self.load_error.as_deref()
+    }
+
+    /// See the field: the windows that show alerts repaint when it moves.
+    pub fn changes(&self) -> u64 {
+        self.changes
     }
 
     pub fn active_instruments(&self) -> Vec<degenview_market_core::InstrumentId> {
@@ -156,11 +166,15 @@ impl AlertHost {
         self.engine = AlertEngine::new(Some(loaded));
         self.engine.set_muted(store.muted_alerts());
         self.load_error = None;
+        self.changes += 1;
         self.receive_events(&events, store, now_ms);
         events
     }
 
     pub fn receive_events(&mut self, events: &[AlertTriggerEvent], store: &Store, _now_ms: i64) {
+        if !events.is_empty() {
+            self.changes += 1;
+        }
         for event in events {
             if let Some(last_seen) =
                 self.unseen
@@ -186,6 +200,7 @@ impl AlertHost {
         if active == self.unseen.window_is_active() {
             return;
         }
+        self.changes += 1;
         if active {
             let last_seen = self.unseen.window_did_become_active(now_ms);
             let _ = store.set_last_seen_at(last_seen);
@@ -403,6 +418,7 @@ impl AlertHost {
         {
             self.pending_ack_ids.clear();
             self.dirty = false;
+            self.changes += 1;
         }
     }
 }
@@ -445,6 +461,11 @@ mod tests {
             store.load_alert_snapshot().expect("load").is_none(),
             "nothing was written for it"
         );
+        assert_eq!(
+            host.changes(),
+            0,
+            "the windows have nothing new to draw for it"
+        );
     }
 
     #[test]
@@ -474,6 +495,11 @@ mod tests {
         assert_eq!(store.pending_alert_commands().len(), 1);
         host.save_if_dirty(&store);
         assert!(store.pending_alert_commands().is_empty());
+        assert_eq!(
+            host.changes(),
+            1,
+            "the windows that show alerts draw what was applied"
+        );
         // A revision is now written, so a reload finds a snapshot.
         assert!(store.load_alert_snapshot().expect("load").is_some());
     }
