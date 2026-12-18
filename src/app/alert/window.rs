@@ -51,6 +51,8 @@ struct AlertsWindowState {
     editor: Option<PriceAlertEditorState>,
     script_editor: Option<ScriptEditor>,
     action_error: Option<String>,
+    /// The alert host's [`AlertHost::changes`] when the window was last asked to draw them.
+    followed_changes: u64,
 }
 
 struct ScriptEditor {
@@ -93,6 +95,18 @@ impl AlertsWindow {
 
     pub(super) fn set_error(&self, error: String) {
         lock(&self.state).action_error = Some(error);
+    }
+
+    /// Asks the open window for a frame when the alerts it lists changed (`changes` is the alert
+    /// host's [`AlertHost::changes`]). They change on the root's alert turn: after the window's
+    /// own frame queued a delete, a pause or an edit, or from elsewhere (a chart's new alert, one
+    /// that fired, another Mac). Nothing else draws this window then, and its list would stay as
+    /// it was until the pointer moves over it.
+    pub(super) fn follow(&self, ctx: &egui::Context, changes: u64) {
+        let followed = std::mem::replace(&mut lock(&self.state).followed_changes, changes);
+        if followed != changes && self.is_open() {
+            crate::host::repaint_once(ctx, alerts_viewport_id());
+        }
     }
 }
 

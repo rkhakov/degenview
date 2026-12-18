@@ -43,9 +43,11 @@ pub fn play_alert_sounds(events: &[AlertTriggerEvent], sounder: &dyn Sounder) {
 pub struct AlertHost {
     engine: AlertEngine,
     unseen: UnseenAlerts,
-    /// Grows with every change the windows show: alerts, triggers and deliveries saved, a
-    /// snapshot the agent wrote, the unseen count. Not with the runtime's health, which changes
-    /// every second.
+    /// Grows with every change a person sees in the alerts (one added, edited, paused or deleted,
+    /// one that fired, a delivery, who runs them, the unseen count), not with what the runtime
+    /// moves by itself every second (the heartbeat, last prices). These changes land on the root's
+    /// alert turn, after the frame of the window that asked for them, so the windows that show
+    /// alerts follow this.
     changes: u64,
     dirty: bool,
     pending_ack_ids: Vec<u64>,
@@ -130,6 +132,9 @@ impl AlertHost {
     /// 20 to 100 ms on the app's thread on Windows, and the charts stuttered once a second.
     pub fn update_health(&mut self, health: AlertRuntimeHealth) {
         if self.engine.snapshot().health != health {
+            if self.engine.snapshot().health.visible() != health.visible() {
+                self.changes += 1;
+            }
             let others_read_it = health.owner == AlertRuntimeOwner::Agent;
             self.engine.replace_health(health);
             self.dirty |= others_read_it;
@@ -143,7 +148,11 @@ impl AlertHost {
             Ok(Some(snapshot)) => snapshot,
             Ok(None) => return Vec::new(),
             Err(error) => {
-                self.load_error = Some(error.to_string());
+                let error = Some(error.to_string());
+                if self.load_error != error {
+                    self.load_error = error;
+                    self.changes += 1;
+                }
                 return Vec::new();
             }
         };
@@ -163,10 +172,12 @@ impl AlertHost {
             .filter(|event| !known.contains(&event.id))
             .cloned()
             .collect();
+        // The agent writes every second, for its heartbeat and last prices.
+        if self.load_error.take().is_some() || !loaded.looks_like(self.engine.snapshot()) {
+            self.changes += 1;
+        }
         self.engine = AlertEngine::new(Some(loaded));
         self.engine.set_muted(store.muted_alerts());
-        self.load_error = None;
-        self.changes += 1;
         self.receive_events(&events, store, now_ms);
         events
     }
@@ -189,6 +200,7 @@ impl AlertHost {
     }
 
     pub fn receive_script(&mut self, store: &Store, event_id: u64, at_ms: i64) {
+        self.changes += 1;
         if let Some(last_seen) = self.unseen.receive(
             crate::model::alert::AlertDomainEvent::ScriptAlertTriggered { event_id, at_ms },
         ) {
@@ -217,7 +229,7 @@ impl AlertHost {
         }
         // Synced alerts that this Mac has not switched on are defined here but never evaluated.
         if self.engine.set_muted(store.muted_alerts()) {
-            self.dirty = true;
+            self.changed();
         }
         for command in store.pending_alert_commands() {
             if self.pending_ack_ids.contains(&command.id) {
@@ -225,8 +237,14 @@ impl AlertHost {
             }
             self.engine.apply(&command, now_ms);
             self.pending_ack_ids.push(command.id);
-            self.dirty = true;
+            self.changed();
         }
+    }
+
+    /// Something a person sees changed: it is saved, and the windows that list alerts draw it.
+    fn changed(&mut self) {
+        self.dirty = true;
+        self.changes += 1;
     }
 
     /// Delivers each trigger to the alert's webhook endpoints: claim → deliver → finish. One
@@ -359,7 +377,9 @@ impl AlertHost {
         // What fired, and an alert re-armed or its price gone to the other side of the target, has
         // to outlive a quit, a crash or a hand-over to the agent: the next run judges crossings
         // from it. Plain quotes on the same side are not worth a write each.
-        if !events.is_empty() || self.crossing_marks() != marks {
+        if !events.is_empty() {
+            self.changed();
+        } else if self.crossing_marks() != marks {
             self.dirty = true;
         }
         events
@@ -385,7 +405,7 @@ impl AlertHost {
                 .collect();
             for (event_id, record) in updates {
                 self.engine.mark_delivery(event_id, record);
-                self.dirty = true;
+                self.changed();
             }
             return;
         }
@@ -405,7 +425,7 @@ impl AlertHost {
         };
         for (event_id, record) in updates {
             self.engine.mark_delivery(event_id, record);
-            self.dirty = true;
+            self.changed();
         }
     }
 
@@ -418,7 +438,6 @@ impl AlertHost {
         {
             self.pending_ack_ids.clear();
             self.dirty = false;
-            self.changes += 1;
         }
     }
 }
@@ -452,7 +471,11 @@ mod tests {
     fn the_apps_own_heartbeat_is_kept_without_a_write_each_second() {
         let store = Store::open_in_memory().expect("open");
         let mut host = AlertHost::load(&store, 1_000);
-        for second in 1..=5 {
+        host.update_health(heartbeat(AlertRuntimeOwner::App, 1_000));
+        host.save_if_dirty(&store);
+        // The first beat says who runs the alerts, which the windows show.
+        let changes = host.changes();
+        for second in 2..=5 {
             host.update_health(heartbeat(AlertRuntimeOwner::App, second * 1_000));
             host.save_if_dirty(&store);
         }
@@ -463,8 +486,8 @@ mod tests {
         );
         assert_eq!(
             host.changes(),
-            0,
-            "the windows have nothing new to draw for it"
+            changes,
+            "the windows have nothing new to draw for a beat"
         );
     }
 
@@ -731,6 +754,149 @@ mod tests {
             fired_across_a_restart(either(), 110.0, &[100.0, 90.0, 105.0]),
             [1, 0, 1]
         );
+    }
+
+    /// The windows that list alerts draw again when one fires, not with every quote.
+    #[test]
+    fn an_alert_that_fires_is_news_and_a_quote_that_does_not_is_not() {
+        use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let instrument = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let key = instrument.key();
+        let alert = PriceAlert::new(
+            AlertAsset::new(instrument, "BTCUSDT", "BTCUSDT"),
+            AlertCondition::CrossesAbove { target: 100.0 },
+            now_ms,
+        );
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(90.0),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let mut host = AlertHost::load(&store, now_ms);
+        host.drain_commands(&store, now_ms);
+        let quote_at = |host: &mut AlertHost, price: f64, at: i64| {
+            let book = WatchlistQuoteBook::default();
+            let quote = WatchlistQuote {
+                last: Some(price),
+                timestamp_ms: Some(at),
+                ..WatchlistQuote::default()
+            };
+            book.apply(std::collections::HashMap::from([(key.clone(), quote)]));
+            host.evaluate_from_book_with_rates(&book, &Default::default(), at)
+                .len()
+        };
+
+        let before = host.changes();
+        assert_eq!(quote_at(&mut host, 95.0, now_ms + 1_000), 0);
+        assert_eq!(host.changes(), before, "a quote under the target");
+        assert_eq!(quote_at(&mut host, 110.0, now_ms + 2_000), 1);
+        assert_ne!(host.changes(), before, "it fired");
+
+        let before = host.changes();
+        host.receive_script(&store, 7, now_ms + 3_000);
+        assert_ne!(
+            host.changes(),
+            before,
+            "a script alert fired: the bell counts it"
+        );
+    }
+
+    /// While the background agent runs the alerts it writes its snapshot every second, for its
+    /// heartbeat and last prices; the app reloads each one. Only one that looks different is news
+    /// for the windows that list alerts, or they would draw once a second.
+    #[test]
+    fn a_snapshot_from_the_agent_is_news_only_when_it_looks_different() {
+        use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let instrument = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let key = instrument.key();
+        let alert = PriceAlert::new(
+            AlertAsset::new(instrument, "BTCUSDT", "BTCUSDT"),
+            AlertCondition::CrossesAbove { target: 100.0 },
+            now_ms,
+        );
+        let id = alert.id;
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(90.0),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let mut agent = AlertHost::load(&store, now_ms);
+        let agent_turn = |agent: &mut AlertHost, price: f64, at: i64| {
+            agent.drain_commands(&store, at);
+            let book = WatchlistQuoteBook::default();
+            let quote = WatchlistQuote {
+                last: Some(price),
+                timestamp_ms: Some(at),
+                ..WatchlistQuote::default()
+            };
+            book.apply(std::collections::HashMap::from([(key.clone(), quote)]));
+            agent.evaluate_from_book_with_rates(&book, &Default::default(), at);
+            agent.update_health(heartbeat(AlertRuntimeOwner::Agent, at));
+            agent.save_if_dirty(&store);
+        };
+        agent_turn(&mut agent, 91.0, now_ms);
+        let mut app = AlertHost::load(&store, now_ms);
+        let before = app.changes();
+
+        agent_turn(&mut agent, 95.0, now_ms + 1_000);
+        app.reload_from_store(&store, now_ms + 1_000);
+        assert_eq!(
+            app.snapshot().health.heartbeat_ms,
+            Some(now_ms + 1_000),
+            "the app read the agent's new snapshot"
+        );
+        assert_eq!(
+            app.changes(),
+            before,
+            "only the heartbeat and the last price moved"
+        );
+
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Delete(id),
+                now_ms + 1_500,
+            ))
+            .expect("enqueue");
+        agent_turn(&mut agent, 96.0, now_ms + 2_000);
+        app.reload_from_store(&store, now_ms + 2_000);
+        assert!(app.snapshot().alerts.is_empty());
+        assert_ne!(app.changes(), before, "the agent deleted the alert");
+    }
+
+    /// The Alerts window warns when notifications are turned off.
+    #[test]
+    fn notifications_turned_off_are_news_and_a_heartbeat_is_not() {
+        use crate::model::alert::AlertNotificationPermission;
+
+        let store = Store::open_in_memory().expect("open");
+        let mut host = AlertHost::load(&store, 1_000);
+        host.update_health(heartbeat(AlertRuntimeOwner::App, 1_000));
+        let before = host.changes();
+        host.update_health(heartbeat(AlertRuntimeOwner::App, 2_000));
+        assert_eq!(host.changes(), before, "a heartbeat");
+        host.update_health(AlertRuntimeHealth {
+            notification_permission: AlertNotificationPermission::Denied,
+            ..heartbeat(AlertRuntimeOwner::App, 3_000)
+        });
+        assert_ne!(host.changes(), before, "notifications turned off");
     }
 
     /// Yahoo's futures are 10 minutes late, its currency pairs are not.

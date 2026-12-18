@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The Alerts window now updates its list right away when an alert is deleted, paused, edited, added or fires, instead of waiting for the pointer to move over it.",
+      "de": "Das Fenster „Alarme“ aktualisiert seine Liste jetzt sofort, wenn ein Alarm gelöscht, pausiert, bearbeitet, hinzugefügt oder ausgelöst wird, statt zu warten, bis der Mauszeiger darüber bewegt wird.",
+      "es": "La ventana Alertas ahora actualiza su lista al instante cuando una alerta se elimina, se pausa, se edita, se añade o se dispara, en lugar de esperar a que muevas el puntero sobre ella.",
+      "ru": "Окно «Оповещения» теперь сразу обновляет список, когда оповещение удаляют, ставят на паузу, правят, добавляют или оно срабатывает, а не ждёт, пока над ним проведут указателем.",
+      "zh": "“提醒”窗口现在会在提醒被删除、暂停、编辑、添加或触发时立即更新列表，而不必等到指针移到窗口上。",
+      "zh-Hant": "「提醒」視窗現在會在提醒被刪除、暫停、編輯、新增或觸發時立即更新清單，不必等到指標移到視窗上。",
+      "hi": "अलर्ट विंडो अब किसी अलर्ट के डिलीट होने, रोके जाने, संपादित होने, जोड़े जाने या ट्रिगर होने पर अपनी सूची तुरंत अपडेट करती है, पॉइंटर के उस पर आने का इंतज़ार नहीं करती।",
+      "pl": "Okno Alarmy od razu odświeża listę, gdy alarm zostanie usunięty, wstrzymany, edytowany, dodany lub wyzwolony, zamiast czekać, aż przesuniesz nad nie wskaźnik."
+    }
+  }
+]

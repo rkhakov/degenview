@@ -59,6 +59,80 @@ fn an_alert_whose_save_never_reached_the_queue_is_an_error_with_no_side_effects(
     );
 }
 
+/// What the user saw: an alert deleted in the Alerts window stayed in its list, and in "1 active",
+/// until the pointer moved over the window. The window's frame only queues the delete; the runtime
+/// applies it on the root's alert turn, after that frame, and nothing asked the window to draw
+/// again.
+#[test]
+fn the_alerts_window_draws_its_list_again_once_the_runtime_has_applied_a_delete() {
+    use crate::model::alert::{
+        AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeHealth, AlertRuntimeOwner,
+    };
+
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let alert = crate::model::alert::PriceAlert::new(
+        crate::model::alert::AlertAsset::new(
+            degenview_market_core::InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        ),
+        crate::model::alert::AlertCondition::CrossesAbove { target: 1.0 },
+        1,
+    );
+    let id = alert.id;
+    let heartbeat = |at: i64| AlertRuntimeHealth {
+        owner: AlertRuntimeOwner::App,
+        heartbeat_ms: Some(at),
+        ..AlertRuntimeHealth::default()
+    };
+    store
+        .enqueue_alert_command(&AlertRuntimeCommand::new(
+            AlertRuntimeCommandPayload::Save {
+                alert: Box::new(alert),
+                baseline: None,
+            },
+            1,
+        ))
+        .unwrap();
+    let mut host = AlertHost::load(&store, 1);
+    host.drain_commands(&store, 1_000);
+    host.update_health(heartbeat(1_000));
+    host.save_if_dirty(&store);
+    let window = AlertsWindow::default();
+    window.open(&egui::Context::default());
+    // Its first frame lists the alert.
+    window.follow(&egui::Context::default(), host.changes());
+    let asks_for_a_frame = |host: &AlertHost| {
+        let ctx = egui::Context::default();
+        window.follow(&ctx, host.changes());
+        ctx.has_requested_repaint_for(&super::window::alerts_viewport_id())
+    };
+
+    host.update_health(heartbeat(2_000));
+    host.save_if_dirty(&store);
+    assert!(
+        !asks_for_a_frame(&host),
+        "a turn that only moves the heartbeat leaves the window asleep"
+    );
+
+    // Delete… in the alert's row: the window's frame queues the command and ends.
+    store
+        .enqueue_alert_command(&AlertRuntimeCommand::new(
+            AlertRuntimeCommandPayload::Delete(id),
+            2_500,
+        ))
+        .unwrap();
+    // The root's next alert turn applies it.
+    host.drain_commands(&store, 3_000);
+    host.update_health(heartbeat(3_000));
+    host.save_if_dirty(&store);
+    assert!(host.snapshot().alerts.is_empty());
+    assert!(
+        asks_for_a_frame(&host),
+        "the window draws its list again, without the deleted alert"
+    );
+}
+
 #[test]
 fn service_status_answer_replaces_the_state_once_it_arrives() {
     let mut control = AlertRuntimeControl::new(AlertServiceState::Disabled, 0);

@@ -52,6 +52,12 @@
   the only list (apply reads it too).
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
   events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
+- The Alerts window draws only when asked. Its Delete, Pause, Edit and Duplicate queue commands
+  that the runtime applies on the root's alert turn, after the frame that queued them; an alert
+  made on a chart, one that fires and another Mac's changes land there too. `AlertHost::changes`
+  moves with each change a person sees, never with the heartbeat or last prices (an agent snapshot
+  is compared with `AlertPersistenceSnapshot::looks_like`), and the root asks the window for a
+  frame when it moves (`AlertsWindow::follow`).
 - Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use
   `PineSubscriptionHost::failure` and `data_status` on its status mirror for diagnostics.
   A stopped run retries on replay, restart or a new execution configuration. The chart and
