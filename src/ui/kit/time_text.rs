@@ -52,6 +52,28 @@ pub fn relative_time(now_ms: i64, then_ms: i64) -> String {
     }
 }
 
+/// When [`relative_time`] next reads differently, after `now_ms`: a window that shows one has to
+/// draw again then, and nothing else wakes it.
+pub fn relative_time_changes_at(now_ms: i64, then_ms: i64) -> i64 {
+    let secs = (now_ms - then_ms) / 1_000;
+    if secs < 0 {
+        // "in the future" until less than a second is left.
+        return then_ms - 999;
+    }
+    // How far apart the counts are in the range `secs` is in, and where the next range starts.
+    let (step, next_range) = match secs {
+        0..=4 => (5, 5),
+        5..=59 => (1, 60),
+        60..=3_599 => (60, 3_600),
+        3_600..=86_399 => (3_600, 86_400),
+        86_400..=604_799 => (86_400, 604_800),
+        604_800..=2_591_999 => (604_800, 2_592_000),
+        2_592_000..=31_535_999 => (2_592_000, 31_536_000),
+        _ => (31_536_000, i64::MAX),
+    };
+    then_ms + ((secs / step + 1) * step).min(next_range) * 1_000
+}
+
 /// "14:03" in the viewer's time zone.
 pub fn clock_time(ms: i64, utc_offset_secs: i64) -> String {
     let seconds = (ms.div_euclid(1_000) + utc_offset_secs).rem_euclid(86_400);
@@ -121,6 +143,44 @@ mod tests {
             );
         }
         assert_eq!(relative_time(now, now + 5_000), "in the future");
+    }
+
+    /// A shown "5 min. ago" is drawn again when it turns into "6 min. ago", and not before.
+    #[test]
+    fn a_relative_time_reads_the_same_until_the_moment_it_changes() {
+        let now = 100_000_000_000;
+        for ago_ms in [
+            -5_000,
+            -1_000,
+            0,
+            2_500,
+            4_999,
+            5_000,
+            30_250,
+            59_999,
+            60_000,
+            90_000,
+            3_599_999,
+            3_600_000,
+            5 * 3_600_000 + 7,
+            86_400_000,
+            3 * 86_400_000,
+            7 * 86_400_000 - 1,
+            8 * 86_400_000,
+            29 * 86_400_000 + 1,
+            31 * 86_400_000,
+            200 * 86_400_000,
+            364 * 86_400_000,
+            366 * 86_400_000,
+            800 * 86_400_000,
+        ] {
+            let then = now - ago_ms;
+            let shown = relative_time(now, then);
+            let at = relative_time_changes_at(now, then);
+            assert!(at > now, "{ago_ms}: a moment still to come");
+            assert_eq!(relative_time(at - 1, then), shown, "{ago_ms}: not before");
+            assert_ne!(relative_time(at, then), shown, "{ago_ms}: at the moment");
+        }
     }
 
     #[test]

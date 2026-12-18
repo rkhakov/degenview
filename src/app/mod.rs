@@ -527,7 +527,6 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
         self.sync_doji_viewport(ctx);
-        self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
             self.fundamentals
@@ -539,6 +538,8 @@ impl eframe::App for DegenViewApp {
                 }),
         );
         self.tick_alerts(ctx);
+        // After the turn: it asks the window to draw what the turn changed.
+        self.sync_alerts_viewport(ctx);
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.migrate_pine_alerts();
         self.tick_mcp(ctx);
@@ -582,8 +583,8 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_doji_viewport(&ctx);
-        self.sync_alerts_viewport(&ctx);
         self.tick_alerts(&ctx);
+        self.sync_alerts_viewport(&ctx);
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit

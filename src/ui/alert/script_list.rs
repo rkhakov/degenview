@@ -16,6 +16,7 @@ use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::venue;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Vec2};
 
+#[derive(PartialEq)]
 pub struct ScriptAlertRow {
     pub id: u64,
     pub name: String,
