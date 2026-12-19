@@ -484,23 +484,23 @@ fn a_saved_range_a_log_scale_cannot_draw_falls_back_to_autoscale() {
 }
 
 #[test]
-fn the_axis_drag_stretches_the_automatic_range_about_its_centre() {
+fn the_axis_drag_places_the_automatic_range_scaled_about_its_centre() {
     let origin = VerticalViewport::default();
     let mut vertical = origin;
-    vertical.stretch(&origin, 0.5, false);
-    assert!(close(vertical.zoom, 2.0));
-    let shown = vertical.resolve(range(100.0, 200.0), false);
+    vertical.stretch(&origin, range(100.0, 200.0), 0.5, false);
+    let shown = vertical.manual.expect("autoscale goes off");
     assert!(close(shown.minimum, 125.0) && close(shown.maximum, 175.0));
-    assert!(vertical.is_auto(), "autoscale keeps following the bars");
+    assert!(close(vertical.zoom, 2.0), "what another market opens with");
 }
 
 #[test]
 fn the_axis_drag_is_limited() {
     let origin = VerticalViewport::default();
     let mut vertical = origin;
-    vertical.stretch(&origin, 1.0e-9, false);
+    let shown = range(100.0, 200.0);
+    vertical.stretch(&origin, shown, 1.0e-6, false);
     assert_eq!(vertical.zoom, ZOOM_LIMITS.1);
-    vertical.stretch(&origin, 1.0e9, false);
+    vertical.stretch(&origin, shown, 1.0e9, false);
     assert_eq!(vertical.zoom, ZOOM_LIMITS.0);
 }
 
@@ -511,7 +511,7 @@ fn the_axis_drag_scales_a_manual_range_where_it_stands() {
         manual: Some(range(100.0, 200.0)),
     };
     let mut vertical = origin;
-    vertical.stretch(&origin, 2.0, false);
+    vertical.stretch(&origin, range(100.0, 200.0), 2.0, false);
     let shown = vertical.manual.unwrap();
     assert!(close(shown.minimum, 50.0) && close(shown.maximum, 250.0));
 }

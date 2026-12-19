@@ -698,6 +698,54 @@ fn the_price_axis_stretches_the_scale_and_never_pans_the_time() {
     assert_eq!(rig.offset(), 0.0, "an axis drag does not pan sideways");
 }
 
+/// As on TradingView: scaling the prices by hand frees the chart to move up and down, and a double
+/// click on the axis gives the prices back to the bars.
+#[test]
+fn scaling_the_price_axis_frees_the_chart_until_a_double_click_restores_autoscale() {
+    for (name, scale) in [
+        (
+            "drag",
+            (|rig: &mut Rig| rig.drag(rig.on_price_axis(), Vec2::new(0.0, -60.0))) as Gesture,
+        ),
+        ("wheel", |rig| {
+            let at = rig.on_price_axis();
+            rig.frames(&[egui::Event::PointerMoved(at)]);
+            wheel_in(rig);
+        }),
+    ] {
+        let mut rig = Rig::new();
+        let fitted = rig.range();
+        scale(&mut rig);
+        rig.frames(&[]);
+        let scaled = rig.range();
+        assert!(scaled.1 - scaled.0 < fitted.1 - fitted.0, "{name}: taller");
+        assert!(
+            close(scaled.0 + scaled.1, fitted.0 + fitted.1),
+            "{name}: about the same centre"
+        );
+
+        rig.drag(rig.in_plot(), Vec2::new(0.0, 60.0));
+        rig.frames(&[]);
+        let moved = rig.range();
+        assert!(
+            moved.0 > scaled.0 && close(moved.1 - moved.0, scaled.1 - scaled.0),
+            "{name}: the chart moves up and down: {scaled:?} {moved:?}"
+        );
+
+        let at = rig.on_price_axis();
+        rig.frame(vec![egui::Event::PointerMoved(at)]);
+        for _ in 0..2 {
+            rig.frame(vec![rig.button(at, true)]);
+            rig.frame(vec![rig.button(at, false)]);
+        }
+        rig.frames(&[]);
+        assert_eq!(rig.range(), fitted, "{name}: back to the bars");
+        rig.drag(rig.in_plot(), Vec2::new(0.0, 60.0));
+        rig.frames(&[]);
+        assert_eq!(rig.range(), fitted, "{name}: and held by them");
+    }
+}
+
 #[test]
 fn the_time_axis_stretches_the_bars_and_leaves_the_prices() {
     let mut rig = Rig::new();
