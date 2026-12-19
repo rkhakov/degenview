@@ -12,8 +12,8 @@ anything but the frame's `View`.
 | --- | --- |
 | `horizontal.visible` | Bars across the plot (zoom), 20 to the larger of the bars held and the default 120, so a short series (young pool, coarse timeframe) keeps a deep market's bar width and leaves blank space on the left rather than jumping to fit. Saved as `candle_count`. |
 | `horizontal.right_offset` | Bars scrolled back from the newest, as an `f64`. Negative is empty space past the newest bar. `0` is *follow latest*. |
-| `vertical.zoom` | The price-axis drag's stretch of the *automatic* range about its centre. Saved as `y_zoom`. |
-| `vertical.manual` | A price range the user placed: autoscale turned off in the corner menu or the price axis menu (`ChartCard::toggle_price_autoscale`, the range on screen), then moved by dragging; or a Zoom In rectangle. While set, autoscale is off. |
+| `vertical.zoom` | How much taller than autoscale's the user made the candles on the price axis. It stretches the *automatic* range about its centre, which shows only once the placed range is dropped: after a symbol or timeframe change. Saved as `y_zoom`. |
+| `vertical.manual` | A price range the user placed: the price axis dragged or wheeled (`VerticalViewport::stretch`); autoscale turned off in the corner menu or the price axis menu (`ChartCard::toggle_price_autoscale`, the range on screen), then moved by dragging; or a Zoom In rectangle. While set, autoscale is off. |
 
 `canvas::visible_window(len, visible, right_offset, reserved)` turns it into the bars to draw. The
 offset is continuous, so the first and last bar may be cut by the plot's edge; `Window::lead` is
@@ -54,7 +54,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Release a pan that was moving | The chart glides on through time and slows down over about half a second (`viewport::glide`: the pointer's speed over its last 60 ms, exponential decay with a 0.15 s time constant, frame-rate independent). A pointer held still 50 ms before the release, or slower than 120 pt/s, gives none. A press on the chart, the wheel, a swipe, a pinch, a navigation button, a reset or another market stops it; so does either end of the history, anything else moving the view in the meantime (Scroll to bar, a zoom undone, a linked chart), and a pause over 0.25 s between frames, rather than the rest arriving at once. Never vertical. |
 | Corner menu ▸ Autoscale, price axis menu ▸ Auto | Off holds the range on screen so the chart can be dragged up and down; on hands the range back to the bars at the natural scale. |
 | Drag a script pane | Pans through time only: panes share the time window. |
-| Drag the price axis | Stretches the range. Autoscale stays on and `zoom` changes; on a manual range it scales that range about its centre. Never pans sideways. |
+| Drag the price axis | Scales the range shown about its centre and turns autoscale off, as on TradingView: from then on the plot can be dragged up and down, until autoscale is turned back on (a double click on the axis, the corner menu, a reset). Never pans sideways. |
 | Drag the time axis | Stretches the bars (`visible`); the newest bar stays put. Dragging right spreads them. |
 | Double-click the price axis | Autoscale at the natural scale. |
 | Double-click the time axis | Newest bars at the default spacing. |
@@ -64,7 +64,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
-| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
+| Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale goes off, as for the drag. The time is left alone. |
 | Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
 | Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing under it chose one ([Picking and moving](drawing-tools.md#picking-and-moving)); [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
@@ -355,10 +355,8 @@ reruns. A drag frame over 100,000 candles and 200 drawings costs about 0.12 ms h
 compared.
 
 **Not verified against TradingView.** TradingView's public docs do not state axis-drag direction,
-double-click behavior, right-side whitespace limits, or when autoscale turns off. These are
-inferred: dragging the price axis keeps autoscale on (the app's existing behavior; TradingView turns
-it off there, kept so a stretched scale still follows the bars on a pan); the time axis stretches
-with the newest bar fixed. Check them against the product before calling any of them final.
+double-click behavior, right-side whitespace limits, or when autoscale turns off. This is
+inferred: the time axis stretches with the newest bar fixed. Check it against the product before calling it final.
 
 **Seen in a screen recording of TradingView (desktop app, 2026-12-15),** measured frame by frame:
 under autoscale a drag goes through time only and the price range follows the bars in view; a

@@ -28,7 +28,7 @@ pub const MIN_VISIBLE: usize = 20;
 pub const MIN_BARS_AHEAD: usize = 2;
 /// The most bars `set_visible` restores from a saved layout.
 pub const MAX_RESTORED_VISIBLE: usize = 2000;
-/// How far the price axis may stretch the automatic range.
+/// How far [`VerticalViewport::zoom`] may stretch the automatic range.
 pub const ZOOM_LIMITS: (f64, f64) = (0.25, 20.0);
 /// A manual range may not shrink below this share of its centre, so the scale never degenerates.
 const MIN_RELATIVE_SPAN: f64 = 1e-9;
@@ -116,10 +116,11 @@ impl PriceRange {
 /// How the price axis picks its range.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VerticalViewport {
-    /// The axis drag's stretch of the automatic range about its centre; `1.0` is none.
+    /// How much taller than autoscale's the user made the candles on the price axis; `1.0` is
+    /// none. Another market has no use for the placed range, so this is what it opens with.
     pub zoom: f64,
-    /// The range the user placed: held when autoscale was turned off, then moved by dragging, or
-    /// a Zoom In rectangle. While set, the visible bars no longer decide the range (autoscale is
+    /// The range the user placed: scaled on the price axis, held when autoscale was turned off,
+    /// moved by dragging, or a Zoom In rectangle. While set, the visible bars no longer decide the range (autoscale is
     /// off) until it is cleared.
     pub manual: Option<PriceRange>,
 }
@@ -176,20 +177,19 @@ impl VerticalViewport {
         }
     }
 
-    /// Drags the price axis from `origin`: `factor` is how much more of the range is shown. In
-    /// autoscale it stretches the automatic range; on a manual range it stretches that range about
-    /// its centre.
-    pub fn stretch(&mut self, origin: &VerticalViewport, factor: f64, logarithmic: bool) {
-        match origin.manual {
-            Some(manual) => {
-                if let Some(range) = manual.scaled(factor, logarithmic) {
-                    self.manual = Some(range);
-                }
-            }
-            None => {
-                self.zoom = (origin.zoom / factor).clamp(ZOOM_LIMITS.0, ZOOM_LIMITS.1);
-                self.manual = None;
-            }
+    /// Scales the price axis from `origin`, which showed `shown`: `factor` is how much more of the
+    /// range is shown, about its centre. As on TradingView this places the range, so autoscale goes
+    /// off and the chart can be dragged up and down until it is turned back on.
+    pub fn stretch(
+        &mut self,
+        origin: &VerticalViewport,
+        shown: PriceRange,
+        factor: f64,
+        logarithmic: bool,
+    ) {
+        if let Some(range) = shown.scaled(factor, logarithmic) {
+            self.manual = Some(range);
+            self.zoom = (origin.zoom / factor).clamp(ZOOM_LIMITS.0, ZOOM_LIMITS.1);
         }
     }
 }
