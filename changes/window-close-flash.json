@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Closing a window, or quitting the app, no longer makes the window flash empty for a moment.",
+      "de": "Beim Schließen eines Fensters oder Beenden der App blitzt das Fenster nicht mehr kurz leer auf.",
+      "es": "Al cerrar una ventana o salir de la app, la ventana ya no parpadea vacía por un instante.",
+      "hi": "विंडो बंद करने या ऐप से बाहर निकलने पर विंडो अब एक पल के लिए खाली होकर नहीं झपकती।",
+      "pl": "Zamknięcie okna lub wyjście z aplikacji nie powoduje już krótkiego mignięcia pustego okna.",
+      "ru": "При закрытии окна или выходе из приложения окно больше не моргает пустым кадром.",
+      "zh": "关闭窗口或退出应用时，窗口不再短暂闪现空白。",
+      "zh-Hant": "關閉視窗或結束應用程式時，視窗不再短暫閃現空白。"
+    }
+  }
+]
