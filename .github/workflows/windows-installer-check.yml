@@ -103,6 +103,7 @@ jobs:
           }
           $entry = Get-ItemProperty -LiteralPath $key
           if ($entry.DisplayVersion -ne '0.0.0-check') { throw "DisplayVersion is $($entry.DisplayVersion)" }
+          if ($entry.DisplayName -ne 'DegenView') { throw "DisplayName is $($entry.DisplayName)" }
           if ($entry.'Inno Setup: App Path' -ne $dir) { throw "App Path is $($entry.'Inno Setup: App Path')" }
           Write-Host "Installed to $dir, DisplayVersion $($entry.DisplayVersion)"
 

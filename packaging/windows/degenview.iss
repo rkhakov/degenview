@@ -48,6 +48,8 @@ ArchitecturesInstallIn64BitMode={#ArchAllowed}
 LicenseFile=..\..\LICENSE.md
 SetupIconFile=..\..\assets\brand\DegenView.ico
 UninstallDisplayIcon={app}\degenview.exe
+; Inno's default name holds the version, which a self-update does not rewrite (only DisplayVersion).
+UninstallDisplayName=DegenView
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes

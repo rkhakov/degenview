@@ -135,8 +135,8 @@ keeps that parser as a test helper, and `pipeline_tests.rs` pins what a page mus
 Tests exercise fragment validation, render/insert/notes/asset round trips and the page contract
 (`pipeline_tests.rs`, unix only: they run `tools/changelog.sh`), the reading and folding of the file
 (`tests.rs`), the fetch rules with an injected downloader (`service/update/check.rs`) and the sheet
-(`ui/window/update_sheet/tests.rs`). Live GitHub replies and the first real download are unverified
-until a candidate updates to the next one.
+(`ui/window/update_sheet/tests.rs`). Live GitHub replies, the notes file and a real
+download were seen on Windows x64, 0.6.0-rc.57 to rc.58.
 
 ## Trust and packaging
 
@@ -354,10 +354,9 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
   open DegenView again." (`report_fatal`), database never opened.
 - Inferred, not observed: our download has no Mark-of-the-Web, so SmartScreen should only hit the
   first manual download.
-- **Not verified**: written/unit-tested on macOS only; `cfg(windows)` code (spawn, wait) and the
-  real-process rename test run on CI `test-windows`. No real Windows update yet: release the next
-  candidate, install the previous candidate's zip in a folder you own, update. Pre-updater builds must
-  be replaced by hand once.
+- **Verified** on Windows 11 x64: an installed 0.6.0-rc.57 found rc.58 after a restart, updated and
+  reopened on the same profile, and its exe matched the published zip. **Not verified**: ARM64, the
+  portable zip. Pre-updater builds must be replaced by hand once.
 - **Windows ARM64**: native on `windows-11-arm` (free for public repos), matrix leg `windows-arm64` in
   `release.yml`; `ci.yml`'s `test-windows` runs there too, so `ring` (rustls), bundled SQLite (`cc`),
   `winresource` and the windowing stack build for `aarch64-pc-windows-msvc` on every PR. If `ring`
@@ -505,6 +504,7 @@ names never match it (test-pinned, both CPUs).
 - **Installed apps version.** Self-update swaps the exe, not the entry, so `sync_installed_version`
   (startup, beside `cleanup_stale`) rewrites `DisplayVersion`, only when Inno's `App Path` is this
   exe's folder (portable copies never touch an install's entry). Missing key = portable, ignored.
+  `DisplayName` is not rewritten, so the installer keeps the version out of it.
 - **Installs** `degenview.exe` (always, `ignoreversion`: no version resource), OFL font licences in
   `licenses\`, Start menu shortcut, optional desktop one (off), GPL licence page, launch-after-install
   box (not in silent installs). `CloseApplications` asks a running DegenView to close.
@@ -513,9 +513,9 @@ names never match it (test-pinned, both CPUs).
 - **CI.** `windows-installer-check.yml` builds around a stub exe on PRs touching it, silent install,
   checks files/shortcut/uninstall entry, uninstalls, checks user data survived. Registry sync has a
   Windows-only unit test on `test-windows`.
-- **Not verified**: wizard pages, shortcuts in a real session, closing a running app on upgrade,
-  SmartScreen on the unsigned installer, the full loop (install rc.N, self-update to rc.N+1, see
-  rc.N+1 in Installed apps, uninstall). CI's silent install/uninstall is the only run.
+- **Verified** by hand with silent installs: install rc.57, self-update to rc.58, rc.58 in Installed
+  apps, uninstall with the user's data kept. **Not verified**: wizard pages, using the shortcuts,
+  closing a running app on upgrade, SmartScreen on the unsigned installer.
 
 ## iCloud entitlements
 
@@ -572,7 +572,7 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   `call_off_quit` disarms it (a later ordinary quit starts nothing); a second "Restart Now" after a
   cancel skips the swap (swapping again would move the new version over the kept copy). The macOS
   helper also starts the app only if the old process is gone when its 60 s wait ends. A spawn failure
-  in `on_exit` is only logged; the user reopens the app. Not run end-to-end on any OS yet.
+  in `on_exit` is only logged; the user reopens the app. Run end-to-end on Windows x64 only.
 - **The login-item alert agent is not swapped by the update**: it keeps running from the moved
   bundle. The relaunched app restarts it when its health names another build; see
   [Alerts](alerts-webhooks.md#alerts).
