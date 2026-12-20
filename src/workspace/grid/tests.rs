@@ -363,3 +363,23 @@ fn only_a_chart_with_company_has_a_cross_to_remove_it() {
     beside.release(cross);
     assert!(beside.workspace.removing_chart.is_some());
 }
+
+/// The legend lies over the plot, so the way to a drawing's second point often crosses it.
+#[test]
+fn a_drawing_waiting_for_its_second_click_survives_crossing_the_legend() {
+    let mut rig = rig(&["BTCUSDT"]);
+    rig.workspace.charts[0].indicators.show_ema = true;
+    rig.workspace.tools.arm(Tool::Ruler);
+    rig.settle();
+    let row = rig.card(0).legend_rects()[0].center();
+    let (from, to) = (rig.at(0, (0.5, 0.5)), rig.at(0, (0.3, 0.7)));
+
+    rig.press(from);
+    rig.release(from);
+    rig.drag_to(from, row);
+    rig.drag_to(row, to);
+    rig.press(to);
+    rig.release(to);
+
+    assert_eq!(rig.drawings_of(0), 1);
+}

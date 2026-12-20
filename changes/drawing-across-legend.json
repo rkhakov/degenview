@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "A drawing that waits for its second click no longer disappears when the pointer passes over the indicator legend.",
+      "de": "Eine Zeichnung, die auf ihren zweiten Klick wartet, verschwindet nicht mehr, wenn der Mauszeiger über die Indikatorlegende fährt.",
+      "es": "Un dibujo que espera su segundo clic ya no desaparece cuando el puntero pasa por encima de la leyenda de indicadores.",
+      "hi": "दूसरे क्लिक का इंतज़ार करती ड्रॉइंग अब तब गायब नहीं होती जब पॉइंटर इंडिकेटर लेजेंड के ऊपर से गुज़रता है।",
+      "pl": "Rysunek, który czeka na drugie kliknięcie, nie znika już, gdy wskaźnik przechodzi nad legendą wskaźników.",
+      "ru": "Рисунок, который ждёт второго щелчка, больше не исчезает, когда курсор проходит над легендой индикаторов.",
+      "zh": "等待第二次点击的绘图在指针经过指标图例时不再消失。"
+    }
+  }
+]
