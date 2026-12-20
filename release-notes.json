@@ -1,6 +1,334 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.57",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "The chart grid menu has 55 layouts for 1 to 16 charts, with wide rows as well as columns.",
+            "de": "Das Menü des Chart-Rasters bietet 55 Anordnungen für 1 bis 16 Charts, mit breiten Zeilen ebenso wie mit Spalten.",
+            "es": "El menú de la cuadrícula de gráficos ofrece 55 disposiciones para entre 1 y 16 gráficos, con filas anchas además de columnas.",
+            "ru": "В меню сетки графиков теперь 55 раскладок на 1–16 графиков, в том числе с широкими строками, а не только со столбцами.",
+            "zh": "图表网格菜单现有 55 种布局，可容纳 1 到 16 个图表，除了列还支持整行的宽图表。",
+            "hi": "चार्ट ग्रिड मेन्यू में अब 1 से 16 चार्ट के लिए 55 लेआउट हैं, कॉलम के साथ चौड़ी पंक्तियों वाले भी।",
+            "pl": "Menu „Siatka wykresu” ma teraz 55 układów dla 1–16 wykresów, z szerokimi wierszami, nie tylko z kolumnami.",
+            "zh-Hant": "圖表網格選單現有 55 種版面，可容納 1 到 16 個圖表，除了欄以外也支援整列的寬圖表。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Dragging a chart keeps the candles fitted to the screen, and the chart glides on smoothly when you let go. Scale the prices on the price axis to move the chart up and down too; double-click the axis to fit the candles again.",
+            "de": "Beim Ziehen eines Charts bleiben die Kerzen an den Bildschirm angepasst, und der Chart gleitet nach dem Loslassen sanft weiter. Ziehe an der Preisskala, um den Chart auch nach oben und unten verschieben zu können; ein Doppelklick auf die Skala passt die Kerzen wieder ein.",
+            "es": "Al arrastrar un gráfico, las velas siguen ajustadas a la pantalla y el gráfico se desliza suavemente al soltarlo. Arrastra la escala de precios para poder moverlo también arriba y abajo; haz doble clic en ella para volver a ajustar las velas.",
+            "ru": "При перетаскивании графика свечи всегда вписываются в экран, а после отпускания график плавно докатывается. Потяните за шкалу цены, чтобы двигать график ещё и вверх-вниз; двойной клик по шкале снова впишет свечи в экран.",
+            "zh": "拖动图表时，K 线始终适配屏幕，松手后图表会平滑地继续滑动。拖动价格刻度后，还可以上下移动图表；双击价格刻度即可让 K 线重新适配屏幕。",
+            "hi": "चार्ट खींचने पर कैंडल स्क्रीन में फ़िट रहती हैं, और छोड़ने पर चार्ट धीरे-धीरे आगे सरकता है। चार्ट को ऊपर-नीचे भी ले जाने के लिए प्राइस स्केल को खींचें; कैंडल को फिर से फ़िट करने के लिए स्केल पर डबल-क्लिक करें।",
+            "pl": "Podczas przeciągania wykresu świece pozostają dopasowane do ekranu, a po puszczeniu wykres płynnie sunie dalej. Przeciągnij skalę cen, aby przesuwać wykres także w górę i w dół; dwukrotne kliknięcie skali ponownie dopasuje świece.",
+            "zh-Hant": "拖曳圖表時，K 線始終符合螢幕大小，放開後圖表會平順地繼續滑動。在價格軸上縮放價格後，也可以上下移動圖表；按兩下價格軸即可讓 K 線重新符合螢幕大小。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "The crosshair follows the mouse more closely, and its lines no longer jump away from the pointer while you zoom.",
+            "de": "Das Fadenkreuz folgt der Maus unmittelbarer, und seine Linien springen beim Zoomen nicht mehr vom Zeiger weg.",
+            "es": "La cruz sigue al ratón más de cerca y sus líneas ya no se alejan del puntero al hacer zoom.",
+            "ru": "Перекрестие быстрее следует за мышью, а его линии больше не отскакивают от курсора при изменении масштаба.",
+            "zh": "十字光标更紧密地跟随鼠标，缩放时线条不再从指针处跳开。",
+            "hi": "क्रॉसहेयर अब माउस के ज़्यादा करीब चलता है, और ज़ूम करते समय उसकी रेखाएँ पॉइंटर से दूर नहीं उछलतीं।",
+            "pl": "Linie kursora na wykresie szybciej podążają za myszą i nie odskakują już od wskaźnika podczas powiększania.",
+            "zh-Hant": "十字游標更緊密地跟隨滑鼠，縮放時線條不再從指標處跳開。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "On Windows, the crosshair and everything else you move with the mouse keep up with it much better. To save power instead, choose Smoother in Settings ▸ Graphics.",
+            "de": "Unter Windows bleiben das Fadenkreuz und alles, was Sie mit der Maus bewegen, viel näher an ihr. Wer lieber Strom spart, wählt unter Einstellungen ▸ Grafik „Flüssiger“.",
+            "es": "En Windows, la cruz y todo lo que mueves con el ratón lo siguen mucho mejor. Si prefieres ahorrar energía, elige Más fluido en Ajustes ▸ Gráficos.",
+            "ru": "В Windows перекрестие и всё, что вы двигаете мышью, гораздо меньше отстаёт от неё. Чтобы экономить энергию, выберите «Плавнее» в Настройки ▸ Графика.",
+            "zh": "在 Windows 上，十字光标以及用鼠标移动的一切都能更好地跟上鼠标。如需省电，请在“设置 ▸ 图形”中选择“更流畅”。",
+            "hi": "Windows पर क्रॉसहेयर और माउस से हिलाई जाने वाली हर चीज़ अब माउस के साथ कहीं बेहतर चलती है। बिजली बचाने के लिए सेटिंग ▸ ग्राफ़िक्स में “ज़्यादा स्मूद” चुनें।",
+            "pl": "W systemie Windows linie kursora i wszystko, co przesuwasz myszą, znacznie lepiej za nią nadążają. Aby oszczędzać energię, wybierz „Płynniejszy” w Ustawienia ▸ Grafika.",
+            "zh-Hant": "在 Windows 上，十字游標以及你用滑鼠移動的一切都更能跟上滑鼠。若想省電，請在「設定 ▸ 圖形」中選擇「更流暢」。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. Robinhood offers this to US customers only. It is marked experimental: it has not been tried with a real key yet.",
+            "de": "Robinhood lässt sich unter Einstellungen ▸ Broker für den Live-Handel in seinen Kryptomärkten verbinden. Robinhood bietet dies nur Kunden in den USA an. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert.",
+            "es": "Robinhood se puede conectar para operar en vivo sus mercados de criptomonedas en Ajustes ▸ Brókers. Robinhood lo ofrece solo a clientes de Estados Unidos. Está marcado como experimental: todavía no se ha probado con una clave real.",
+            "hi": "Robinhood को सेटिंग ▸ ब्रोकर में उसके क्रिप्टो बाज़ारों की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है। Robinhood यह सुविधा केवल अमेरिकी ग्राहकों को देता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है।",
+            "pl": "Robinhood można połączyć do handlu na żywo na jego rynkach kryptowalut w Ustawienia ▸ Brokerzy. Robinhood udostępnia to tylko klientom z USA. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem.",
+            "ru": "Robinhood можно подключить для живой торговли на его крипторынках в Настройки ▸ Брокеры. Robinhood предоставляет это только клиентам из США. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 Robinhood，对其加密货币市场进行实盘交易。Robinhood 仅向美国客户提供此功能。该功能被标记为实验性：尚未用真实密钥试过。",
+            "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Robinhood，對其加密貨幣市場進行實盤交易。Robinhood 僅向美國客戶提供此功能。此功能被標記為實驗性：尚未用真實金鑰試過。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "A Binance screener panel lists every coin with its change, trades and volume over 24 hours or the UTC day, sorted by the biggest moves in either direction, with moves above a threshold you choose highlighted.",
+            "de": "Ein Binance-Screener-Panel listet jede Kryptowährung mit Änderung, Anzahl der Trades und Volumen über 24 Stunden oder den UTC-Tag, sortiert nach den größten Bewegungen in beide Richtungen; Bewegungen über einer wählbaren Schwelle werden hervorgehoben.",
+            "es": "Un panel Screener de Binance muestra todas las monedas con su variación, número de operaciones y volumen en 24 horas o en el día UTC, ordenadas por los mayores movimientos en cualquier dirección, y resalta los movimientos que superan el umbral que elijas.",
+            "hi": "Binance स्क्रीनर पैनल हर कॉइन को 24 घंटे या UTC दिन के बदलाव, ट्रेडों की संख्या और वॉल्यूम के साथ दिखाता है, दोनों दिशाओं की सबसे बड़ी चालों के अनुसार क्रमबद्ध करता है, और आपकी चुनी सीमा से बड़ी चालों को हाइलाइट करता है।",
+            "pl": "Panel skanera Binance wyświetla każdą monetę ze zmianą, liczbą transakcji i wolumenem z 24 godzin lub dnia UTC, posortowane według największych ruchów w obu kierunkach; ruchy powyżej wybranego progu są wyróżnione.",
+            "ru": "Панель скринера Binance: все монеты с изменением, числом сделок и объёмом за 24 часа или за UTC-день, с сортировкой по самым сильным движениям в обе стороны и подсветкой движений больше выбранного порога.",
+            "zh": "Binance 筛选器面板列出每个币种在 24 小时或 UTC 日内的涨跌幅、成交笔数和成交量，按两个方向上最大的波动排序，并高亮超过你所设阈值的波动。",
+            "zh-Hant": "Binance 篩選器面板列出每個幣種在 24 小時或 UTC 日內的漲跌幅、成交筆數和成交金額，依任一方向的最大波動排序，並醒目提示超過你所選門檻的波動。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Charts no longer stutter about once a second while you drag or scroll them on Windows.",
+            "de": "Charts ruckeln unter Windows beim Ziehen oder Scrollen nicht mehr etwa einmal pro Sekunde.",
+            "es": "En Windows, los gráficos ya no dan tirones aproximadamente una vez por segundo al arrastrarlos o desplazarlos.",
+            "ru": "В Windows графики больше не подтормаживают примерно раз в секунду при перетаскивании и прокрутке.",
+            "zh": "在 Windows 上拖动或滚动图表时，不再大约每秒卡顿一次。",
+            "hi": "Windows पर चार्ट खींचते या स्क्रॉल करते समय अब लगभग हर सेकंड अटकते नहीं हैं।",
+            "pl": "W systemie Windows wykresy nie przycinają się już mniej więcej co sekundę podczas przeciągania i przewijania.",
+            "zh-Hant": "在 Windows 上拖曳或捲動圖表時，不再大約每秒卡頓一次。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "On the dark theme, new charts start from Graphite, a new dark chart template, unless you have starred another one. Unstar it in Manage Templates to go back to the app's own look.",
+            "de": "Im dunklen Design beginnen neue Charts mit Graphite, einer neuen dunklen Chart-Vorlage, sofern Sie keine andere mit einem Stern markiert haben. Entfernen Sie den Stern unter Vorlagen verwalten, um zum Aussehen der App zurückzukehren.",
+            "es": "Con el tema oscuro, los gráficos nuevos empiezan con Graphite, una nueva plantilla oscura, salvo que hayas marcado otra con una estrella. Para volver al aspecto propio de la app, quita la estrella en Gestionar plantillas.",
+            "ru": "В тёмной теме новые графики начинаются с Graphite — нового тёмного шаблона графика, если вы не отметили звёздочкой другой. Чтобы вернуть собственный вид приложения, снимите звёздочку в окне управления шаблонами.",
+            "zh": "在深色主题下，除非你已为其他模板加星标，新图表将使用新的深色图表模板 Graphite。若要恢复应用自身的外观，请在“管理模板”中取消星标。",
+            "hi": "जब तक आपने किसी दूसरे टेम्पलेट को स्टार नहीं किया है, डार्क थीम में नए चार्ट एक नए डार्क चार्ट टेम्पलेट, Graphite, से शुरू होते हैं। ऐप का अपना रूप वापस पाने के लिए टेम्पलेट प्रबंधित करें में स्टार हटाएँ।",
+            "pl": "W ciemnym motywie nowe wykresy zaczynają się od Graphite, nowego ciemnego szablonu wykresu, chyba że oznaczyłeś gwiazdką inny. Aby wrócić do wyglądu samej aplikacji, usuń gwiazdkę w oknie zarządzania szablonami.",
+            "zh-Hant": "在深色主題下，除非你已為其他範本加上星號，新圖表會使用新的深色圖表範本 Graphite。若要恢復應用程式原本的外觀，請在「管理範本」中取消星號。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back about a month in 1-minute bars, a year in hourly ones and to 2018 in daily ones.",
+            "de": "Robinhood-Kryptomärkte: Suche, Charts und Watchlists, ohne API-Schlüssel. Robinhood nennt kein Volumen; die Charts reichen bei 1-Minuten-Kerzen etwa einen Monat, bei Stundenkerzen ein Jahr und bei Tageskerzen bis 2018 zurück.",
+            "es": "Mercados de criptomonedas de Robinhood: búsqueda, gráficos y listas de seguimiento, sin clave API. Robinhood no indica el volumen, y los gráficos abarcan cerca de un mes en velas de 1 minuto, un año en velas de 1 hora y desde 2018 en velas diarias.",
+            "pl": "Rynki kryptowalut Robinhood: wyszukiwanie, wykresy i listy obserwowanych, bez klucza API. Robinhood nie podaje wolumenu, a wykresy sięgają około miesiąca wstecz na świecach 1-minutowych, roku na godzinowych i do 2018 roku na dziennych.",
+            "ru": "Крипторынки Robinhood: поиск, графики и списки наблюдения без API-ключа. Robinhood не сообщает объём, а графики охватывают около месяца на минутных свечах, год на часовых и период с 2018 года на дневных.",
+            "zh": "新增 Robinhood 加密货币市场：支持搜索、图表和自选列表，无需 API 密钥。Robinhood 不提供成交量；1 分钟图可回看约一个月，小时图约一年，日线图可回看至 2018 年。",
+            "zh-Hant": "新增 Robinhood 加密貨幣市場：支援搜尋、圖表和自選清單，無需 API 金鑰。Robinhood 不提供成交量；1 分鐘圖可回看約一個月，小時圖約一年，日線圖可回看至 2018 年。",
+            "hi": "Robinhood के क्रिप्टो मार्केट: खोज, चार्ट और वॉचलिस्ट, बिना API key के। Robinhood वॉल्यूम नहीं बताता; 1 मिनट के चार्ट लगभग एक महीने, घंटे वाले चार्ट एक साल और दैनिक चार्ट 2018 तक पीछे जाते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Arrow keys move selected drawings: Left and Right by one candle, Up and Down by one price tick. Holding a key is one undo step.",
+            "de": "Die Pfeiltasten verschieben ausgewählte Zeichnungen: Links und Rechts um eine Kerze, Hoch und Runter um einen Preis-Tick. Eine gehaltene Taste ist ein einziger Rückgängig-Schritt.",
+            "es": "Las teclas de flecha mueven los dibujos seleccionados: izquierda y derecha, una vela; arriba y abajo, un tick de precio. Mantener una tecla pulsada cuenta como un solo paso de deshacer.",
+            "hi": "तीर कुंजियाँ चयनित चित्रों को खिसकाती हैं: बाएँ और दाएँ एक कैंडल, ऊपर और नीचे कीमत का एक टिक। कुंजी दबाए रखना एक ही पूर्ववत चरण है।",
+            "pl": "Klawisze strzałek przesuwają zaznaczone rysunki: w lewo i w prawo o jedną świecę, w górę i w dół o jeden tick ceny. Przytrzymanie klawisza to jeden krok cofania.",
+            "ru": "Стрелки двигают выбранные рисунки: влево и вправо на одну свечу, вверх и вниз на один тик цены. Удержание клавиши отменяется за один шаг.",
+            "zh": "方向键移动选中的绘图：左右键移动一根 K 线，上下键移动一个最小价格单位。按住按键只算一个撤销步骤。",
+            "zh-Hant": "方向鍵移動選取的繪圖：左右鍵移動一根 K 線，上下鍵移動一個最小價格單位。按住按鍵只算一個復原步驟。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Switching to another symbol or timeframe keeps the zoom you set.",
+            "de": "Beim Wechsel zu einem anderen Symbol oder Zeitrahmen bleibt der eingestellte Zoom erhalten.",
+            "es": "Al cambiar a otro símbolo o temporalidad se mantiene el zoom que ajustaste.",
+            "ru": "При переключении на другой символ или таймфрейм масштаб графика сохраняется.",
+            "zh": "切换到其他品种或周期时，会保留你设置的缩放比例。",
+            "hi": "दूसरे सिंबल या टाइमफ़्रेम पर जाने पर आपका सेट किया हुआ ज़ूम बना रहता है।",
+            "pl": "Po przełączeniu na inny symbol lub interwał zachowuje się ustawione powiększenie.",
+            "zh-Hant": "切換到其他標的或週期時，會保留你設定的縮放比例。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The pre-market, post-market and overnight tints on stock charts can be recolored or turned off in Chart Settings ▸ Canvas, and chart templates keep them.",
+            "de": "Die Färbung von Vorbörse, Nachbörse und Nachthandel auf Aktiencharts lässt sich unter Chart-Einstellungen ▸ Leinwand umfärben oder ausschalten, und Chart-Vorlagen speichern sie.",
+            "es": "Los tonos del premercado, el posmercado y la sesión nocturna en los gráficos de acciones se pueden cambiar de color o desactivar en Ajustes del gráfico ▸ Lienzo, y las plantillas de gráfico los guardan.",
+            "ru": "Подсветку премаркета, постмаркета и ночной сессии на графиках акций можно перекрасить или выключить в Свойствах графика ▸ Холст, и шаблоны графиков её сохраняют.",
+            "zh": "股票图表上盘前、盘后和夜盘的底色现在可以在 图表设置 ▸ 画布 中更改颜色或关闭，图表模板也会保存它们。",
+            "hi": "स्टॉक चार्ट पर प्री-मार्केट, पोस्ट-मार्केट और ओवरनाइट के रंग अब चार्ट सेटिंग ▸ कैनवस में बदले या बंद किए जा सकते हैं, और चार्ट टेम्पलेट उन्हें सहेजते हैं।",
+            "pl": "Zabarwienie sesji przedrynkowej, posesyjnej i nocnej na wykresach akcji można teraz zmienić lub wyłączyć w Ustawieniach wykresu ▸ Płótno, a szablony wykresów je zapamiętują.",
+            "zh-Hant": "股票圖表上盤前、盤後和夜盤的底色，現在可以在「圖表設定 ▸ 畫布」中更改顏色或關閉，圖表範本也會保留這些設定。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.",
+            "de": "Zeichnungsvorlagen speichern jetzt auch den Text der Zeichnung, etwa „Widerstand“ auf einem Rechteck. Beim Anwenden einer Vorlage wird der Text zusammen mit dem Stil übernommen.",
+            "es": "Las plantillas de dibujo ahora guardan también el texto del dibujo, como “Resistencia” en un rectángulo. Al aplicar una plantilla, se ponen el texto y el estilo a la vez.",
+            "ru": "Шаблоны рисунков теперь сохраняют и текст рисунка, например «Сопротивление» на прямоугольнике. При применении шаблона текст задаётся вместе со стилем.",
+            "zh": "绘图模板现在还会保存绘图的文本，例如矩形上的“阻力位”。应用模板时，文本会与样式一起设置。",
+            "zh-Hant": "繪圖範本現在也會儲存繪圖的文字，例如矩形上的「壓力位」。套用範本時，文字會與樣式一起設定。",
+            "hi": "ड्रॉइंग टेम्पलेट अब ड्रॉइंग का टेक्स्ट भी सहेजते हैं, जैसे आयत पर “प्रतिरोध”। टेम्पलेट लागू करने पर टेक्स्ट और स्टाइल दोनों साथ में सेट होते हैं।",
+            "pl": "Szablony rysunków zapisują teraz także tekst rysunku, na przykład „Opór” na prostokącie. Zastosowanie szablonu ustawia tekst razem ze stylem."
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "On Windows, a maximized window that opens behind another app no longer ignores the drawing tools and the keyboard.",
+            "de": "Unter Windows ignoriert ein maximiertes Fenster, das sich hinter einer anderen App öffnet, die Zeichenwerkzeuge und die Tastatur nicht mehr.",
+            "es": "En Windows, una ventana maximizada que se abre detrás de otra aplicación ya no ignora las herramientas de dibujo ni el teclado.",
+            "hi": "Windows पर, किसी दूसरे ऐप के पीछे खुलने वाली बड़ी की गई विंडो अब ड्रॉइंग टूल और कीबोर्ड को अनदेखा नहीं करती।",
+            "pl": "W systemie Windows zmaksymalizowane okno, które otwiera się za inną aplikacją, nie ignoruje już narzędzi rysowania ani klawiatury.",
+            "ru": "В Windows развёрнутое окно, открывшееся позади другого приложения, больше не игнорирует инструменты рисования и клавиатуру.",
+            "zh": "在 Windows 上，在其他应用后面打开的最大化窗口不再忽略绘图工具和键盘。",
+            "zh-Hant": "在 Windows 上，在其他應用程式後方開啟的最大化視窗不再忽略繪圖工具和鍵盤。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "A drawing that waits for its second click no longer disappears when the pointer passes over the indicator legend.",
+            "de": "Eine Zeichnung, die auf ihren zweiten Klick wartet, verschwindet nicht mehr, wenn der Mauszeiger über die Indikatorlegende fährt.",
+            "es": "Un dibujo que espera su segundo clic ya no desaparece cuando el puntero pasa por encima de la leyenda de indicadores.",
+            "hi": "दूसरे क्लिक का इंतज़ार करती ड्रॉइंग अब तब गायब नहीं होती जब पॉइंटर इंडिकेटर लेजेंड के ऊपर से गुज़रता है।",
+            "pl": "Rysunek, który czeka na drugie kliknięcie, nie znika już, gdy wskaźnik przechodzi nad legendą wskaźników.",
+            "ru": "Рисунок, который ждёт второго щелчка, больше не исчезает, когда курсор проходит над легендой индикаторов.",
+            "zh": "等待第二次点击的绘图在指针经过指标图例时不再消失。",
+            "zh-Hant": "等待第二次點按的繪圖，在指標經過技術指標圖例時不再消失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.",
+            "de": "In einem Chart-Raster erscheint die waagerechte Linie des Fadenkreuzes jetzt auch auf den anderen Charts – zum gemeinsamen Preis auf der jeweiligen Skala des Charts. Auch Renko, Kagi und die anderen preisbasierten Charts teilen jetzt die senkrechte Linie.",
+            "es": "En una cuadrícula de gráficos, la línea horizontal de la cruz ahora también aparece en los demás gráficos, al precio compartido en la escala propia de cada gráfico. Renko, Kagi y los demás gráficos basados en el precio también comparten la línea vertical.",
+            "hi": "चार्ट ग्रिड में क्रॉसहेयर की क्षैतिज रेखा अब बाकी चार्टों पर भी दिखती है — हर चार्ट के अपने स्केल पर साझा मूल्य पर। Renko, Kagi और दूसरे मूल्य-आधारित चार्ट अब ऊर्ध्वाधर रेखा भी साझा करते हैं।",
+            "pl": "W siatce wykresów pozioma linia przekreślenia pojawia się teraz także na pozostałych wykresach – na wspólnej cenie w skali każdego wykresu. Renko, Kagi i pozostałe wykresy oparte na cenie współdzielą teraz także pionową linię.",
+            "ru": "В сетке графиков горизонтальная линия перекрестия теперь отображается и на остальных графиках — на общей цене в собственной шкале каждого графика. Графики Renko, Kagi и другие ценовые графики теперь разделяют и вертикальную линию.",
+            "zh": "在图表网格中，十字光标的水平线现在也会显示在其他图表上，并按各图表自身的价格刻度标出同一价格。Renko、Kagi 等基于价格的图表现在也会共享垂直线。",
+            "zh-Hant": "在圖表網格中，十字游標的水平線現在也會顯示在其他圖表上，並按各圖表自身的價格刻度標出同一價格。Renko、Kagi 等基於價格的圖表現在也會共享垂直線。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Renko and Line Break bars now carry the date of the candle that completed them, as on TradingView. Drawings made on these charts may appear one bar earlier.",
+            "de": "Renko- und Line-Break-Balken tragen jetzt wie bei TradingView das Datum der Kerze, die sie abgeschlossen hat. Zeichnungen auf diesen Charts können einen Balken früher erscheinen.",
+            "es": "Las barras de Renko y de Ruptura de línea ahora llevan la fecha de la vela que las completó, como en TradingView. Los dibujos hechos en estos gráficos pueden aparecer una barra antes.",
+            "hi": "Renko और लाइन ब्रेक बार पर अब TradingView की तरह उस कैंडल की तारीख होती है जिसने उन्हें पूरा किया। इन चार्ट पर बनाई गई ड्रॉइंग एक बार पहले दिख सकती हैं।",
+            "pl": "Słupki Renko i Przerwanie linii mają teraz datę świecy, która je domknęła, tak jak w TradingView. Rysunki wykonane na tych wykresach mogą pojawiać się o jeden słupek wcześniej.",
+            "ru": "Кирпичи «Ренко» и линии «Прорыв линии» теперь датируются свечой, которая их завершила, как в TradingView. Рисунки на этих графиках могут сместиться на один бар раньше.",
+            "zh": "砖形图和新价线图上的柱现在采用使其成形的那根 K 线的日期，与 TradingView 一致。在这些图表上绘制的图形可能会提前一根柱显示。",
+            "zh-Hant": "磚形圖和新價線圖上的柱現在採用使其成形的那根 K 線的日期，與 TradingView 一致。在這些圖表上繪製的圖形可能會提前一根柱顯示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Searching for gold, XAU or XAUUSD now finds Hyperliquid's gold perpetuals, xyz:GOLD and PAXG.",
+            "de": "Die Suche nach gold, XAU oder XAUUSD findet jetzt die Gold-Perpetuals von Hyperliquid, xyz:GOLD und PAXG.",
+            "es": "Al buscar gold, XAU o XAUUSD ahora aparecen los perpetuos de oro de Hyperliquid, xyz:GOLD y PAXG.",
+            "pl": "Wyszukiwanie gold, XAU lub XAUUSD znajduje teraz kontrakty perpetual na złoto z Hyperliquid: xyz:GOLD i PAXG.",
+            "ru": "Поиск по запросу gold, XAU или XAUUSD теперь находит бессрочные контракты на золото с Hyperliquid: xyz:GOLD и PAXG.",
+            "zh": "搜索 gold、XAU 或 XAUUSD 现在可以找到 Hyperliquid 的黄金永续合约 xyz:GOLD 和 PAXG。",
+            "zh-Hant": "搜尋 gold、XAU 或 XAUUSD 現在可以找到 Hyperliquid 的黃金永續合約 xyz:GOLD 和 PAXG。",
+            "hi": "अब gold, XAU या XAUUSD खोजने पर Hyperliquid के गोल्ड परपेचुअल xyz:GOLD और PAXG मिलते हैं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Kraken's Luna Classic market, which Kraken lists as LUNA, now shows that coin's name and logo instead of Terra's, and searching Kraken for LUNC finds it.",
+            "de": "Krakens Luna-Classic-Markt, den Kraken als LUNA führt, zeigt jetzt Namen und Logo dieses Coins statt der von Terra und wird bei der Suche nach LUNC auf Kraken gefunden.",
+            "es": "El mercado de Luna Classic en Kraken, que Kraken lista como LUNA, ahora muestra el nombre y el logotipo de esa moneda en lugar de los de Terra, y aparece al buscar LUNC en Kraken.",
+            "pl": "Rynek Luna Classic na Kraken, który Kraken oznacza jako LUNA, pokazuje teraz nazwę i logo tej monety zamiast Terra i jest znajdowany przy wyszukiwaniu LUNC na Kraken.",
+            "ru": "Рынок Luna Classic на Kraken, который Kraken называет LUNA, теперь показывает название и логотип этой монеты, а не Terra, и находится при поиске LUNC на Kraken.",
+            "zh": "Kraken 以 LUNA 列出的 Luna Classic 市场现在显示该币种自己的名称和图标，而不再是 Terra 的；在 Kraken 上搜索 LUNC 也能找到它。",
+            "zh-Hant": "Kraken 以 LUNA 列出的 Luna Classic 市場現在顯示該幣種自己的名稱和圖示，而不再是 Terra 的；在 Kraken 上搜尋 LUNC 也能找到它。",
+            "hi": "Kraken का Luna Classic बाज़ार, जिसे Kraken LUNA नाम से सूचीबद्ध करता है, अब Terra के बजाय इसी कॉइन का नाम और लोगो दिखाता है, और Kraken पर LUNC खोजने पर मिल जाता है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The order ticket now offers a stop-limit order only the time-in-force options the broker takes for it. It could offer ones the broker refuses, or leave out one it accepts.",
+            "de": "Der Orderschein bietet für eine Stop-Limit-Order jetzt nur noch die Gültigkeitsoptionen an, die der Broker dafür annimmt. Er konnte Optionen anbieten, die der Broker ablehnt, oder eine zulässige auslassen.",
+            "es": "El formulario de orden ahora ofrece para una orden stop-limit solo las opciones de vigencia que el bróker admite para ella. Podía ofrecer opciones que el bróker rechaza u omitir una que acepta.",
+            "hi": "ऑर्डर टिकट अब स्टॉप-लिमिट ऑर्डर के लिए वही समय-अवधि विकल्प देता है जो ब्रोकर उसके लिए स्वीकार करता है। पहले वह ऐसे विकल्प दिखा सकता था जिन्हें ब्रोकर अस्वीकार करता है, या कोई स्वीकार्य विकल्प छोड़ सकता था।",
+            "pl": "Formularz zlecenia oferuje teraz dla zlecenia stop-limit tylko te opcje ważności, które broker dla niego przyjmuje. Mógł pokazywać opcje odrzucane przez brokera albo pomijać taką, którą broker akceptuje.",
+            "ru": "В форме заявки для стоп-лимитной заявки теперь предлагаются только те сроки действия, которые брокер для неё принимает. Раньше форма могла предлагать отклоняемые брокером варианты или не показывать допустимый.",
+            "zh": "订单面板现在只为止损限价单提供券商对其接受的有效期选项。此前可能会提供券商拒绝的选项，或遗漏券商接受的选项。",
+            "zh-Hant": "下單面板現在只為停損限價單提供券商對其接受的有效期限選項。先前可能提供券商拒絕的選項，或漏掉券商接受的選項。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The crosshair no longer has to show on every chart of a tab: turn off Sync crosshair in the chart grid menu.",
+            "de": "Das Fadenkreuz muss nicht mehr auf allen Charts eines Tabs erscheinen: Schalte im Menü des Chart-Rasters „Fadenkreuz synchronisieren“ aus.",
+            "es": "La cruz ya no tiene que aparecer en todos los gráficos de una pestaña: desactiva «Sincronizar cruz» en el menú de la cuadrícula de gráficos.",
+            "ru": "Перекрестие больше не обязано появляться на всех графиках вкладки: выключите «Синхронизировать перекрестие» в меню сетки графиков.",
+            "zh": "十字光标不必再显示在标签页的所有图表上：在图表网格菜单中关闭“同步十字光标”即可。",
+            "hi": "क्रॉसहेयर का टैब के हर चार्ट पर दिखना अब ज़रूरी नहीं: चार्ट ग्रिड मेन्यू में “क्रॉसहेयर सिंक करें” बंद करें।",
+            "pl": "Krzyżyk nie musi już pojawiać się na wszystkich wykresach zakładki: wyłącz „Synchronizuj krzyżyk” w menu „Siatka wykresu”.",
+            "zh-Hant": "十字游標不必再顯示在分頁的所有圖表上：在圖表網格選單中關閉「同步十字游標」即可。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Charts of markets without volume data no longer show a volume of 0 in the indicator legend.",
+            "de": "Charts von Märkten ohne Volumendaten zeigen in der Indikatorlegende kein Volumen von 0 mehr an.",
+            "es": "Los gráficos de mercados sin datos de volumen ya no muestran un volumen de 0 en la leyenda de indicadores.",
+            "pl": "Wykresy rynków bez danych o wolumenie nie pokazują już wolumenu 0 w legendzie wskaźników.",
+            "ru": "Графики рынков без данных об объёме больше не показывают объём 0 в легенде индикаторов.",
+            "zh": "没有成交量数据的市场图表，指标图例中不再显示成交量为 0。",
+            "zh-Hant": "沒有成交量資料的市場圖表，指標圖例中不再顯示成交量為 0。",
+            "hi": "बिना वॉल्यूम डेटा वाले मार्केट के चार्ट अब इंडिकेटर लेजेंड में 0 वॉल्यूम नहीं दिखाते।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Undo pressed while dragging a drawing is no longer overwritten when you let go.",
+            "de": "Ein Rückgängig während des Ziehens einer Zeichnung wird beim Loslassen nicht mehr überschrieben.",
+            "es": "Deshacer mientras arrastras un dibujo ya no se sobrescribe al soltarlo.",
+            "hi": "किसी चित्र को खींचते समय किया गया पूर्ववत अब छोड़ने पर दोबारा नहीं बदलता।",
+            "pl": "Cofnięcie wykonane podczas przeciągania rysunku nie jest już nadpisywane po puszczeniu.",
+            "ru": "Отмена во время перетаскивания рисунка больше не перезаписывается, когда вы отпускаете кнопку.",
+            "zh": "拖动绘图时按下撤销，松开后不会再被覆盖。",
+            "zh-Hant": "拖曳繪圖時按下復原，放開後不會再被覆蓋。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.56",
       "date": "2026-12-18",
       "changes": [
