@@ -4,6 +4,40 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.57 (2026-12-20)
+
+### New
+
+- The chart grid menu has 55 layouts for 1 to 16 charts, with wide rows as well as columns.
+- Dragging a chart keeps the candles fitted to the screen, and the chart glides on smoothly when you let go. Scale the prices on the price axis to move the chart up and down too; double-click the axis to fit the candles again.
+- Robinhood can be connected for live trading of its crypto markets in Settings ▸ Brokers. Robinhood offers this to US customers only. It is marked experimental: it has not been tried with a real key yet.
+- A Binance screener panel lists every coin with its change, trades and volume over 24 hours or the UTC day, sorted by the biggest moves in either direction, with moves above a threshold you choose highlighted.
+- On the dark theme, new charts start from Graphite, a new dark chart template, unless you have starred another one. Unstar it in Manage Templates to go back to the app's own look.
+- Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back about a month in 1-minute bars, a year in hourly ones and to 2018 in daily ones.
+- Arrow keys move selected drawings: Left and Right by one candle, Up and Down by one price tick. Holding a key is one undo step.
+- Switching to another symbol or timeframe keeps the zoom you set.
+- The pre-market, post-market and overnight tints on stock charts can be recolored or turned off in Chart Settings ▸ Canvas, and chart templates keep them.
+- Searching for gold, XAU or XAUUSD now finds Hyperliquid's gold perpetuals, xyz:GOLD and PAXG.
+- The crosshair no longer has to show on every chart of a tab: turn off Sync crosshair in the chart grid menu.
+
+### Fixed
+
+- The crosshair follows the mouse more closely, and its lines no longer jump away from the pointer while you zoom.
+- On Windows, the crosshair and everything else you move with the mouse keep up with it much better. To save power instead, choose Smoother in Settings ▸ Graphics.
+- Charts no longer stutter about once a second while you drag or scroll them on Windows.
+- Drawing templates now also save the drawing's text, such as “Resistance” on a rectangle. Applying a template sets the text together with the style.
+- In a chart grid, the crosshair's horizontal line now appears on the other charts too, at the shared price on each chart's own scale. Renko, Kagi and the other price-based charts share the vertical line too.
+- Renko and Line Break bars now carry the date of the candle that completed them, as on TradingView. Drawings made on these charts may appear one bar earlier.
+- Kraken's Luna Classic market, which Kraken lists as LUNA, now shows that coin's name and logo instead of Terra's, and searching Kraken for LUNC finds it.
+- Charts of markets without volume data no longer show a volume of 0 in the indicator legend.
+- Undo pressed while dragging a drawing is no longer overwritten when you let go.
+
+### Fixed in release candidates
+
+- On Windows, a maximized window that opens behind another app no longer ignores the drawing tools and the keyboard.
+- A drawing that waits for its second click no longer disappears when the pointer passes over the indicator legend.
+- The order ticket now offers a stop-limit order only the time-in-force options the broker takes for it. It could offer ones the broker refuses, or leave out one it accepts.
+
 ## 0.6.0-rc.56 (2026-12-18)
 
 ### New
