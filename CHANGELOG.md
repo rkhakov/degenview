@@ -4,6 +4,12 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.59 (2026-12-20)
+
+### Fixed in release candidates
+
+- Closing a window, or quitting the app, no longer makes the window flash empty for a moment.
+
 ## 0.6.0-rc.58 (2026-12-20)
 
 ## 0.6.0-rc.57 (2026-12-20)
