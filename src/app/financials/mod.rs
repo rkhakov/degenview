@@ -97,10 +97,9 @@ impl FinancialsWindow {
 
     fn show(&self, ui: &mut egui::Ui, sources: &Sources) {
         let mut shown = lock(&self.shown);
-        if ui.input(|input| input.viewport().close_requested()) {
-            shown.instrument = None;
-            return;
-        }
+        // Drawn even on the frame the window is closed in: an empty one would show the bare
+        // window for a moment before it goes.
+        let closing = ui.input(|input| input.viewport().close_requested());
         let Shown { instrument, view } = &mut *shown;
         let Some(instrument) = instrument else {
             return;
@@ -134,6 +133,9 @@ impl FinancialsWindow {
                     financials::show(ui, view, &input);
                 }
             });
+        if closing {
+            shown.instrument = None;
+        }
     }
 }
 
