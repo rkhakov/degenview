@@ -108,6 +108,8 @@ if ! command -v gh >/dev/null 2>&1; then
     echo "error: gh is required (main only accepts changes through a pull request)" >&2
     exit 1
 fi
+# In a fork gh picks the `upstream` remote by itself, and the release pull request would go there.
+export GH_REPO=rkhakov/degenview
 # The app only auto-installs immutable releases, and a release published while the setting is off
 # can never be made immutable, so check before tagging.
 immutable=$(gh api repos/:owner/:repo/immutable-releases --jq .enabled 2>/dev/null || echo unknown)

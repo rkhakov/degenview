@@ -100,6 +100,10 @@ Let an AI assistant or automation tool work with DegenView through the [Model Co
 
 ## Download
 
+This fork is built for Windows x64: run the `-setup.exe` from
+[its releases page](https://github.com/rkhakov/degenview/releases). It updates itself from the later
+releases there. The rest of this section is about upstream's builds.
+
 Get the latest build from the [releases page](https://github.com/degenview/degenview/releases) or pick your platform.
 
 | Platform | Install |
