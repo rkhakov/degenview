@@ -852,6 +852,12 @@ impl DrawingLayer {
             || self.cancelled_drag
     }
 
+    /// A drawing or a measurement waits for its next point. It keeps the pointer over the legend
+    /// too: a frame in which `update` does not run counts as the card going unseen and drops it.
+    pub(in crate::ui) fn is_placing(&self) -> bool {
+        self.gesture.is_some() || self.is_measuring()
+    }
+
     /// The pointer is over a drawing it could pick (last frame's hover).
     pub(in crate::ui) fn is_over_drawing(&self) -> bool {
         self.hover.is_some()
