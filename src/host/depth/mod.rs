@@ -56,15 +56,9 @@ impl DepthHost {
         let entry = feeds.entry_for(
             market,
             now,
+            ctx.into(),
             || new_record(market),
-            |record, lease| {
-                DepthFeed::start(
-                    market.clone(),
-                    Arc::clone(record),
-                    lease.clone(),
-                    ctx.into(),
-                )
-            },
+            |record, lease| DepthFeed::start(market.clone(), Arc::clone(record), lease.clone()),
         );
         ctx.request_repaint_after(REFRESH);
         snapshot(&entry.record, &mut entry.cache, view, now)

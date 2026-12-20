@@ -18,6 +18,7 @@ use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordin
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -140,6 +141,8 @@ struct Inner {
     coordinator: WatchlistQuoteCoordinator,
     fx: Arc<dyn PortfolioFxRates>,
     repaint: Arc<dyn Fn() + Send + Sync>,
+    /// Grows with each valuation published, by this feed or a [`PortfolioQuoteFeed::sibling`].
+    published: Arc<AtomicU64>,
     state: Mutex<FeedState>,
 }
 
@@ -163,20 +166,30 @@ impl PortfolioQuoteFeed {
                 coordinator,
                 fx,
                 repaint,
+                published: Arc::default(),
                 state: Mutex::new(FeedState::default()),
             }),
         }
     }
 
+    /// Grows with each valuation the app's feeds publish: whoever draws one draws it again.
+    pub fn revision(&self) -> u64 {
+        self.inner.published.load(Ordering::Acquire)
+    }
+
     /// A feed of its own over the same prices and rates. A feed projects one selection at a time,
     /// so every consumer with its own selection (each portfolio card) needs its own.
     pub fn sibling(&self) -> Self {
-        Self::new(
-            self.inner.book.clone(),
-            self.inner.coordinator.clone(),
-            Arc::clone(&self.inner.fx),
-            Arc::clone(&self.inner.repaint),
-        )
+        Self {
+            inner: Arc::new(Inner {
+                book: self.inner.book.clone(),
+                coordinator: self.inner.coordinator.clone(),
+                fx: Arc::clone(&self.inner.fx),
+                repaint: Arc::clone(&self.inner.repaint),
+                published: Arc::clone(&self.inner.published),
+                state: Mutex::default(),
+            }),
+        }
     }
 
     /// The FX service the feed converts with, for callers that need rates of their own.
@@ -311,6 +324,7 @@ fn run_projections(inner: &Inner) {
             state.published.is_updating = false;
             drop(state);
             if changed {
+                inner.published.fetch_add(1, Ordering::AcqRel);
                 (inner.repaint)();
             }
         }
@@ -681,6 +695,44 @@ mod tests {
             }],
             ..PortfolioLedgerSnapshot::default()
         }
+    }
+
+    /// A card's valuation ends on its feed's thread, after the frame that asked for it: the app's
+    /// feed says there is one to draw, and the root window is asked to look.
+    #[test]
+    fn a_cards_valuation_is_news_to_the_app() {
+        use crate::service::work_queue::wait_until;
+        let book = WatchlistQuoteBook::default();
+        book.apply(HashMap::from([(
+            instrument_for(&asset()).key(),
+            WatchlistQuote {
+                last: Some(20_000.0),
+                freshness: Freshness::Live,
+                ..WatchlistQuote::default()
+            },
+        )]));
+        let (notify, asked) = crate::service::notify::counting::counter();
+        let app = PortfolioQuoteFeed::new(
+            book.clone(),
+            WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
+            Arc::new(FakeFx),
+            Arc::new(move || notify.notify()),
+        );
+        let card = app.sibling();
+        let drawn = app.revision();
+        card.update(
+            1,
+            &snapshot(),
+            &HashSet::from([1]),
+            PortfolioCurrency::Usd,
+            true,
+            10_000,
+        );
+        wait_until("the valuation never came", || {
+            asked.load(Ordering::SeqCst) == 1
+        });
+        assert!(card.state().projection.is_some());
+        assert_ne!(app.revision(), drawn);
     }
 
     #[test]

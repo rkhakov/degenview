@@ -7,7 +7,6 @@
 use crate::clock::now_ms;
 use crate::model::portfolio::PortfolioCurrency;
 use crate::service::fx::FxRateService;
-use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use crate::service::{for_exchange, for_source};
@@ -93,14 +92,8 @@ impl TakerFlowFeed {
     /// `flow`. A euro market's socket opens once `euro` gives a rate, and a perpetual's once the
     /// exchange's list says what its ticker names; until then it counts as not connected. A market
     /// whose ticker names something else is noted as not listing the asset.
-    pub fn start(
-        asset: &FlowAsset,
-        flow: Arc<Mutex<Flow>>,
-        euro: EuroRate,
-        lease: Lease,
-        repaint: Notify,
-    ) -> Self {
-        let stream = Stream::new(lease, repaint);
+    pub fn start(asset: &FlowAsset, flow: Arc<Mutex<Flow>>, euro: EuroRate, lease: Lease) -> Self {
+        let stream = Stream::new(lease);
         for venue in ExchangeMarket::TAKER_FLOW {
             let Some(trades) = for_exchange(venue.exchange).taker_flow() else {
                 continue;
@@ -216,6 +209,7 @@ fn add(flow: &Mutex<Flow>, trades: Vec<Trade>, rate: f64) -> bool {
 mod tests {
     use super::*;
     use crate::model::labels;
+    use crate::service::notify::Notify;
     use degenview_market_core::DataSource;
     use degenview_market_core::taker_flow::Taker;
     use std::time::Duration;
@@ -294,10 +288,10 @@ mod tests {
     fn live_venues_say_what_they_do_not_list() {
         let flow = Arc::new(Mutex::new(Flow::default()));
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(60));
+        lease.renew(Duration::from_secs(60), Notify::new(|| {}));
         let euro: EuroRate = Arc::new(|| Some(1.1));
         let asset = FlowAsset::of_chart(DataSource::Binance, "NOPEXXUSDT", false).expect("crypto");
-        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease, Notify::new(|| {}));
+        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease);
         std::thread::sleep(Duration::from_secs(8));
         let unlisted: Vec<String> = lock(&flow)
             .snapshot(now_ms())
@@ -341,12 +335,12 @@ mod tests {
     fn live_venues_trade_btc() {
         let flow = Arc::new(Mutex::new(Flow::default()));
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(120));
+        lease.renew(Duration::from_secs(120), Notify::new(|| {}));
         let fx = Arc::new(FxRateService::live(None));
         let euro = euro_rate(fx);
         println!("a euro is {:?} dollars", euro());
         let asset = FlowAsset::of_chart(DataSource::Binance, "BTCUSDT", false).expect("crypto");
-        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease, Notify::new(|| {}));
+        let feed = TakerFlowFeed::start(&asset, Arc::clone(&flow), euro, lease);
         let deadline = std::time::Instant::now() + Duration::from_secs(120);
         let mut heard = [false; ExchangeMarket::TAKER_FLOW.len()];
         while std::time::Instant::now() < deadline && heard.iter().any(|seen| !seen) {

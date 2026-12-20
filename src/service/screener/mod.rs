@@ -2,7 +2,6 @@ use crate::clock::now_ms;
 use crate::model::screener::{Basis, DayStats, day_stats, record, tallied};
 use crate::model::watchlist::daily_change::day_of;
 use crate::service::net::ws::Changes;
-use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -290,13 +289,8 @@ pub struct ScreenerFeed {
 }
 
 impl ScreenerFeed {
-    pub fn start(
-        state: Arc<Mutex<State>>,
-        lease: Lease,
-        repaint: Notify,
-        sources: Sources,
-    ) -> Self {
-        let stream = Stream::new(lease, repaint);
+    pub fn start(state: Arc<Mutex<State>>, lease: Lease, sources: Sources) -> Self {
+        let stream = Stream::new(lease);
         let Sources {
             fetch,
             lookup,

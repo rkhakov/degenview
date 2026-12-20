@@ -27,17 +27,18 @@ every six hours, then exposes availability, byte progress, failure, and restart 
 - `LiveFeed` (candle sockets, shared through `service::live::hub`), `WatchlistQuoteCoordinator` and
   its ticker sockets own reconnecting threads and channels. A tab no window has drawn for 3 s drops
   its feeds (`ChartWorkspace::rest_unseen`, from the root's tick), and the hub closes what no other
-  reader wants; the frame that draws it again asks for them anew, and the charts' refresh, due by
-  then, fetches what came meanwhile. Candles ask for a frame within 250 ms, so a burst is one frame.
+  reader wants; the frame that draws it again asks for them anew and fetches what came meanwhile,
+  whatever the charts' refresh cadence. Candles ask for a frame within 250 ms, so a burst is one
+  frame.
 - Tab windows draw on demand, never on a heartbeat. Background work wakes the window that wants it
-  (`Notify`, `TabWake` for a tab's data); what falls due with time asks for the frame it is due in:
-  a chart tab gathers its moments in `host::Deadlines` each frame. The root wakes the tab windows
-  when what they show changes in its frames or on other threads (quotes, titles, broker and paper
-  accounts, app and editor themes, the user's series, language, time zone and date formats, alerts, MCP,
-  sync, shared drawings). A chart tab with live feeds draws every second to keep them; one without
-  draws at least every 5 s to look at its refresh, whose cadence can only shorten meanwhile (a
-  session opens, a socket goes quiet). The hidden root keeps its 250 ms tick, which runs the price
-  alerts, MCP, sync, saves and the other app-wide timers.
+  (`Notify`, `TabWake` for a tab's data); what falls due with time asks for the frame it is due in: a
+  chart tab gathers its moments in `host::Deadlines` each frame. The root wakes the tab windows when
+  what they show changes in its frames or on other threads (quotes, titles, broker and paper accounts,
+  portfolios and their values, the app theme and its colours, editor themes, the user's series,
+  language, time zone and date formats, alerts, MCP, sync, shared drawings). A chart tab with live
+  feeds draws every second to keep them; one without draws at least every 5 s to look at its refresh,
+  whose cadence can only shorten meanwhile (a session opens, a socket goes quiet). The hidden root
+  keeps its 250 ms tick, which runs the price alerts, MCP, sync, saves and the other app-wide timers.
 - App-wide state uses `Arc<Mutex<...>>`, held by the app's parts, which hand each window callback
   one cheap `Clone` handle (see [Modules](modules.md)); per-tab content is `Arc<Mutex<TabContent>>`.
   Hold the store lock only for short operations. Portfolio/paper compute candidates first, then transact.

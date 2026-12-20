@@ -321,6 +321,8 @@ struct Shown {
     app: AppRevisions,
     /// The user's own series, written by their sources' threads.
     custom_data: u64,
+    /// Dark or light, from Settings or MCP.
+    theme: Option<egui::Theme>,
     /// Every word in every window.
     language: u64,
     timezone: u64,
@@ -335,6 +337,10 @@ pub(super) struct AppRevisions {
     pub(super) broker: u64,
     /// Paper accounts, filled in any window or over MCP.
     pub(super) paper: u64,
+    /// The portfolios and how their amounts are shown, for the portfolio cards.
+    pub(super) portfolio: u64,
+    /// What the portfolios are worth, valued on the feeds' threads.
+    pub(super) valuations: u64,
     /// The editors' themes and fonts.
     pub(super) editor_themes: u64,
     /// The app's colours and appearance.
@@ -552,6 +558,7 @@ impl TabState {
             titles: self.shared.titles.revision(),
             app,
             custom_data: crate::service::custom::changes::revision(),
+            theme: Some(ctx.theme()),
             language: crate::i18n::revision(),
             timezone: crate::model::timezone::revision(),
             moments: crate::model::chart::moment_format::revision(),

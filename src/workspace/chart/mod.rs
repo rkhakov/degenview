@@ -125,6 +125,10 @@ pub(super) struct Chart {
     /// When (epoch ms) the live stream last broke. Only an answer whose request began after that
     /// accounts for what the break missed: the gap stands until one arrives.
     series_gap_since_ms: Option<i64>,
+    /// Its candle stream was let go while no window drew it, and no fetch has begun since: the
+    /// refresh is due whatever the cadence, which a stream that is back would stretch to a minute
+    /// for some venues.
+    stream_let_go: bool,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
     /// whose countdown needs it ([`market_state`]).
     said_open: bool,
@@ -241,6 +245,7 @@ impl Chart {
             data_timeframe: None,
             series_publisher: None,
             series_gap_since_ms: None,
+            stream_let_go: false,
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
@@ -532,6 +537,7 @@ impl Chart {
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
+        self.stream_let_go = false;
         self.fetch_began_ms = crate::clock::now_ms();
     }
 
@@ -675,6 +681,7 @@ impl Chart {
     pub(super) fn refresh_due(&self) -> bool {
         self.refreshes()
             && (self.has_news()
+                || (self.stream_let_go && self.error.is_none())
                 || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
     }
 

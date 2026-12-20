@@ -9,7 +9,6 @@
 #[cfg(test)]
 mod tests;
 
-use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 
 use crate::clock::now_ms;
@@ -48,14 +47,9 @@ pub struct DepthFeed {
 impl DepthFeed {
     /// Starts following `market`, recording what its exchange says in `record`, which should come
     /// from [`new_record`].
-    pub fn start(
-        market: DepthMarket,
-        record: Arc<Mutex<DepthRecord>>,
-        lease: Lease,
-        repaint: Notify,
-    ) -> Self {
+    pub fn start(market: DepthMarket, record: Arc<Mutex<DepthRecord>>, lease: Lease) -> Self {
         let venue = for_venue(market.venue);
-        let stream = Stream::new(lease, repaint);
+        let stream = Stream::new(lease);
         if let Some(trades) = venue.sessions(&market.symbol).trades {
             let venue = for_venue(market.venue);
             let (symbol, record) = (market.symbol.clone(), Arc::clone(&record));

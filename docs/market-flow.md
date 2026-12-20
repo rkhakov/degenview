@@ -37,10 +37,10 @@ numbers undercount a busy moment (below).
   so nothing keeps retrying for a viewer that left. `is_running` is true only while **every** thread started still
   runs: one that ended leaves a stream short of an exchange, so `watch` replaces the whole feed
   (with an empty tape) rather than serving half of it. Dropping the feed shuts it down at once.
-- Each message asks for a frame within 250 ms (`REPAINT_WITHIN`, `Notify::notify_within`): the
-  window keeps the soonest frame it was asked for, so a burst is drawn once, its last message
-  included. `watch` also asks for one a second later, because the totals roll off with time even
-  when nothing arrives.
+- Each message asks every window holding the lease for a frame within 250 ms (`REPAINT_WITHIN`,
+  `Notify::notify_within`), whichever of them opened the feed: a window keeps the soonest frame it
+  was asked for, so a burst is drawn once, its last message included. `watch` also asks for one a
+  second later, because the totals roll off with time even when nothing arrives.
 - The tape has two records. The rows (at most 20,000, the newest 300 listed: `TAPE_ROWS`) are
   placed by **exchange time**, not arrival, because two sockets deliver in their own order. The
   totals are kept by second and are not capped, so a cascade that drops old rows still counts every

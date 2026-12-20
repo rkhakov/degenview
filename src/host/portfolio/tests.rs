@@ -381,8 +381,10 @@ fn privacy_and_reporting_currency_are_remembered_per_selection() {
         .create_portfolio("Euros", PortfolioCurrency::Eur)
         .unwrap();
     assert!(!host.privacy_mode());
+    let shown = host.revision();
     host.set_privacy_mode(true);
     assert!(host.privacy_mode());
+    assert_ne!(host.revision(), shown, "the cards hide their amounts");
 
     assert_eq!(
         host.reporting_currency_for(Some(euro)),
@@ -390,7 +392,9 @@ fn privacy_and_reporting_currency_are_remembered_per_selection() {
         "its own currency until chosen"
     );
     assert_eq!(host.reporting_currency_for(None), PortfolioCurrency::Usd);
+    let shown = host.revision();
     host.set_reporting_currency(Some(euro), PortfolioCurrency::Gbp);
+    assert_ne!(host.revision(), shown, "the cards show pounds");
     host.set_reporting_currency(None, PortfolioCurrency::Chf);
     assert_eq!(
         host.reporting_currency_for(Some(euro)),

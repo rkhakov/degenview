@@ -629,6 +629,16 @@ impl OverlayHub {
         }
     }
 
+    /// The live feeds of `listing` were let go while no window drew the tab: its markets are
+    /// fetched again by the frame that draws it next, as if for the first time.
+    pub(super) fn let_stream_go(&mut self, listing: Listing) {
+        for series in self.series.values_mut() {
+            if series.instrument.listing() == listing {
+                series.last_fetch = None;
+            }
+        }
+    }
+
     /// What the live feeds of `listing` should also stream: shown overlay markets, each with the
     /// timeframe it is shown on.
     pub(super) fn streamed(
