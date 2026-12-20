@@ -79,6 +79,10 @@
   heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
   The same crate creates every other window hidden and shows it after its first painted frame, so
   none flashes white; the app sends no `Visible` command for it, and one it does send decides alone.
+- Windows: a window built hidden and maximized loses the keyboard before it is ever seen when another
+  app is in front at launch, and no click gives it back, so egui's `focused` stays false under a
+  working mouse and every drawing gesture is dropped. `native_bridge::restore_keyboard_focus`, called
+  each frame beside the rounded corners, says why and gives it back.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out

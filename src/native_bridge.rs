@@ -996,6 +996,141 @@ pub fn round_window_corners() {
     round_corners::apply();
 }
 
+/// Gives the active window the keyboard on Windows when no window has it; a no-op elsewhere.
+/// Runs every frame, since a window is shown after its first one.
+pub fn restore_keyboard_focus() {
+    #[cfg(windows)]
+    keyboard_focus::restore();
+}
+
+/// winit maximizes a window by showing it, even one it was asked to build hidden, and then hides
+/// it. Windows makes it the active window meanwhile and hiding takes only its keyboard focus. With
+/// another app in front it stays active, so neither showing it after its first frame nor the click
+/// that brings it forward activates it again and sends the `WM_SETFOCUS` that comes with that.
+/// The window then takes the mouse while egui is told it has no focus: no key reaches it, and
+/// whatever lets go of a gesture when the window loses focus (the drawing tools, Zoom In, the
+/// Eraser) lets go of every one, until the user goes to another window and back.
+#[cfg(windows)]
+mod keyboard_focus {
+    use std::ffi::c_void;
+
+    type Hwnd = *mut c_void;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetActiveWindow() -> Hwnd;
+        fn GetFocus() -> Hwnd;
+        fn IsIconic(window: Hwnd) -> i32;
+        fn IsWindowVisible(window: Hwnd) -> i32;
+        fn SetFocus(window: Hwnd) -> Hwnd;
+    }
+
+    pub fn restore() {
+        // SAFETY: the calls take no pointers but `active`, a window of this thread, and accept
+        // any handle value.
+        unsafe {
+            let active = GetActiveWindow();
+            // A minimized window has no focus by design: restoring it gives it one.
+            if GetFocus().is_null() && IsWindowVisible(active) != 0 && IsIconic(active) == 0 {
+                SetFocus(active);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::ptr::{null, null_mut};
+
+        const SW_HIDE: i32 = 0;
+        const SW_MAXIMIZE: i32 = 3;
+        const SW_SHOW: i32 = 5;
+        const GENERIC_ALL: u32 = 0x1000_0000;
+        const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
+
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn CreateDesktopW(
+                name: *const u16,
+                device: *const u16,
+                mode: *const c_void,
+                flags: u32,
+                access: u32,
+                security: *const c_void,
+            ) -> *mut c_void;
+            fn CreateWindowExW(
+                extended: u32,
+                class: *const u16,
+                name: *const u16,
+                style: u32,
+                x: i32,
+                y: i32,
+                width: i32,
+                height: i32,
+                parent: Hwnd,
+                menu: *mut c_void,
+                instance: *mut c_void,
+                parameter: *mut c_void,
+            ) -> Hwnd;
+            fn DestroyWindow(window: Hwnd) -> i32;
+            fn SetThreadDesktop(desktop: *mut c_void) -> i32;
+            fn ShowWindow(window: Hwnd, command: i32) -> i32;
+        }
+
+        fn wide(text: &str) -> Vec<u16> {
+            text.encode_utf16().chain([0]).collect()
+        }
+
+        /// On a desktop of its own: nothing flashes on the developer's, and its windows are never
+        /// in front, as when the app is started from another one's terminal.
+        #[test]
+        fn a_window_built_hidden_and_maximized_gets_the_keyboard_once_it_shows() {
+            std::thread::spawn(|| {
+                let desktop = wide(&format!("degenview-focus-test-{}", std::process::id()));
+                let class = wide("STATIC");
+                // SAFETY: both strings end in a zero and outlive the calls; the handles are used
+                // on the thread that made them.
+                unsafe {
+                    let desktop =
+                        CreateDesktopW(desktop.as_ptr(), null(), null(), 0, GENERIC_ALL, null());
+                    assert!(!desktop.is_null());
+                    assert_ne!(SetThreadDesktop(desktop), 0);
+                    let window = CreateWindowExW(
+                        0,
+                        class.as_ptr(),
+                        null(),
+                        WS_OVERLAPPEDWINDOW,
+                        0,
+                        0,
+                        300,
+                        200,
+                        null_mut(),
+                        null_mut(),
+                        null_mut(),
+                        null_mut(),
+                    );
+                    assert!(!window.is_null());
+
+                    ShowWindow(window, SW_MAXIMIZE);
+                    ShowWindow(window, SW_HIDE);
+                    restore();
+                    assert!(GetFocus().is_null(), "a hidden window takes no keys");
+
+                    ShowWindow(window, SW_SHOW);
+                    assert_eq!(GetActiveWindow(), window);
+                    assert!(GetFocus().is_null(), "Windows gives it none by itself");
+                    restore();
+                    assert_eq!(GetFocus(), window);
+
+                    DestroyWindow(window);
+                }
+            })
+            .join()
+            .expect("the window's thread");
+        }
+    }
+}
+
 /// DWM draws a window's rounded corners, antialiased and square again when maximized or
 /// fullscreen, so unlike Linux nothing is painted by the app. A tab window hides its native frame
 /// (winit keeps the overlapped-window style, `WS_CAPTION` included, and draws no frame) and comes
