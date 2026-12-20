@@ -69,13 +69,7 @@ fn in_the_pane(plot: Rect) -> Pos2 {
 fn hover(harness: &mut Harness, at: Pos2) -> (Drawn, ChartPointer) {
     harness.pointer = Some(at);
     let (_, pointer) = harness.draw();
-    harness.crosshair = pointer.hover_x_fraction.map(|x_fraction| CrosshairInfo {
-        frozen: false,
-        owner_id: 1,
-        x_fraction,
-        time: pointer.hover_time,
-        level: pointer.hover_level,
-    });
+    harness.crosshair = pointer.crosshair(1);
     harness.draw()
 }
 

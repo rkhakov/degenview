@@ -25748,8 +25748,8 @@ msgid "Smoother"
 msgstr "Плавнее"
 
 #: src/graphics/prefs.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "Мышь реагирует без задержки."
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "Мышь реагирует без задержки, но при её движении расход энергии может быть выше."
 
 #: src/graphics/prefs.rs
 msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
@@ -25764,8 +25764,8 @@ msgid "VSync"
 msgstr "VSync"
 
 #: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "Включено: отрисовка привязана к частоте обновления экрана. Выключено: на некоторых компьютерах отклик лучше, но возможны разрывы изображения и повышенный расход энергии во время анимации."
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "Включено: изображение выводится без разрывов. Выключено: на некоторых компьютерах отклик лучше, но возможны разрывы изображения и повышенный расход энергии во время анимации."
 
 #: src/ui/settings/graphics.rs
 msgid "Feel"

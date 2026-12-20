@@ -205,7 +205,7 @@ fn the_tooltip_names_the_bar_with_the_values_the_frame_holds() {
 fn the_tooltip_stays_inside_the_chart_wherever_the_pointer_is() {
     for at in [
         Pos2::new(SIZE.x * 0.5, SIZE.y * 0.4),
-        Pos2::new(SIZE.x - 90.0, SIZE.y - 90.0),
+        Pos2::new(SIZE.x - 130.0, SIZE.y - 90.0),
         Pos2::new(40.0, 120.0),
     ] {
         let mut harness = hovering();

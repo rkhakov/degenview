@@ -24117,8 +24117,8 @@ msgid "Smoother"
 msgstr "Flüssiger"
 
 #: src/graphics/prefs.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "Die Maus reagiert ohne Verzögerung."
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "Die Maus reagiert ohne Verzögerung, kann beim Bewegen aber mehr Strom verbrauchen."
 
 #: src/graphics/prefs.rs
 msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
@@ -24133,8 +24133,8 @@ msgid "VSync"
 msgstr "VSync"
 
 #: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "An koppelt das Zeichnen an die Bildwiederholrate. Aus kann sich auf manchen Computern direkter anfühlen, kann aber Bildrisse verursachen und bei Animationen mehr Strom verbrauchen."
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "An verhindert Bildrisse. Aus kann sich auf manchen Computern direkter anfühlen, kann aber Bildrisse verursachen und bei Animationen mehr Strom verbrauchen."
 
 #: src/ui/settings/graphics.rs
 msgid "Feel"

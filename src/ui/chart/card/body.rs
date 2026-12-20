@@ -733,6 +733,18 @@ impl ChartCard {
             &view.scale,
             drawing,
         );
+        body::report_hover(
+            &mut pointer,
+            &response,
+            &layout,
+            &view,
+            &projection,
+            &|at| self.shared_period((symbol, source), bars, at),
+        );
+        // The shared crosshair is what the frame before reported, on the scale it had: on the chart
+        // under the pointer it would trail the hand, and jump off it on every zoom.
+        let own_crosshair = pointer.crosshair(chart_id);
+        let crosshair = own_crosshair.as_ref().or(crosshair);
         let mut layer = std::mem::take(&mut self.layer);
         let markers_enabled =
             self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
@@ -841,14 +853,6 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        body::report_hover(
-            &mut pointer,
-            &response,
-            &layout,
-            &view,
-            &projection,
-            &|at| self.shared_period((symbol, source), bars, at),
-        );
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer

@@ -48,7 +48,7 @@ const RAISED: f32 = 52.0;
 pub fn show_progress(ctx: &Context, id: Id, text: &str, above_a_notice: bool) {
     let lift = if above_a_notice { RAISED } else { 0.0 };
     area(ctx, id, text, Lead::Progress, lift);
-    ctx.request_repaint();
+    kit::animate(ctx);
 }
 
 fn area(ctx: &Context, id: Id, text: &str, lead: Lead, lift: f32) {

@@ -30,6 +30,13 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   crosshair only for a cursor with `readout`; under the others it stays on the last bar. Hover reporting is
   unchanged, so linked charts, replay and compared markets behave as before. Other charts' shared
   column follows the same caps, since the mode is the tab's.
+- **This frame's pointer.** The chart under the pointer draws its crosshair from what it reports in
+  that same frame (`ChartPointer::crosshair`, taken in `body_inner` after navigation and before the
+  paint), on the scale it is about to draw. The shared `CrosshairInfo` the workspace keeps is the
+  last frame's report: read by its owner, the lines would trail the hand and jump off a still
+  pointer on every zoom, since the price under it then is at another height now. A chart drawn after
+  the pointer's takes the new report too; one drawn before it follows a frame later. How long a frame
+  then takes to reach the screen is the frame queue's: `graphics::prefs`, Settings ▸ Graphics.
 - **Level.** The horizontal line and its tag are read on the scale of the part under the pointer
   (`HoverLevel`): the price on the price chart, a script's value in its pane. A price is shared by
   the other charts of the tab, each drawing the line on its own scale; a pane's value is drawn on
@@ -47,7 +54,7 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   (`CursorIcon::None`). The axes keep their resize arrows and a pan its grabbing hand.
 - **Dot.** egui has no custom cursor image, so the Dot is painted (`card/cursor.rs`): a 3 pt filled
   circle with a 1 pt ring in the background colour, at the live pointer position (not the crosshair's
-  position, which is a frame behind). Only when the dot hid the pointer on the last frame, only the
+  column, which stands in the middle of a slot). Only when the dot hid the pointer on the last frame, only the
   chart the pointer is over, on the plot and the script panes. Live only; snapshots never contain
   it.
 - **Tile and menu.** `tool_sidebar::cursor_tile` is a `flyout_tile` like the rail's other menu

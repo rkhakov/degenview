@@ -493,7 +493,8 @@ impl ChartWorkspace {
                             chart.scale_mode,
                             chart.source,
                             &chart.indicators,
-                            crosshair.as_ref(),
+                            // A chart drawn before the pointer's has only what the last frame said.
+                            crosshair_update.or(crosshair).as_ref(),
                             chart_id,
                             &mut frame,
                             &mut replay_frame,
@@ -593,15 +594,7 @@ impl ChartWorkspace {
                         if let Some(request) = pointer.context.clone() {
                             context_request = Some((chart_id, request));
                         }
-                        if let Some(x_fraction) = pointer.hover_x_fraction {
-                            crosshair_update = Some(CrosshairInfo {
-                                frozen: false,
-                                owner_id: chart_id,
-                                x_fraction,
-                                time: pointer.hover_time,
-                                level: pointer.hover_level,
-                            });
-                        }
+                        crosshair_update = pointer.crosshair(chart_id).or(crosshair_update);
                         action
                     })
                 });
