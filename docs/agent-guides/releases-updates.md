@@ -2,11 +2,19 @@
 
 ## This fork
 
-`rkhakov/degenview` releases Windows x64 only: the installer, the zip the updater downloads and the
-notes file. What this guide says about macOS, Linux, ARM64, Flatpak and Homebrew releases is
-upstream's; the app's code for them is unchanged. To release another platform, add its entry to the
-`release.yml` matrix, its names to the asset check and its rows to the downloads table. macOS also
-needs upstream's signing secrets.
+`rkhakov/degenview` releases Windows x64 (the installer, the zip the updater downloads), an
+unsigned macOS arm64 app and the notes file. What this guide says about signed macOS releases, the
+disk image, Linux, ARM64, Flatpak and Homebrew is upstream's; the app's code for them is unchanged.
+To release another platform, add its entry to the `release.yml` matrix, its names to the asset check
+and its rows to the downloads table.
+
+The macOS app has no Developer ID: `release.yml` seals it with an ad-hoc signature, and the matrix's
+`signed: false` skips upstream's signing, notarization and disk image steps. macOS refuses to open the
+downloaded app until the user clicks Open Anyway in Privacy & Security, once. Finding no Team ID,
+`install_target` refuses, so the update sheet offers each new version as a manual download. Background
+alerts use the foreground fallback and iCloud Sync is off. Signing it needs an Apple Developer
+account, its secrets, and App IDs of this fork's own: Apple gives `es.nico.degenview` to upstream's
+team only.
 
 Needed once, before the first release:
 

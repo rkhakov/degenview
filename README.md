@@ -100,9 +100,12 @@ Let an AI assistant or automation tool work with DegenView through the [Model Co
 
 ## Download
 
-This fork is built for Windows x64: run the `-setup.exe` from
-[its releases page](https://github.com/rkhakov/degenview/releases). It updates itself from the later
-releases there. The rest of this section is about upstream's builds.
+This fork is built for Windows x64 and for Macs with Apple silicon, from
+[its releases page](https://github.com/rkhakov/degenview/releases). On Windows run the `-setup.exe`;
+it updates itself from the later releases there. On a Mac unzip the `-macos-arm64.zip` and move
+DegenView to Applications. The Mac app is not signed: the first time, macOS refuses to open it until
+you click Open Anyway in System Settings > Privacy & Security, and it does not update itself. The rest
+of this section is about upstream's builds.
 
 Get the latest build from the [releases page](https://github.com/degenview/degenview/releases) or pick your platform.
 

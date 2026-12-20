@@ -111,12 +111,13 @@ approve the first launch.
 
 `tools/release.sh <version>` cuts a release from `main`: it bumps the version, merges the release pull
 request and pushes the signed tag `v<version>`. The tag starts the Release workflow, which builds
-Windows x64 and publishes a [GitHub release](https://github.com/rkhakov/degenview/releases) with:
+Windows x64 and macOS arm64 and publishes a [GitHub release](https://github.com/rkhakov/degenview/releases) with:
 
 | File | For |
 | --- | --- |
 | `DegenView-<tag>-windows-x64-setup.exe` | The installer |
 | `DegenView-<tag>-windows-x64.zip` | The portable build, and what the app downloads to update itself |
+| `DegenView-<tag>-macos-arm64.zip` | The Mac app, unsigned: it does not update itself |
 | `DegenView-<tag>-notes.json` | The changes the app shows before it updates |
 
 A running DegenView looks for a newer release shortly after it starts and every six hours, and shows a
