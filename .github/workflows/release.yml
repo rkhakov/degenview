@@ -229,8 +229,9 @@ jobs:
           export DEGENVIEW_HELPER_PROFILE="$RUNNER_TEMP/helper.provisionprofile"
           ./tools/bundle.sh
 
-      # Without a Developer ID the bundle gets an ad-hoc signature, which seals the whole bundle
-      # where the linker's covers only the executables. macOS asks once before opening it (Privacy &
+      # Without a Developer ID the bundle gets an ad-hoc signature. The linker's alone covers only
+      # the executable, and `codesign --verify` rejects such a bundle ("code has no resources but
+      # signature indicates they must be present"). macOS asks once before opening it (Privacy &
       # Security > Open Anyway), and the updater, finding no Team ID, offers new versions as a
       # manual download.
       - name: Build the unsigned macOS app bundle
