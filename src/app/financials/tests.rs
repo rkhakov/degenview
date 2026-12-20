@@ -52,3 +52,48 @@ fn the_window_asks_to_draw_again_well_inside_its_quote_lease() {
     );
     coordinator.release(QUOTE_OWNER);
 }
+
+/// The frame a window is closed in is still drawn: one left empty showed the bare window for a
+/// moment before it went.
+#[test]
+fn the_frame_the_window_closes_in_is_drawn_and_then_it_forgets_the_stock() {
+    use degenview_fundamentals::Fundamentals;
+    use degenview_fundamentals::testing::{
+        FakeAlpaca, FakeContact, FakeTransport, ManualClock, TempDir,
+    };
+    let cache = TempDir::new();
+    let sources = Sources {
+        fundamentals: FundamentalsHost::over(Fundamentals::new(degenview_fundamentals::Config {
+            cache_dir: cache.path().to_path_buf(),
+            transport: Arc::new(FakeTransport::new()),
+            alpaca: Arc::new(FakeAlpaca::new(true)),
+            sec: Arc::new(FakeContact::new(true)),
+            product: "DegenView/test".into(),
+            clock: Arc::new(ManualClock::at(1_800_000_000_000)),
+            on_change: Arc::new(|| {}),
+        })),
+        quotes: WatchlistQuoteBook::default(),
+        coordinator: WatchlistQuoteCoordinator::with_provider(
+            WatchlistQuoteBook::default(),
+            Arc::new(|| {}),
+            Arc::new(NoNetwork),
+            Config::default(),
+        ),
+    };
+    let window = FinancialsWindow::default();
+    let ctx = egui::Context::default();
+    window.open(&ctx, InstrumentId::new(DataSource::Alpaca, "AAPL"), None);
+    let mut closing = egui::RawInput::default();
+    closing.viewports.insert(
+        egui::ViewportId::ROOT,
+        egui::ViewportInfo {
+            events: vec![egui::ViewportEvent::Close],
+            ..Default::default()
+        },
+    );
+    let mut output = ctx.run_ui(closing, |ui| window.show(ui, &sources));
+    output.textures_delta.clear();
+    assert!(!output.shapes.is_empty());
+    assert_eq!(lock(&window.shown).instrument, None);
+    sources.coordinator.release(QUOTE_OWNER);
+}
