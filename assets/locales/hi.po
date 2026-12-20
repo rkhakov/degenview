@@ -10709,6 +10709,22 @@ msgstr "नए चार्ट इस टेम्पलेट से शुर�
 msgid "New column"
 msgstr "नया कॉलम"
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr "नई पंक्ति"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
+msgstr "पंक्तियाँ: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr "कॉलम: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr "{columns} कॉलम, {rows} पंक्तियाँ"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "New data expected every (minutes)"
 msgstr "नया डेटा हर (मिनट) में अपेक्षित"
@@ -14485,6 +14501,10 @@ msgstr "चार्ट का साइज़ बदलें"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "कॉलम का साइज़ बदलें"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr "पंक्तियों का साइज़ बदलें"
 
 #: src/ui/drawing/properties/content.rs
 msgid "Resizing keeps the picture's proportions."

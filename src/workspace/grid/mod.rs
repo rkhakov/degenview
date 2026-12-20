@@ -1,7 +1,6 @@
-//! The chart grid: drawing the columns of chart cards and applying what the pass collected.
+//! The chart grid: drawing the lines of chart cards and applying what the pass collected.
 //! [`arrange`] changes which card is where, [`drag`] drives a card being dragged.
 
-mod arrange;
 mod drag;
 mod preset;
 #[cfg(test)]
@@ -15,7 +14,7 @@ use crate::model::watchlist::WatchlistError;
 use crate::model::{Drawing, DrawingCommand, DrawingStyle, Tool};
 use crate::ui::ViewMove;
 use crate::ui::chart::settings::ChartSettingsState;
-use crate::ui::workspace::grid::{card, drop, splitter};
+use crate::ui::workspace::grid::{card, drop, length, part, splitter};
 use crate::ui::{self, ChartCardAction, CrosshairInfo, DrawingFrame, PickKind, ReplayChartFrame};
 use degenview_chart_core::grid;
 use degenview_market_core::InstrumentId;
@@ -31,10 +30,10 @@ enum ChartCommand {
     Indicator(u64, crate::ui::chart::indicator_action::Action),
     Move {
         chart_id: u64,
-        to_column: u64,
+        to_line: u64,
         before: Option<u64>,
     },
-    NewColumn(u64),
+    NewLine(u64),
 }
 
 /// The crosshair as it stays while the pointer is on `chart_id`'s overlay card, which takes the
@@ -89,7 +88,7 @@ impl ChartWorkspace {
         // Before the cards are drawn, or a chart takes the Escape that ends the drag.
         splitter::settle(ui.ctx(), &mut self.grid_resize);
         // What is drawn: the grid, with the sizes of an edge being dragged.
-        let mut plan = self.columns.clone();
+        let mut plan = self.grid.clone();
         if let Some(held) = &self.grid_resize {
             held.preview().apply(&mut plan);
         }
@@ -213,64 +212,53 @@ impl ChartWorkspace {
 
         let mut commands: Vec<ChartCommand> = Vec::new();
         let grid_rect = ui.available_rect_before_wrap();
-        let can_add_column = grid::can_add_column(grid_rect.width(), &plan);
+        let across = length(grid_rect.size(), plan.split);
+        let can_add_line = plan.can_add_line(across);
         let ctx = ui.ctx().clone();
         // Nothing about a drag shows until a chart is being dragged.
         let dragged: Option<u64> = egui::DragAndDrop::payload::<u64>(&ctx).map(|payload| *payload);
         if dragged.is_none() {
             self.grid_drag.reset();
         }
-        let previewed = if can_add_column {
+        let previewed = if can_add_line {
             self.grid_drag.previewed()
         } else {
             None
         };
-        let mut zones = drop::Zones::default();
-        let mut widths = grid::column_shares(&plan);
+        let mut zones = drop::Zones {
+            split: plan.split,
+            ..Default::default()
+        };
+        let mut shares = plan.line_shares();
         if previewed.is_some() {
-            widths.push(grid::average_share(&widths));
-            widths = grid::widen_narrow(grid_rect.width(), &widths);
+            shares.push(grid::average_share(&shares));
+            shares = grid::widen_narrow(across, &shares, plan.split.min_length());
         }
-        let column_total = widths.len();
-        let widths = grid::spans(grid_rect.width(), &widths);
 
-        // Cards abut, in a column and across them; inside a card the usual spacing returns.
+        // Cards abut, in a line and across them; inside a card the usual spacing returns.
         let spacing = ui.spacing().item_spacing;
-        for (column_index, (from, to)) in widths.into_iter().enumerate() {
-            let column_rect = egui::Rect::from_x_y_ranges(
-                grid_rect.left() + from..=grid_rect.left() + to,
-                grid_rect.y_range(),
-            );
-            let Some(column) = plan.get(column_index) else {
-                // The previewed new column: a dashed placeholder where it would be.
-                drop::new_column_placeholder(ui, column_rect);
-                zones.new_column = Some(column_rect);
+        let inside = plan.split.inside();
+        for (index, span) in grid::spans(across, &shares).into_iter().enumerate() {
+            let line_rect = part(grid_rect, plan.split, span);
+            let Some(line) = plan.lines.get(index) else {
+                // The previewed new line: a dashed placeholder where it would be.
+                drop::new_line_placeholder(ui, line_rect, plan.split);
+                zones.new_line = Some(line_rect);
                 continue;
             };
-            let heights = grid::spans(column_rect.height(), &column.row_shares());
-            let mut zone = drop::ColumnZone {
-                id: column.id,
-                rect: column_rect,
+            let spans = grid::spans(length(line_rect.size(), inside), &line.card_shares());
+            let mut zone = drop::LineZone {
+                id: line.id,
+                rect: line_rect,
                 cards: Vec::new(),
             };
-            for (row, (&chart_id, (top, bottom))) in
-                column.chart_ids().iter().zip(heights).enumerate()
-            {
+            for (&chart_id, span) in line.chart_ids().iter().zip(spans) {
                 let Some(&index) = index_map.get(&chart_id) else {
                     continue;
                 };
-                let rect = egui::Rect::from_x_y_ranges(
-                    column_rect.x_range(),
-                    column_rect.top() + top..=column_rect.top() + bottom,
-                );
-                zone.cards.push((chart_id, (rect.top(), rect.bottom())));
+                let rect = part(line_rect, inside, span);
+                zone.cards.push((chart_id, rect));
                 let is_focused = multi && focused == Some(chart_id);
-                let slot = card::Slot {
-                    columns: column_total,
-                    column: column_index,
-                    rows: column.chart_ids().len(),
-                    row,
-                };
                 let outline = if replaying {
                     Some(ui::theme::REPLAY)
                 } else {
@@ -301,7 +289,7 @@ impl ChartWorkspace {
                                     contains_market: instruments.contains(&instrument.key()),
                                 })
                                 .collect();
-                        return card::show(ui, slot, outline, |ui| {
+                        return card::show(ui, grid_rect, outline, |ui| {
                             ui.spacing_mut().item_spacing = spacing;
                             card::padded(ui, |ui| {
                                 let mut action = ChartCardAction::default();
@@ -404,7 +392,7 @@ impl ChartWorkspace {
                             contains_market: instruments.contains(&instrument.key()),
                         })
                         .collect();
-                    card::show(ui, slot, outline, |ui| {
+                    card::show(ui, grid_rect, outline, |ui| {
                         ui.spacing_mut().item_spacing = spacing;
                         let mut action = ChartCardAction::default();
                         // The chart reaches the card's edges and the header is drawn over
@@ -628,20 +616,16 @@ impl ChartWorkspace {
                     pressed_chart = Some(chart_id);
                 }
             }
-            zones.columns.push(zone);
+            zones.lines.push(zone);
         }
         ui.advance_cursor_after_rect(grid_rect);
         // After the cards, so an edge wins over the plot under it.
         let resizable =
             dragged.is_none() && !selecting_portion && !replay_selecting && !logs_picking;
-        if let Some(resize) = splitter::show(
-            ui,
-            grid_rect,
-            &self.columns,
-            &mut self.grid_resize,
-            resizable,
-        ) {
-            resize.apply(&mut self.columns);
+        if let Some(resize) =
+            splitter::show(ui, grid_rect, &self.grid, &mut self.grid_resize, resizable)
+        {
+            resize.apply(&mut self.grid);
         }
 
         self.sync_hub.end_frame();
@@ -657,7 +641,7 @@ impl ChartWorkspace {
             dragged,
             grid_rect,
             zones,
-            can_add_column,
+            can_add_line,
             previewed,
             &mut commands,
         );
@@ -704,11 +688,12 @@ impl ChartWorkspace {
                 }
                 ChartCommand::Move {
                     chart_id,
-                    to_column,
+                    to_line,
                     before,
-                } => self.move_chart(chart_id, to_column, before),
-                ChartCommand::NewColumn(chart_id) => {
-                    self.move_to_new_trailing_column(chart_id, grid_rect.width());
+                } => self.grid.move_chart(chart_id, to_line, before),
+                ChartCommand::NewLine(chart_id) => {
+                    self.grid
+                        .move_to_new_line(chart_id, &mut self.next_id, across);
                 }
             }
         }

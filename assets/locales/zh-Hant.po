@@ -11230,6 +11230,22 @@ msgstr "新圖表將使用此範本。點一下即可取消。"
 msgid "New column"
 msgstr "新增欄"
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr "新增列"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
+msgstr "列：{cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr "欄：{cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr "{columns} 欄 {rows} 列"
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "New data expected every (minutes)"
 msgstr "預期新資料間隔（分鐘）"
@@ -15092,6 +15108,10 @@ msgstr "調整圖表大小"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "調整欄寬"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr "調整列高"
 
 #: src/ui/drawing/properties/content.rs
 msgid "Resizing keeps the picture's proportions."

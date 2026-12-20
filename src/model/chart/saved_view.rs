@@ -5,7 +5,7 @@
 //! `tickers` + `tickerConfigs` collapse into one `charts` list (each chart carries its symbol).
 
 use crate::model::PersistedChart;
-use degenview_chart_core::grid::ChartColumn;
+use degenview_chart_core::grid::ChartGrid;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -17,9 +17,9 @@ pub struct SavedView {
     pub created_at_ms: i64,
     /// Per-chart configs, in grid order.
     pub charts: Vec<PersistedChart>,
-    /// Column membership and order. `None` means the default two-column layout.
-    #[serde(default)]
-    pub columns: Option<Vec<ChartColumn>>,
+    /// Where the charts lie. `None` means the default two-column layout.
+    #[serde(flatten)]
+    pub grid: Option<ChartGrid>,
     /// The scroll-zoom candle count at save time.
     #[serde(default)]
     pub candle_count: i64,
@@ -38,6 +38,7 @@ pub struct SavedView {
 mod tests {
     use super::*;
     use crate::model::IndicatorConfig;
+    use degenview_chart_core::grid::{ChartLine, Split};
     use degenview_market_core::DataSource;
 
     fn view() -> SavedView {
@@ -69,7 +70,10 @@ mod tests {
                 overlays: Default::default(),
                 legend_collapsed: false,
             }],
-            columns: Some(vec![ChartColumn::new(1, vec![1])]),
+            grid: Some(ChartGrid {
+                lines: vec![ChartLine::new(1, vec![1])],
+                split: Split::Rows,
+            }),
             candle_count: 200,
             last_opened_at_ms: Some(2_000),
             autosave: Some(true),
@@ -93,9 +97,11 @@ mod tests {
 
     #[test]
     fn old_rows_without_optional_fields_decode() {
-        let json = r#"{"id":1,"name":"BTC","timeframe":"Hour","created_at_ms":1000,"charts":[]}"#;
+        // A row saved with no columns of its own says so with a null.
+        let json = r#"{"id":1,"name":"BTC","timeframe":"Hour","created_at_ms":1000,"charts":[],
+            "columns":null}"#;
         let decoded: SavedView = serde_json::from_str(json).expect("deserialize");
-        assert_eq!(decoded.columns, None);
+        assert_eq!(decoded.grid, None);
         assert_eq!(decoded.candle_count, 0);
         assert_eq!(decoded.last_opened_at_ms, None);
         assert_eq!(decoded.autosave, None);

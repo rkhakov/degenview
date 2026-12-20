@@ -337,7 +337,7 @@ fn page(html: &str) -> Option<Page> {
     let grid = Grid::of(code, charts.len());
     // A chart is shown when the grid has a place for it.
     for (index, chart) in charts.iter_mut().enumerate() {
-        chart.shown = grid.columns.iter().any(|column| column.contains(&index));
+        chart.shown = grid.shows(index);
     }
     Some(Page { name, grid, charts })
 }
@@ -622,7 +622,7 @@ mod tests {
         let found = library(fixtures::documents());
         let layout = &found.layouts[0];
         assert_eq!(layout.name.as_deref(), Some("Majors"));
-        assert_eq!(layout.grid.columns, [[0], [1]], "side by side");
+        assert_eq!(layout.grid.lines, [[0], [1]], "side by side");
         assert_eq!(layout.charts.len(), 3, "the hidden third chart is kept");
         assert_eq!(layout.shown_charts().count(), 2);
         let first = &layout.charts[0];

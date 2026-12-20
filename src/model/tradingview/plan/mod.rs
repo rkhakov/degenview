@@ -19,7 +19,7 @@ use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::placement::Spot;
 use crate::model::watchlist::{MAX_NAME_CHARS, Watchlist, WatchlistInstrument};
 use crate::model::{ChartAppearance, PersistedChart};
-use degenview_chart_core::grid::ChartColumn;
+use degenview_chart_core::grid::ChartGrid;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -187,7 +187,7 @@ pub struct PlannedLayout {
     /// Set when a chart's TradingView interval could not be kept.
     pub fallback: Option<Fallback>,
     pub charts: Vec<PersistedChart>,
-    pub columns: Vec<ChartColumn>,
+    pub grid: ChartGrid,
     /// Applied scripts of the account's own: `(chart id, instance id, TradingView script id)`.
     pub own_scripts: Vec<(u64, u64, String)>,
     /// All its drawings, those synced in the layout included.

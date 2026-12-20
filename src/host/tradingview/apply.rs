@@ -167,7 +167,7 @@ fn add_layouts(
                 timeframe: layout.timeframe,
                 created_at_ms: now_ms(),
                 charts,
-                columns: Some(layout.columns.clone()),
+                grid: Some(layout.grid.clone()),
                 candle_count: 0,
                 last_opened_at_ms: None,
                 autosave: None,

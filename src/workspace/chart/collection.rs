@@ -11,7 +11,6 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
-use degenview_chart_core::grid;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
@@ -82,14 +81,13 @@ impl ChartWorkspace {
         self.charts.len()
     }
 
-    /// Every chart's identity and state, in layout order (column by column). No market data.
+    /// Every chart's identity and state, in layout order (line by line). No market data.
     pub fn chart_summaries(&self) -> Vec<ChartSummary> {
         let focused = self.resolved_focused_id();
         let ordered = self
-            .columns
-            .iter()
-            .flat_map(|column| column.chart_ids().iter())
-            .filter_map(|id| self.charts.iter().find(|chart| chart.id == *id))
+            .grid
+            .charts()
+            .filter_map(|id| self.charts.iter().find(|chart| chart.id == id))
             .filter(|chart| chart.is_market());
         ordered
             .map(|chart| ChartSummary {
@@ -209,7 +207,7 @@ impl ChartWorkspace {
         }
         let id = self.fresh_id();
         self.charts.push(Chart::portfolio_card(id, card));
-        self.place_in_grid(id);
+        self.grid.place(id, &mut self.next_id);
         self.focused = Some(id);
         AddChartOutcome {
             chart_id: id,
@@ -299,7 +297,7 @@ impl ChartWorkspace {
         let id = self.fresh_id();
         let chart = self.new_chart(id, symbol, source, ctx);
         self.charts.push(chart);
-        self.place_in_grid(id);
+        self.grid.place(id, &mut self.next_id);
         self.focused = Some(id);
     }
 
@@ -327,7 +325,7 @@ impl ChartWorkspace {
     /// Adds a copy of a chart to the grid and turns to it.
     pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64, ctx: &egui::Context) {
         if let Some(copy) = self.copy_chart(chart_id, ctx) {
-            self.place_in_grid(copy);
+            self.grid.place(copy, &mut self.next_id);
             self.focused = Some(copy);
             self.follow_shared_drawings();
         }
@@ -472,9 +470,9 @@ impl ChartWorkspace {
         self.reconcile_selection();
         self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
-            self.focused = grid::neighbour(&self.columns, chart_id);
+            self.focused = self.grid.neighbour(chart_id);
         }
-        grid::remove(&mut self.columns, chart_id);
+        self.grid.remove(chart_id);
         // The replay moves onto another chart's bars.
         if self.replay.steps_through(chart_id) {
             self.replay.rebase_on_new_bars(None);

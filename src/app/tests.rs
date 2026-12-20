@@ -3,7 +3,7 @@ use super::window::set_window_title;
 use super::*;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
-use degenview_chart_core::grid::{self, ChartColumn};
+use degenview_chart_core::grid::{ChartGrid, ChartLine, Split};
 use degenview_market_core::DataSource;
 
 fn title_commands(ctx: &egui::Context, title: &str) -> usize {
@@ -66,7 +66,7 @@ fn persisted_session_round_trips() {
                 overlays: Default::default(),
                 legend_collapsed: false,
             }],
-            columns: vec![ChartColumn::new(10, vec![1])],
+            grid: ChartGrid::columns(vec![ChartLine::new(10, vec![1])]),
             focused: Some(1),
             next_id: 3,
             sync: Default::default(),
@@ -85,26 +85,28 @@ fn persisted_session_round_trips() {
 
 #[test]
 fn a_tab_row_with_a_resized_grid_decodes_as_a_chart_tab() {
-    // The row is untagged: a column field it cannot read would make the whole tab fail.
-    let mut columns = vec![
-        ChartColumn::new(10, vec![1, 2]),
-        ChartColumn::new(11, vec![3]),
-    ];
-    grid::set_widths(&mut columns, &[3, 1]);
-    grid::set_row_heights(&mut columns, 10, &[1, 4]);
+    // The row is untagged: a grid field it cannot read would make the whole tab fail.
+    let mut grid = ChartGrid {
+        lines: vec![ChartLine::new(10, vec![1, 2]), ChartLine::new(11, vec![3])],
+        split: Split::Rows,
+    };
+    grid.set_line_shares(&[3, 1]);
+    grid.set_card_shares(10, &[1, 4]);
+    let saved = serde_json::to_value(&grid).expect("serialize");
     let row = serde_json::json!({
         "id": 2,
         "timeframe": "Hour",
         "watchlist_visible": false,
         "charts": [],
-        "columns": columns,
+        "columns": saved["columns"],
+        "split": saved["split"],
         "focused": null
     });
 
     let PersistedTab::Chart(tab) = serde_json::from_value(row).expect("resized tab") else {
         panic!("a chart tab");
     };
-    assert_eq!(tab.columns, columns);
+    assert_eq!(tab.grid, grid);
 }
 
 #[test]

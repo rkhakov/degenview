@@ -18,7 +18,7 @@ use crate::model::{ChartConfig, ChartStudies, ChartSyncSettings, LayoutSnapshot,
 use crate::ui::workspace::layout_prompts::{
     self, NameOutcome, NamePrompt, PendingLayout, UnsavedChoice,
 };
-use degenview_chart_core::grid;
+use degenview_chart_core::grid::ChartGrid;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
@@ -30,7 +30,7 @@ impl ChartWorkspace {
             watchlist_visible: self.watchlist_pane.is_visible(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
-            columns: self.columns.clone(),
+            grid: self.grid.clone(),
             focused: self.focused,
             next_id: self.next_id,
             sync: self.sync,
@@ -129,11 +129,13 @@ impl ChartWorkspace {
                 })
                 .collect(),
             columns: self
-                .columns
+                .grid
+                .lines
                 .iter()
-                .map(|column| column.chart_ids().to_vec())
+                .map(|line| line.chart_ids().to_vec())
                 .collect(),
-            sizes: grid::sizes(&self.columns),
+            split: self.grid.split,
+            sizes: self.grid.sizes(),
             sync: self.sync,
         }
     }
@@ -432,7 +434,7 @@ impl ChartWorkspace {
             timeframe: persisted.timeframe,
             created_at_ms,
             charts: persisted.charts,
-            columns: Some(persisted.columns),
+            grid: Some(persisted.grid),
             candle_count: self
                 .resolved_focused_id()
                 .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
@@ -509,7 +511,7 @@ impl ChartWorkspace {
     fn reset_to_new_layout(&mut self, ctx: &egui::Context) {
         let kept = self.focused_market_chart().map(Chart::market_state);
         self.charts.clear();
-        self.columns.clear();
+        self.grid = ChartGrid::default();
         self.shared_timeframe = Timeframe::DAY_1;
         self.focused = None;
         self.replay.forget_source_chart();
@@ -531,7 +533,7 @@ impl ChartWorkspace {
                 chart.fetch(Timeframe::DAY_1, ctx);
             }
             self.charts.push(chart);
-            self.place_in_grid(id);
+            self.grid.place(id, &mut self.next_id);
             self.focused = Some(id);
         }
         self.follow_shared_drawings();
@@ -632,7 +634,7 @@ impl ChartWorkspace {
         self.shared_timeframe = view.timeframe;
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
         self.reserve_ids(chart_ids.iter().copied());
-        self.columns = grid::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
+        self.grid = ChartGrid::resolved(view.grid.as_ref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
         self.replay.forget_source_chart();
         // The saved charts already carry the timeframes that go with these settings.

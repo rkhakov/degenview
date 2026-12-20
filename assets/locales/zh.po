@@ -9988,6 +9988,22 @@ msgstr "新图表将使用此模板。点击可取消。"
 msgid "New column"
 msgstr "新建列"
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr "新建行"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
+msgstr "行：{cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr "列：{cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr "{columns} 列 {rows} 行"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "New data expected every (minutes)"
 msgstr "预计新数据间隔（分钟）"
@@ -23915,6 +23931,10 @@ msgstr "调整图表大小"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "调整列宽"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr "调整行高"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"

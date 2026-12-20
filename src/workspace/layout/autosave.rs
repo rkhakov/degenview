@@ -132,6 +132,7 @@ mod tests {
                 studies: None,
             }],
             columns: vec![vec![1]],
+            split: Default::default(),
             sizes: Vec::new(),
             sync: Default::default(),
         }

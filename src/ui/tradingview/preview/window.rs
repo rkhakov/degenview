@@ -1,4 +1,4 @@
-//! A layout as it will open: its columns of charts, each with its market and how much is drawn on
+//! A layout as it will open: its charts in their places, each with its market and how much is drawn on
 //! it.
 
 use crate::model::PersistedChart;
@@ -6,6 +6,8 @@ use crate::model::tradingview::plan::PlannedLayout;
 use crate::ui::kit::{self, ticker_icon};
 use crate::ui::theme;
 use crate::ui::tradingview::{pictures, words};
+use crate::ui::workspace::grid::even_part;
+use degenview_chart_core::grid::Split;
 use eframe::egui::{
     self, Color32, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, pos2, vec2,
 };
@@ -20,7 +22,7 @@ const NAMED_FROM: f32 = 96.0;
 /// The drawings' line, as the welcome's picture draws one.
 const AMBER: Color32 = Color32::from_rgb(255, 159, 10);
 
-/// The height of one chart where the fullest column holds `rows` of them.
+/// The height of one chart where `rows` of them stand one above the other.
 fn cell_height(rows: usize) -> f32 {
     match rows {
         0 | 1 => 108.0,
@@ -30,13 +32,12 @@ fn cell_height(rows: usize) -> f32 {
 }
 
 pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
-    let rows = layout
-        .columns
-        .iter()
-        .map(|column| column.chart_ids().len())
-        .max()
-        .unwrap_or(1)
-        .max(1);
+    let grid = &layout.grid;
+    let fullest = grid.lines.iter().map(|line| line.chart_ids().len()).max();
+    let rows = match grid.split {
+        Split::Columns => fullest.unwrap_or(1),
+        Split::Rows => grid.lines.len(),
+    };
     let height = cell_height(rows) * rows as f32 + GAP * (rows - 1) as f32 + PADDING * 2.0;
     let (frame, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     ui.painter().rect_filled(frame, 8.0, theme::quaternary(0.5));
@@ -47,19 +48,14 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
         StrokeKind::Inside,
     );
     let inner = frame.shrink(PADDING);
-    let across = layout.columns.len().max(1) as f32;
-    let width = (inner.width() - GAP * (across - 1.0)) / across;
-    for (column, ids) in layout.columns.iter().enumerate() {
-        let down = ids.chart_ids().len().max(1) as f32;
-        let tall = (inner.height() - GAP * (down - 1.0)) / down;
-        for (row, id) in ids.chart_ids().iter().enumerate() {
+    for (index, line) in grid.lines.iter().enumerate() {
+        let charts = line.chart_ids();
+        let line = even_part(inner, grid.split, grid.lines.len(), index, GAP);
+        for (place, id) in charts.iter().enumerate() {
             let Some(chart) = layout.charts.iter().find(|chart| chart.id == *id) else {
                 continue;
             };
-            let cell = Rect::from_min_size(
-                inner.min + vec2(column as f32 * (width + GAP), row as f32 * (tall + GAP)),
-                vec2(width, tall),
-            );
+            let cell = even_part(line, grid.split.inside(), charts.len(), place, GAP);
             pane(ui, cell, chart, layout.drawings_on(chart));
         }
     }

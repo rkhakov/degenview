@@ -110,7 +110,7 @@ mod tests {
             timeframe: planned.timeframe,
             created_at_ms: 1,
             charts: planned.charts.clone(),
-            columns: Some(planned.columns.clone()),
+            grid: Some(planned.grid.clone()),
             candle_count: 0,
             last_opened_at_ms: None,
             autosave: None,
@@ -126,7 +126,7 @@ mod tests {
         assert!(!workspace.is_dirty());
         let opened = workspace.persisted();
         assert_eq!(opened.timeframe, view.timeframe);
-        assert_eq!(opened.columns, planned.columns);
+        assert_eq!(opened.grid, planned.grid);
         // What a chart shows of itself is its own to settle.
         let comparable = |charts: &[PersistedChart]| {
             charts
