@@ -108,12 +108,12 @@ fn show_window(
     crate::graphics::observe_frame(&ctx);
     if ui.input(|input| input.viewport().close_requested()) {
         // The app closes the window's tabs (a script with edits asks first) and drops the
-        // window itself; until then it stays up.
+        // window itself; until then it stays up, and this frame draws it as usual: a frame left
+        // empty shows the bare window for a moment before it goes.
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         env.updates.close_review_in(ctx.viewport_id());
         env.tabs.windows().request_close_window(window_id);
         ctx.request_repaint_of(egui::ViewportId::ROOT);
-        return;
     }
     let Some(window) = env.tabs.windows().window(window_id) else {
         return;
@@ -504,16 +504,17 @@ impl DegenViewApp {
                 .with_min_inner_size(crate::ui::doji::MIN_WINDOW),
         );
         ctx.show_viewport_deferred(doji_viewport_id(), builder, move |ui, _class| {
-            if ui.input(|input| input.viewport().close_requested()) {
-                doji.close();
-                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-                return;
-            }
+            // Drawn even on the frame the window is closed in: an empty one would show
+            // the bare window for a moment before it goes.
             let shown = doji.show_window(ui);
             if shown.open_settings
                 && let Ok(mut pending) = app_actions.lock()
             {
                 pending.push(AppAction::OpenAiSettings);
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            }
+            if ui.input(|input| input.viewport().close_requested()) {
+                doji.close();
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
         });
@@ -547,14 +548,8 @@ impl DegenViewApp {
                 .with_min_inner_size(window::MIN_SIZE),
         );
         ctx.show_viewport_deferred(settings_viewport_id(), builder, move |ui, _class| {
-            if ui.input(|input| input.viewport().close_requested()) {
-                if let Ok(mut host) = host.lock() {
-                    host.set_open(false);
-                }
-                // The viewport id is reused when Settings opens again.
-                updates.close_review_in(settings_viewport_id());
-                return;
-            }
+            // Drawn even on the frame the window is closed in (below): an empty one would show
+            // the bare window for a moment before it goes.
             // Read before the store is locked, and told of a switch after it is let go: the
             // assistant keeps its source in the store.
             let engine = doji.engine();
@@ -730,6 +725,13 @@ impl DegenViewApp {
                         }
                     }
                 }
+            }
+            if ui.input(|input| input.viewport().close_requested()) {
+                if let Ok(mut host) = host.lock() {
+                    host.set_open(false);
+                }
+                // The viewport id is reused when Settings opens again.
+                updates.close_review_in(settings_viewport_id());
             }
         });
     }
