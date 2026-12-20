@@ -1,4 +1,5 @@
-use super::{Binance, endpoints};
+use super::quotes::ticker_weight;
+use super::{Binance, endpoints, kline_weight, pace};
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Request, Retry};
 use crate::url::encode_component;
@@ -41,7 +42,8 @@ impl Binance {
         // The screener feed owns backoff, so neither request is retried here.
         let request = Request::get(endpoints.ticker_url)
             .statuses(TICKER_STATUSES)
-            .retry(Retry::Never);
+            .retry(Retry::Never)
+            .paced(pace(listing, ticker_weight(market, usize::MAX)));
         let body = self.http.fetch(listing, &request)?;
         let value = json(listing, &body)?;
         let tickers = value
@@ -89,7 +91,8 @@ impl Binance {
         );
         let request = Request::get(&url)
             .statuses(DAY_STATUSES)
-            .retry(Retry::Never);
+            .retry(Retry::Never)
+            .paced(pace(listing, kline_weight(listing, 2)));
         let body = self.http.fetch(listing, &request)?;
         let value = json(listing, &body)?;
         let rows = value
@@ -148,9 +151,11 @@ impl Binance {
         let names = serde_json::to_string(symbols)
             .map_err(|_| ProviderError::malformed(listing, "unnamed symbols"))?;
         let url = format!("{TRADING_DAY_URL}?symbols={}", encode_component(&names));
+        let weight = u16::try_from((4 * symbols.len()).min(200)).unwrap_or(200);
         let request = Request::get(&url)
             .statuses(DAY_STATUSES)
-            .retry(Retry::Never);
+            .retry(Retry::Never)
+            .paced(pace(listing, weight));
         let body = self.http.fetch(listing, &request)?;
         let value = json(listing, &body)?;
         let days = value
@@ -265,7 +270,7 @@ fn day_candle(listing: Listing, row: &Value) -> Result<DayCandle, ProviderError>
 mod tests {
     use super::*;
     use crate::ports::fakes::Rig;
-    use crate::ports::http::Error;
+    use crate::ports::http::{Error, Pace};
 
     const SPOT_INFO: &str = r#"{"symbols":[
         {"symbol":"BTCUSDT","status":"TRADING","baseAsset":"BTC","quoteAsset":"USDT"},
@@ -456,6 +461,71 @@ mod tests {
             .collect();
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].retry, Retry::Never);
+    }
+
+    #[test]
+    fn every_request_is_charged_to_binances_budget_at_its_weight() {
+        let paced = |rig: &Rig, path: &str| -> Vec<Option<Pace>> {
+            rig.http
+                .sent()
+                .into_iter()
+                .filter(|sent| sent.url.contains(path))
+                .map(|sent| sent.pace)
+                .collect()
+        };
+        let spot = Pace::Binance {
+            futures: false,
+            weight: 80,
+        };
+        let rig = spot_rig(SPOT_TICKER);
+        tickers(&rig, Market::Spot).expect("tickers");
+        assert_eq!(paced(&rig, "ticker/24hr"), [Some(spot)]);
+        let futures = Pace::Binance {
+            futures: true,
+            weight: 40,
+        };
+        let rig = perpetual_rig();
+        tickers(&rig, Market::Perpetual).expect("tickers");
+        assert_eq!(paced(&rig, "ticker/24hr"), [Some(futures)]);
+
+        let rig = Rig::new();
+        rig.http.on("api/v3/klines", "[]");
+        rig.http.on("fapi/v1/klines", "[]");
+        let binance = Binance::new(&rig.context());
+        binance.screener_days("BTCUSDT").expect("spot days");
+        binance.screener_days("BTCUSDT.P").expect("perpetual days");
+        assert_eq!(
+            paced(&rig, "klines"),
+            [
+                Some(Pace::Binance {
+                    futures: false,
+                    weight: 2
+                }),
+                Some(Pace::Binance {
+                    futures: true,
+                    weight: 1
+                }),
+            ]
+        );
+
+        // 4 a pair, 200 at most.
+        let rig = Rig::new();
+        rig.http
+            .on("api/v3/ticker/tradingDay", "[]")
+            .on("api/v3/ticker/tradingDay", "[]");
+        let pairs: Vec<String> = (0..TRADING_DAY_BATCH + 3)
+            .map(|n| format!("P{n}USDT"))
+            .collect();
+        Binance::new(&rig.context())
+            .screener_trading_days(&pairs)
+            .expect("days");
+        let weights = [200, 12].map(|weight| {
+            Some(Pace::Binance {
+                futures: false,
+                weight,
+            })
+        });
+        assert_eq!(paced(&rig, "tradingDay"), weights);
     }
 
     #[test]

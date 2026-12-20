@@ -125,10 +125,14 @@ hidden columns are stored (below).
   every perpetual above the floor it carries about 100 messages and 40 KB a second. Reference
   lookups (one klines request each, weight 2 on spot and up to 1 on futures) go out at up to 4 a
   second, once per pair a day. The pair list (`exchangeInfo`, weight 20 on
-  spot and 1 on futures) is downloaded at most hourly while a panel is open.
-- `Retry-After` is not read. A 429, 418 or 403 instead moves the feed to the longer ladder
-  (2, 5, 15, 30 minutes), any other failure to the 30/60/120/300 s one; see Backoff above. A ban
-  Binance makes longer than 30 minutes is asked into every 30 minutes until it ends.
+  spot and 1 on futures) is downloaded at most hourly while a panel is open. Every request is
+  charged at its weight to the app's budget for its host (`Pace::Binance`), the one charts spend
+  too; the feed's threads are not a lane, so they are counted and go instead of waiting.
+- After a 429 or 418 the transport sends nothing to that Binance host, for the screener or a
+  chart, for as long as its `Retry-After` asks (`rate_limit::HostPause`); a request made meanwhile
+  fails at once. The feed moves to the longer ladder (2, 5, 15, 30 minutes) on a 429, 418 or 403,
+  any other failure to the 30/60/120/300 s one; see Backoff above. A ban longer than 30 minutes is
+  looked at every 30 minutes, and no request reaches Binance until its pause ends.
 - Only Binance, only crypto USDT pairs; no USDC perpetuals, no stocks, no other exchanges.
 - Binance's 24 h figures are a rolling window, not a calendar day. Under "UTC day" spot's volume
   and trades are up to 30 s old; the perpetuals' are live. The change uses today's open until the
