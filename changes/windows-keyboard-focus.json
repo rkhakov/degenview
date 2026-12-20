@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "On Windows, a maximized window that opens behind another app no longer ignores the drawing tools and the keyboard.",
+      "de": "Unter Windows ignoriert ein maximiertes Fenster, das sich hinter einer anderen App öffnet, die Zeichenwerkzeuge und die Tastatur nicht mehr.",
+      "es": "En Windows, una ventana maximizada que se abre detrás de otra aplicación ya no ignora las herramientas de dibujo ni el teclado.",
+      "hi": "Windows पर, किसी दूसरे ऐप के पीछे खुलने वाली बड़ी की गई विंडो अब ड्रॉइंग टूल और कीबोर्ड को अनदेखा नहीं करती।",
+      "pl": "W systemie Windows zmaksymalizowane okno, które otwiera się za inną aplikacją, nie ignoruje już narzędzi rysowania ani klawiatury.",
+      "ru": "В Windows развёрнутое окно, открывшееся позади другого приложения, больше не игнорирует инструменты рисования и клавиатуру.",
+      "zh": "在 Windows 上，在其他应用后面打开的最大化窗口不再忽略绘图工具和键盘。"
+    }
+  }
+]
