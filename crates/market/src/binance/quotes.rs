@@ -54,7 +54,7 @@ fn statuses(market: Market, requests: &[QuoteRequest]) -> Statuses {
 
 /// What Binance charges for a 24-hour ticker of `count` markets: spot by how many it names, the
 /// futures API one by name or all of them.
-fn ticker_weight(market: Market, count: usize) -> u16 {
+pub(super) fn ticker_weight(market: Market, count: usize) -> u16 {
     match (endpoints(market).ticker_batch, count) {
         (None, 1) => 1,
         (None, _) => 40,

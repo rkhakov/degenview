@@ -23,8 +23,9 @@ const BACKOFF: [Duration; 4] = [
     Duration::from_secs(120),
     Duration::from_secs(300),
 ];
-/// Binance bans an address that keeps asking through 429s for minutes, then days. This ladder
-/// stands in for `Retry-After`, which is not read.
+/// Binance bans an address that keeps asking through 429s for minutes, then days. The transport
+/// sends nothing to the host while a refusal's `Retry-After` lasts; this ladder is how often the
+/// feed looks again.
 const BAN_BACKOFF: [Duration; 4] = [
     Duration::from_secs(2 * 60),
     Duration::from_secs(5 * 60),
