@@ -248,6 +248,9 @@ unchanged for older builds.
 So are the chart grid's sizes (`sizes` in a layout, `width` and `heights` in a column): an even grid
 writes none, and an older build that re-saves a resized layout makes it even again.
 
+A grid cut into rows says so (`split` in a layout); one of columns writes nothing. An older build
+shows the rows as columns with every chart still there, and re-saving the layout there keeps it so.
+
 Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
 
 A watchlist's extended hours column and its sort are not entries of `display.columns` or

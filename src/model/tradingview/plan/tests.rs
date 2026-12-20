@@ -58,7 +58,7 @@ fn a_layout_becomes_charts_in_its_grid_with_their_drawings() {
     let layout = &plan.layouts[0];
     assert_eq!(layout.name, "Majors");
     assert_eq!(layout.charts.len(), 2);
-    assert_eq!(layout.columns.len(), 2);
+    assert_eq!(layout.grid.lines.len(), 2);
     assert_eq!(layout.timeframe, Timeframe::MINUTE_5);
     assert_eq!(layout.intervals(), [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
     // Each chart keeps its interval: the first is the shared one, the second its own.
@@ -195,8 +195,8 @@ fn a_chart_left_out_leaves_no_hole_in_the_grid() {
     let mut mappings = mapped();
     mappings.skip(&symbol("BINANCE:BTCUSDT"));
     let layout = built(&mappings).layouts.remove(0);
-    assert_eq!(layout.columns.len(), 1);
-    assert_eq!(layout.columns[0].chart_ids(), [layout.charts[0].id]);
+    assert_eq!(layout.grid.lines.len(), 1);
+    assert_eq!(layout.grid.lines[0].chart_ids(), [layout.charts[0].id]);
 }
 
 #[test]

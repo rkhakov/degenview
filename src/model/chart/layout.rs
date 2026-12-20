@@ -1,6 +1,6 @@
 use crate::model::indicators::IndicatorConfig;
 use crate::model::pine::instance::PineInstance;
-use degenview_chart_core::grid::ColumnSizes;
+use degenview_chart_core::grid::{LineSizes, Split};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
@@ -69,10 +69,13 @@ impl ChartStudies {
 pub struct LayoutSnapshot {
     pub timeframe: Timeframe,
     pub configs: Vec<ChartConfig>,
+    /// The charts of each line of the grid, columns or rows as `split` says.
     pub columns: Vec<Vec<u64>>,
+    #[serde(default)]
+    pub split: Split,
     /// The widths and heights the user dragged; empty for an even grid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sizes: Vec<ColumnSizes>,
+    pub sizes: Vec<LineSizes>,
     /// Linking is part of the layout: changing it is a change to be saved.
     #[serde(default)]
     pub sync: crate::model::ChartSyncSettings,
@@ -115,6 +118,7 @@ mod tests {
                 },
             ],
             columns: vec![vec![1], vec![2]],
+            split: Split::Rows,
             sizes: Vec::new(),
             sync: crate::model::ChartSyncSettings {
                 timeframe: true,
@@ -148,6 +152,7 @@ mod tests {
                 studies: None,
             }],
             columns: vec![vec![1]],
+            split: Split::Columns,
             sizes: Vec::new(),
             sync: Default::default(),
         };

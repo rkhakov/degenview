@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "The chart grid menu has 55 layouts for 1 to 16 charts, with wide rows as well as columns.",
+      "de": "Das Menü des Chart-Rasters bietet 55 Anordnungen für 1 bis 16 Charts, mit breiten Zeilen ebenso wie mit Spalten.",
+      "es": "El menú de la cuadrícula de gráficos ofrece 55 disposiciones para entre 1 y 16 gráficos, con filas anchas además de columnas.",
+      "ru": "В меню сетки графиков теперь 55 раскладок на 1–16 графиков, в том числе с широкими строками, а не только со столбцами.",
+      "zh": "图表网格菜单现有 55 种布局，可容纳 1 到 16 个图表，除了列还支持整行的宽图表。",
+      "hi": "चार्ट ग्रिड मेन्यू में अब 1 से 16 चार्ट के लिए 55 लेआउट हैं, कॉलम के साथ चौड़ी पंक्तियों वाले भी।",
+      "pl": "Menu „Siatka wykresu” ma teraz 55 układów dla 1–16 wykresów, z szerokimi wierszami, nie tylko z kolumnami.",
+      "zh-Hant": "圖表網格選單現有 55 種版面，可容納 1 到 16 個圖表，除了欄以外也支援整列的寬圖表。"
+    }
+  }
+]

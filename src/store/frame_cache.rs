@@ -312,7 +312,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             created_at_ms: 1_000,
             charts: Vec::new(),
-            columns: None,
+            grid: None,
             candle_count: 0,
             last_opened_at_ms: None,
             autosave: None,

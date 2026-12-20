@@ -11,8 +11,9 @@ impl ChartWorkspace {
     /// The preset the grid is in, if it is in one.
     pub(in crate::workspace) fn current_preset(&self) -> Option<Preset> {
         PRESETS
-            .into_iter()
-            .find(|preset| preset.matches(&self.columns))
+            .iter()
+            .copied()
+            .find(|preset| preset.matches(&self.grid))
     }
 
     /// The most charts a preset can ask for here: short of charts, it copies one, and a tab of
@@ -41,11 +42,11 @@ impl ChartWorkspace {
     /// Takes a preset picked in the toolbar. One that closes charts asks first: a closed chart
     /// cannot be undone.
     pub(in crate::workspace) fn pick_preset(&mut self, preset: Preset, ctx: &egui::Context) {
-        if preset.matches(&self.columns) || preset.charts() > self.most_preset_charts() {
+        if preset.matches(&self.grid) || preset.charts() > self.most_preset_charts() {
             return;
         }
         if preset
-            .plan(&self.columns, self.resolved_focused_id())
+            .plan(&self.grid, self.resolved_focused_id())
             .close
             .is_empty()
         {
@@ -56,7 +57,7 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn confirm_preset(&mut self, ctx: &egui::Context, preset: Preset) {
-        let closing = preset.plan(&self.columns, self.resolved_focused_id()).close;
+        let closing = preset.plan(&self.grid, self.resolved_focused_id()).close;
         if closing.is_empty() {
             // The charts it would have closed are gone already.
             self.applying_preset = None;
@@ -96,7 +97,7 @@ impl ChartWorkspace {
 
     pub(in crate::workspace) fn apply_preset(&mut self, preset: Preset, ctx: &egui::Context) {
         let source = self.preset_source();
-        let plan = preset.plan(&self.columns, self.resolved_focused_id());
+        let plan = preset.plan(&self.grid, self.resolved_focused_id());
         for chart in plan.close {
             self.remove_chart(chart);
         }
@@ -104,7 +105,7 @@ impl ChartWorkspace {
         if let Some(source) = source {
             charts.extend((0..plan.missing).filter_map(|_| self.copy_chart(source, ctx)));
         }
-        self.columns = preset.arrange(&charts, &mut self.next_id);
+        self.grid = preset.arrange(&charts, &mut self.next_id);
         self.follow_shared_drawings();
     }
 }

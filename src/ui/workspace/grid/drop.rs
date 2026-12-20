@@ -1,83 +1,110 @@
 //! Drag-and-drop affordances for the chart grid, as the Swift app draws them. Nothing shows
-//! until a chart is being dragged; then the cards' halves and the grid's right edge become drop
-//! targets, each with its own cue: an accent line where the chart would land,
-//! and a strip on the right that, held over for a moment, previews the new column.
+//! until a chart is being dragged; then the cards' halves and the grid's last edge become drop
+//! targets, each with its own cue: an accent line where the chart would land, and a strip (on the
+//! right for columns, at the foot for rows) that, held over for a moment, previews the new line.
 
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::theme;
-use degenview_chart_core::grid;
+use crate::ui::workspace::grid::{length, part};
+use degenview_chart_core::grid::{self, Split};
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
 use std::time::{Duration, Instant};
 
-/// Width of the right-edge strip while a chart is dragged (Swift `gridNewColumnDropWidth`).
-pub const NEW_COLUMN_STRIP_WIDTH: f32 = 56.0;
-/// How long the pointer must rest on the strip before the new column is previewed.
+/// How deep the new line's strip is while a chart is dragged (Swift `gridNewColumnDropWidth`).
+const NEW_LINE_STRIP: f32 = 56.0;
+/// How long the pointer must rest on the strip before the new line is previewed.
 pub const PREVIEW_DELAY: Duration = Duration::from_millis(300);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DropTarget {
-    /// Insert before `chart` in `column`.
+    /// Insert before `chart` in `line`.
     Before {
-        column: u64,
+        line: u64,
         chart: u64,
     },
-    /// Append to the end of `column`.
+    /// Append to the end of `line`.
     Append {
-        column: u64,
+        line: u64,
     },
-    NewColumn,
+    NewLine,
 }
 
-/// One column as it was drawn: where it is and where its cards are, top to bottom.
-pub struct ColumnZone {
+/// One line as it was drawn: where it is and where its cards are, in order.
+pub struct LineZone {
     pub id: u64,
     pub rect: Rect,
-    /// Each chart with the top and bottom of its card.
-    pub cards: Vec<(u64, (f32, f32))>,
+    pub cards: Vec<(u64, Rect)>,
 }
 
 /// Where a drop would land for each place the pointer can be.
 #[derive(Default)]
 pub struct Zones {
-    pub columns: Vec<ColumnZone>,
-    /// The right-edge strip (or, while previewed, the placeholder column).
-    pub new_column: Option<Rect>,
+    pub split: Split,
+    pub lines: Vec<LineZone>,
+    /// The strip at the last edge (or, while previewed, the placeholder line).
+    pub new_line: Option<Rect>,
+}
+
+/// The strip at the last edge of `grid` that takes a card into a new line.
+pub fn new_line_zone(grid: Rect, split: Split) -> Rect {
+    let end = length(grid.size(), split);
+    part(grid, split, (end - NEW_LINE_STRIP, end))
 }
 
 impl Zones {
-    /// The strip wins over the grid beneath it. Within a column the upper half of a card inserts
-    /// above it and the lower half below it.
-    pub fn target_at(&self, pos: Pos2) -> Option<DropTarget> {
-        if self.new_column.is_some_and(|rect| rect.contains(pos)) {
-            return Some(DropTarget::NewColumn);
+    /// Where `card` begins and ends along its line.
+    fn span(&self, card: Rect) -> (f32, f32) {
+        match self.split.inside() {
+            Split::Columns => (card.left(), card.right()),
+            Split::Rows => (card.top(), card.bottom()),
         }
-        let column = self.columns.iter().find(|zone| zone.rect.contains(pos))?;
-        let spans: Vec<(f32, f32)> = column.cards.iter().map(|(_, span)| *span).collect();
-        Some(match column.cards.get(grid::drop_row(&spans, pos.y)) {
+    }
+
+    /// The strip wins over the grid beneath it. Within a line the first half of a card inserts
+    /// before it and the second half after it.
+    pub fn target_at(&self, pos: Pos2) -> Option<DropTarget> {
+        if self.new_line.is_some_and(|rect| rect.contains(pos)) {
+            return Some(DropTarget::NewLine);
+        }
+        let line = self.lines.iter().find(|zone| zone.rect.contains(pos))?;
+        let spans: Vec<(f32, f32)> = line
+            .cards
+            .iter()
+            .map(|(_, card)| self.span(*card))
+            .collect();
+        let (at, _) = self.span(Rect::from_min_max(pos, pos));
+        Some(match line.cards.get(grid::drop_place(&spans, at)) {
             Some((chart, _)) => DropTarget::Before {
-                column: column.id,
+                line: line.id,
                 chart: *chart,
             },
-            None => DropTarget::Append { column: column.id },
+            None => DropTarget::Append { line: line.id },
         })
     }
 
-    /// Where the insert line for `target` goes: the column's sides and the boundary's height.
-    pub fn insert_line(&self, target: DropTarget) -> Option<(Rect, f32)> {
-        match target {
-            DropTarget::Before { column, chart } => {
-                let zone = self.columns.iter().find(|zone| zone.id == column)?;
-                let (_, (top, _)) = zone.cards.iter().find(|(id, _)| *id == chart)?;
-                Some((zone.rect, *top))
+    /// Where the insert line for `target` goes: 3pt thick along the boundary, inset 8pt from the
+    /// sides of the grid's line and kept inside it.
+    pub fn insert_mark(&self, target: DropTarget) -> Option<Rect> {
+        let (DropTarget::Before { line, .. } | DropTarget::Append { line }) = target else {
+            return None;
+        };
+        let zone = self.lines.iter().find(|zone| zone.id == line)?;
+        let (start, end) = self.span(zone.rect);
+        let at = match target {
+            DropTarget::Before { chart, .. } => {
+                let (_, card) = zone.cards.iter().find(|(id, _)| *id == chart)?;
+                self.span(*card).0
             }
-            DropTarget::Append { column } => {
-                let zone = self.columns.iter().find(|zone| zone.id == column)?;
-                Some((zone.rect, zone.rect.bottom()))
-            }
-            DropTarget::NewColumn => None,
-        }
+            _ => end,
+        };
+        let at = at.clamp(start + 1.5, end - 2.5) - start;
+        let mark = part(zone.rect, self.split.inside(), (at - 1.5, at + 1.5));
+        Some(match self.split {
+            Split::Columns => mark.shrink2(vec2(8.0, 0.0)),
+            Split::Rows => mark.shrink2(vec2(0.0, 8.0)),
+        })
     }
 }
 
@@ -86,7 +113,7 @@ impl Zones {
 pub struct GridDrag {
     target: Option<DropTarget>,
     since: Option<Instant>,
-    /// The chart whose new column is being previewed: the pointer has rested on the strip.
+    /// The chart whose new line is being previewed: the pointer has rested on the strip.
     previewed: Option<u64>,
 }
 
@@ -95,8 +122,8 @@ impl GridDrag {
         self.previewed
     }
 
-    /// Moves the hover to `target`. Resting on the new-column strip for [`PREVIEW_DELAY`]
-    /// previews the column; leaving it ends the preview. Returns how long until the preview
+    /// Moves the hover to `target`. Resting on the new line's strip for [`PREVIEW_DELAY`]
+    /// previews the line; leaving it ends the preview. Returns how long until the preview
     /// is due, to schedule a repaint.
     pub fn hover(
         &mut self,
@@ -107,11 +134,11 @@ impl GridDrag {
         if self.target != target {
             self.target = target;
             self.since = Some(now);
-            if target != Some(DropTarget::NewColumn) {
+            if target != Some(DropTarget::NewLine) {
                 self.previewed = None;
             }
         }
-        if target != Some(DropTarget::NewColumn) {
+        if target != Some(DropTarget::NewLine) {
             return None;
         }
         let waited = self
@@ -130,23 +157,15 @@ impl GridDrag {
     }
 }
 
-/// The 3pt accent line that marks where the chart would be inserted: along the boundary at `y`,
-/// inset 8pt from the column's sides and kept inside it.
-pub fn insert_line(ui: &Ui, column: Rect, y: f32) {
-    let y = y.clamp(column.top() + 1.5, column.bottom() - 2.5);
-    ui.painter().rect_filled(
-        Rect::from_min_max(
-            pos2(column.left() + 8.0, y - 1.5),
-            pos2(column.right() - 8.0, y + 1.5),
-        ),
-        CornerRadius::same(2),
-        kit::ACCENT,
-    );
+/// The accent line that marks where the chart would be inserted.
+pub fn insert_line(ui: &Ui, mark: Rect) {
+    ui.painter()
+        .rect_filled(mark, CornerRadius::same(2), kit::ACCENT);
 }
 
-/// The right-edge strip: a faint accent wash with a leading rule, a plus and the columns glyph.
-/// It deepens and its rule thickens while the pointer is over it.
-pub fn new_column_strip(ui: &Ui, rect: Rect, active: bool) {
+/// The new line's strip: a faint accent wash with a leading rule, a plus and the columns glyph. It
+/// deepens and its rule thickens while the pointer is over it.
+pub fn new_line_strip(ui: &Ui, rect: Rect, split: Split, active: bool) {
     let painter = ui.painter();
     painter.rect_filled(
         rect,
@@ -155,27 +174,37 @@ pub fn new_column_strip(ui: &Ui, rect: Rect, active: bool) {
     );
     let rule = if active { 3.0 } else { 1.0 };
     painter.rect_filled(
-        Rect::from_min_size(rect.min, vec2(rule, rect.height())),
+        part(rect, split, (0.0, rule)),
         0.0,
         theme::with_alpha(kit::ACCENT, 0.75),
     );
-    let centre = rect.center();
+    let (plus, glyph) = match split {
+        Split::Columns => (vec2(0.0, -16.0), vec2(0.0, 8.0)),
+        Split::Rows => (vec2(-16.0, 0.0), vec2(8.0, 0.0)),
+    };
     icons::paint(
         painter,
-        Rect::from_center_size(pos2(centre.x, centre.y - 16.0), vec2(13.0, 13.0)),
+        Rect::from_center_size(rect.center() + plus, vec2(13.0, 13.0)),
         Icon::Plus,
         kit::ACCENT,
     );
     icons::paint(
         painter,
-        Rect::from_center_size(pos2(centre.x, centre.y + 8.0), vec2(18.0, 18.0)),
-        Icon::SplitColumns,
+        Rect::from_center_size(rect.center() + glyph, vec2(18.0, 18.0)),
+        line_icon(split),
         kit::ACCENT,
     );
 }
 
-/// The new column's placeholder: a dashed accent card with "New column" in it.
-pub fn new_column_placeholder(ui: &Ui, rect: Rect) {
+fn line_icon(split: Split) -> Icon {
+    match split {
+        Split::Columns => Icon::SplitColumns,
+        Split::Rows => Icon::SplitRows,
+    }
+}
+
+/// The new line's placeholder: a dashed accent card with "New column" or "New row" in it.
+pub fn new_line_placeholder(ui: &Ui, rect: Rect, split: Split) {
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, theme::with_alpha(kit::ACCENT, 0.08));
     let stroke = Stroke::new(2.0, kit::ACCENT);
@@ -209,12 +238,15 @@ pub fn new_column_placeholder(ui: &Ui, rect: Rect) {
     icons::paint(
         painter,
         Rect::from_center_size(pos2(centre.x, centre.y - 14.0), vec2(26.0, 26.0)),
-        Icon::SplitColumns,
+        line_icon(split),
         kit::ACCENT,
     );
     let label = kit::galley(
         ui,
-        tr!("New column"),
+        match split {
+            Split::Columns => tr!("New column"),
+            Split::Rows => tr!("New row"),
+        },
         size::HEADLINE,
         SEMIBOLD,
         kit::ACCENT,
@@ -268,74 +300,86 @@ pub fn drag_label(ctx: &egui::Context, label: &str) {
 mod tests {
     use super::*;
 
-    fn zones() -> Zones {
+    /// One line of two cards, 400 long and 100 across.
+    fn zones(split: Split) -> Zones {
+        let rect = match split {
+            Split::Columns => Rect::from_min_size(Pos2::ZERO, vec2(100.0, 400.0)),
+            Split::Rows => Rect::from_min_size(Pos2::ZERO, vec2(400.0, 100.0)),
+        };
+        let card = |span| part(rect, split.inside(), span);
         Zones {
-            columns: vec![ColumnZone {
+            split,
+            lines: vec![LineZone {
                 id: 1,
-                rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 400.0)),
-                cards: vec![(10, (0.0, 200.0)), (11, (200.0, 400.0))],
+                rect,
+                cards: vec![(10, card((0.0, 200.0))), (11, card((200.0, 400.0)))],
             }],
-            new_column: Some(Rect::from_min_max(pos2(300.0, 0.0), pos2(356.0, 400.0))),
+            new_line: Some(part(rect, split, (300.0, 356.0))),
         }
     }
 
     fn before(chart: u64) -> Option<DropTarget> {
-        Some(DropTarget::Before { column: 1, chart })
+        Some(DropTarget::Before { line: 1, chart })
     }
 
     #[test]
-    fn a_cards_upper_half_inserts_above_it_and_its_lower_half_below() {
-        let zones = zones();
-        assert_eq!(zones.target_at(pos2(50.0, 50.0)), before(10));
-        assert_eq!(zones.target_at(pos2(50.0, 150.0)), before(11));
-        assert_eq!(zones.target_at(pos2(50.0, 250.0)), before(11));
-        assert_eq!(
-            zones.target_at(pos2(50.0, 350.0)),
-            Some(DropTarget::Append { column: 1 })
-        );
-        assert_eq!(zones.target_at(pos2(200.0, 50.0)), None);
+    fn a_cards_first_half_inserts_before_it_and_its_second_half_after() {
+        for split in [Split::Columns, Split::Rows] {
+            let zones = zones(split);
+            let at = |along: f32, across: f32| {
+                zones.target_at(match split {
+                    Split::Columns => pos2(across, along),
+                    Split::Rows => pos2(along, across),
+                })
+            };
+            assert_eq!(at(50.0, 50.0), before(10));
+            assert_eq!(at(150.0, 50.0), before(11));
+            assert_eq!(at(250.0, 50.0), before(11));
+            assert_eq!(at(350.0, 50.0), Some(DropTarget::Append { line: 1 }));
+            assert_eq!(at(50.0, 200.0), None);
+        }
     }
 
     #[test]
     fn the_strip_wins_over_the_grid_beneath_it() {
-        let mut zones = zones();
-        zones.columns[0].rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 400.0));
+        let mut zones = zones(Split::Columns);
+        zones.lines[0].rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 400.0));
         assert_eq!(
             zones.target_at(pos2(320.0, 100.0)),
-            Some(DropTarget::NewColumn)
+            Some(DropTarget::NewLine)
         );
-        zones.new_column = None;
+        zones.new_line = None;
         assert_eq!(zones.target_at(pos2(320.0, 50.0)), before(10));
     }
 
     #[test]
-    fn resting_on_the_strip_previews_the_new_column_and_leaving_ends_it() {
+    fn resting_on_the_strip_previews_the_new_line_and_leaving_ends_it() {
         let mut drag = GridDrag::default();
         let start = Instant::now();
         assert_eq!(
-            drag.hover(7, Some(DropTarget::NewColumn), start),
+            drag.hover(7, Some(DropTarget::NewLine), start),
             Some(PREVIEW_DELAY)
         );
         assert_eq!(drag.previewed(), None);
         let later = start + Duration::from_millis(120);
         assert_eq!(
-            drag.hover(7, Some(DropTarget::NewColumn), later),
+            drag.hover(7, Some(DropTarget::NewLine), later),
             Some(PREVIEW_DELAY - Duration::from_millis(120))
         );
         assert_eq!(
-            drag.hover(7, Some(DropTarget::NewColumn), start + PREVIEW_DELAY),
+            drag.hover(7, Some(DropTarget::NewLine), start + PREVIEW_DELAY),
             None
         );
         assert_eq!(drag.previewed(), Some(7));
         // Moving to a card ends it, and coming back starts the wait over.
         drag.hover(
             7,
-            Some(DropTarget::Append { column: 1 }),
+            Some(DropTarget::Append { line: 1 }),
             start + PREVIEW_DELAY,
         );
         assert_eq!(drag.previewed(), None);
         assert_eq!(
-            drag.hover(7, Some(DropTarget::NewColumn), start + PREVIEW_DELAY),
+            drag.hover(7, Some(DropTarget::NewLine), start + PREVIEW_DELAY),
             Some(PREVIEW_DELAY)
         );
         drag.reset();

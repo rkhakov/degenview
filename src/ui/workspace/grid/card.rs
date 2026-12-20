@@ -11,39 +11,11 @@ pub const PADDING: i8 = 7;
 /// How strongly an outline's colour shows: enough to find the card, not to compete with it.
 const OUTLINE_STRENGTH: f32 = 0.45;
 
-/// Where a card sits in the grid, to know which of its edges another card lies across.
-#[derive(Clone, Copy)]
-pub struct Slot {
-    /// Columns in the grid, a previewed new column included.
-    pub columns: usize,
-    pub column: usize,
-    /// Cards in this card's column.
-    pub rows: usize,
-    pub row: usize,
-}
-
-#[derive(Debug, Default, Eq, PartialEq)]
-struct Seams {
-    right: bool,
-    bottom: bool,
-}
-
-impl Slot {
-    /// Each card draws the seam to its right and below it, so none is drawn twice and none lies
-    /// on the grid's own edge. Every column fills the grid, so there is a card across each seam.
-    fn seams(self) -> Seams {
-        Seams {
-            right: self.column + 1 < self.columns,
-            bottom: self.row + 1 < self.rows,
-        }
-    }
-}
-
-/// Draws one card over the whole of `ui`, with `contents` inside it. `outline` marks the card out
-/// (focus, replay).
+/// Draws one card of the grid that fills `grid` over the whole of `ui`, with `contents` inside it.
+/// `outline` marks the card out (focus, replay).
 pub fn show<R>(
     ui: &mut Ui,
-    slot: Slot,
+    grid: Rect,
     outline: Option<Color32>,
     contents: impl FnOnce(&mut Ui) -> R,
 ) -> R {
@@ -51,12 +23,13 @@ pub fn show<R>(
     ui.painter().rect_filled(card, 0.0, theme::surface());
     let inner = contents(ui);
     let painter = ui.painter();
-    let seams = slot.seams();
+    // Each card draws the seam to its right and below it, so none is drawn twice and none lies on
+    // the grid's own edge.
     let seam = |from, to| painter.rect_filled(Rect::from_min_max(from, to), 0.0, theme::border());
-    if seams.right {
+    if card.right() < grid.right() - 0.5 {
         seam(pos2(card.right() - 1.0, card.top()), card.right_bottom());
     }
-    if seams.bottom {
+    if card.bottom() < grid.bottom() - 0.5 {
         seam(pos2(card.left(), card.bottom() - 1.0), card.right_bottom());
     }
     if let Some(color) = outline {
