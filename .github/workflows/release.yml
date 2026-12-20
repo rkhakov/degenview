@@ -427,10 +427,13 @@ jobs:
         run: |
           # A stable release lists everything since the previous stable one, so the changes a
           # release candidate already carried are not lost from its notes. A prerelease lists
-          # only what is new since the previous tag of any kind.
+          # only what is new since the previous release of any kind. Which one that is comes from
+          # CHANGELOG.md, not from tags: this fork has none of upstream's, and rebasing on upstream
+          # leaves its own outside main's history.
+          older=$(awk -v version="${RELEASE_TAG#v}" '/^## / { if (found) print "v" $2; if ($2 == version) found = 1 }' CHANGELOG.md)
           case "$RELEASE_TAG" in
-            *-*) prev=$(git describe --tags --abbrev=0 --match 'v*' "${RELEASE_TAG}^" 2>/dev/null || true) ;;
-            *) prev=$(git tag --merged "${RELEASE_TAG}^" --list 'v*' --sort=-v:refname | grep -v -e '-' | head -1 || true) ;;
+            *-*) prev=$(echo "$older" | head -1) ;;
+            *) prev=$(echo "$older" | grep -v -e '-' | head -1 || true) ;;
           esac
           base="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}"
           # The changes come first, as tools/changelog.sh cuts them from release-notes.json and
@@ -443,7 +446,7 @@ jobs:
             if [ -n "$notes" ]; then
               printf '%s\n' "$notes"
             fi
-            if [ -n "$prev" ]; then
+            if git rev-parse -q --verify "refs/tags/${prev}" >/dev/null; then
               echo
               echo "**Full diff:** https://github.com/${{ github.repository }}/compare/${prev}...${RELEASE_TAG}"
             fi
