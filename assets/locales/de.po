@@ -12066,6 +12066,10 @@ msgstr "Punkt auf der Spirale"
 msgid "Point {number}"
 msgstr "Punkt {number}"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr "Zeigst du auf einen Chart, markieren die anderen denselben Zeitpunkt."
+
 #: src/model/alert/unit/mod.rs
 msgid "Points"
 msgstr "Punkte"
@@ -15740,6 +15744,10 @@ msgstr "DegenView-Daten mit iCloud synchronisieren"
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
 msgstr "Jetzt synchronisieren"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
+msgstr "Fadenkreuz synchronisieren"
 
 #: src/ui/drawing/sync.rs
 msgid "Sync globally"

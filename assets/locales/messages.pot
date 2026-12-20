@@ -15340,6 +15340,10 @@ msgstr ""
 msgid "Point {number}"
 msgstr ""
 
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr ""
+
 #: src/model/alert/unit/mod.rs
 msgid "Points"
 msgstr ""
@@ -19897,6 +19901,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
 msgstr ""
 
 #: src/ui/drawing/sync.rs

@@ -1,16 +1,17 @@
 //! The grid's edges, driven by real pointer events over a drawn workspace; its presets, and the
 //! charts copied into it and removed from it.
 
-use crate::model::Tool;
+use crate::model::chart::kind::LineDash;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::drawings::filing::GroupTag;
 use crate::model::portfolio::card::{CardKind, PortfolioCard};
+use crate::model::{ChartSyncSettings, Tool};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
 use crate::workspace::test_support::{empty_workspace, rectangle};
 use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{Event, PointerButton, Pos2, pos2, vec2};
+use eframe::egui::{Color32, Event, PointerButton, Pos2, RawInput, Rect, Shape, pos2, vec2};
 
 /// A drawn grid that a screen reader can be asked about.
 fn rig(symbols: &[&str]) -> Rig {
@@ -401,4 +402,60 @@ fn a_drawing_waiting_for_its_second_click_survives_crossing_the_legend() {
     rig.release(to);
 
     assert_eq!(rig.drawings_of(0), 1);
+}
+
+/// Which charts draw the crosshair's column with the pointer at `at`, in chart order.
+fn charts_with_a_crosshair(rig: &mut Rig, at: Pos2) -> Vec<bool> {
+    let colour = [255, 128, 0, 255];
+    for chart in &mut rig.workspace.charts {
+        let canvas = &mut chart.chart.appearance_mut().canvas;
+        canvas.crosshair.color = Some(colour);
+        canvas.crosshair.dash = LineDash::Solid;
+    }
+    // A chart drawn before the pointer's has the crosshair one frame later.
+    rig.frame(vec![Event::PointerMoved(at)]);
+    rig.time += 0.016;
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+        time: Some(rig.time),
+        ..Default::default()
+    };
+    let mut output = rig.ctx.clone().run_ui(input, |ui| rig.paint(ui));
+    output.textures_delta.clear();
+    let [r, g, b, _] = colour;
+    let columns: Vec<f32> = output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::LineSegment { points, stroke }
+                if stroke.color == Color32::from_rgb(r, g, b) && points[0].x == points[1].x =>
+            {
+                Some(points[0].x)
+            }
+            _ => None,
+        })
+        .collect();
+    (0..rig.ids.len())
+        .map(|chart| {
+            let across = rig.frame_of(chart).x_range();
+            columns.iter().any(|x| across.contains(*x))
+        })
+        .collect()
+}
+
+#[test]
+fn the_crosshair_is_on_every_chart_until_it_is_unlinked() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+    let (first, second) = (rig.at(0, (0.5, 0.5)), rig.at(1, (0.5, 0.5)));
+    assert_eq!(charts_with_a_crosshair(&mut rig, first), [true, true]);
+
+    let ctx = rig.ctx.clone();
+    let unlinked = ChartSyncSettings {
+        crosshair: false,
+        ..rig.workspace.sync
+    };
+    rig.workspace.set_sync(unlinked, &ctx);
+    assert!(rig.workspace.is_dirty(), "a change to the layout");
+    assert_eq!(charts_with_a_crosshair(&mut rig, first), [true, false]);
+    assert_eq!(charts_with_a_crosshair(&mut rig, second), [false, true]);
 }

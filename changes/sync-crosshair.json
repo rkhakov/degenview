@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The crosshair no longer has to show on every chart of a tab: turn off Sync crosshair in the chart grid menu.",
+      "de": "Das Fadenkreuz muss nicht mehr auf allen Charts eines Tabs erscheinen: Schalte im Menü des Chart-Rasters „Fadenkreuz synchronisieren“ aus.",
+      "es": "La cruz ya no tiene que aparecer en todos los gráficos de una pestaña: desactiva «Sincronizar cruz» en el menú de la cuadrícula de gráficos.",
+      "ru": "Перекрестие больше не обязано появляться на всех графиках вкладки: выключите «Синхронизировать перекрестие» в меню сетки графиков.",
+      "zh": "十字光标不必再显示在标签页的所有图表上：在图表网格菜单中关闭“同步十字光标”即可。",
+      "hi": "क्रॉसहेयर का टैब के हर चार्ट पर दिखना अब ज़रूरी नहीं: चार्ट ग्रिड मेन्यू में “क्रॉसहेयर सिंक करें” बंद करें।",
+      "pl": "Krzyżyk nie musi już pojawiać się na wszystkich wykresach zakładki: wyłącz „Synchronizuj krzyżyk” w menu „Siatka wykresu”."
+    }
+  }
+]

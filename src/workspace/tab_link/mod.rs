@@ -123,6 +123,7 @@ impl ChartWorkspace {
             _ => ChartSyncSettings {
                 timeframe: false,
                 relinked: false,
+                crosshair: false,
                 horizontal_position: false,
                 horizontal_zoom: false,
                 symbol: false,

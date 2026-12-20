@@ -488,7 +488,9 @@ impl ChartWorkspace {
                             chart.source,
                             &chart.indicators,
                             // A chart drawn before the pointer's has only what the last frame said.
-                            crosshair_update.or(crosshair).as_ref(),
+                            crosshair_update.or(crosshair).as_ref().filter(|crosshair| {
+                                sync.crosshair || crosshair.owner_id == chart_id
+                            }),
                             chart_id,
                             &mut frame,
                             &mut replay_frame,

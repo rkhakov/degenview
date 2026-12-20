@@ -12921,6 +12921,10 @@ msgstr "स्पाइरल पर पॉइंट"
 msgid "Point {number}"
 msgstr "पॉइंट {number}"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr "एक चार्ट पर पॉइंटर ले जाने पर बाकी चार्ट पर भी समय का वही बिंदु दिखता है।"
+
 #: src/model/alert/unit/mod.rs
 msgid "Points"
 msgstr "पॉइंट"
@@ -16937,6 +16941,10 @@ msgstr "DegenView डेटा iCloud से सिंक करें"
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
 msgstr "अभी सिंक करें"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
+msgstr "क्रॉसहेयर सिंक करें"
 
 #: src/ui/drawing/sync.rs
 msgid "Sync globally"

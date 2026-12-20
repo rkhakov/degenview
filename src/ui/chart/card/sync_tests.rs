@@ -15,6 +15,7 @@ const T0: i64 = 1_700_000_000_000;
 const POSITION: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
+    crosshair: true,
     horizontal_position: true,
     horizontal_zoom: false,
     symbol: false,
@@ -22,6 +23,7 @@ const POSITION: ChartSyncSettings = ChartSyncSettings {
 const ZOOM: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
+    crosshair: true,
     horizontal_position: false,
     horizontal_zoom: true,
     symbol: false,
@@ -29,6 +31,7 @@ const ZOOM: ChartSyncSettings = ChartSyncSettings {
 const BOTH: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
+    crosshair: true,
     horizontal_position: true,
     horizontal_zoom: true,
     symbol: false,

@@ -1,7 +1,7 @@
 # Linked charts
 
-What the charts of a workspace share: the market, the timeframe, and how panning and zooming one
-carries over to the others. The brief this
+What the charts of a workspace share: the market, the timeframe, the crosshair, and how panning and
+zooming one carries over to the others. The brief this
 implements is the "Linked Chart Zoom and Horizontal Position" document; this file records what was
 built, what is verified, and what is not.
 
@@ -179,7 +179,10 @@ unrevealed bars cannot be shown and nothing here steps replay.
 
 ## The crosshair
 
-The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
+On by default (`ChartSyncSettings::crosshair`). Off, only the chart under the pointer draws it:
+`render_grid` hands the others none, so their legends and values stay on the last bar.
+
+The crosshair is shared by every chart of the tab, but by **time**, not by position on the plot,
 and by the bar, as TradingView's: every column stands in the **middle of a slot**, the pointer's own
 chart's too (`Slots::middle_under`: it jumps from bar to bar, through empty space as well, and a
 slot cut by the plot's edge past its middle gives way to its neighbour; only the horizontal line
@@ -231,7 +234,7 @@ TradingView's follower does the same (checked on AAPL daily Renko, Kagi and Poin
 
 `CrosshairInfo.x_fraction` stays for the chart's own column, read only by the chart that owns the
 crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column
-between two bars. No setting was added. The readout's bar pick is made from the resulting x, as it was.
+between two bars. The readout's bar pick is made from the resulting x, as it was.
 
 A script pane shares the time axis, so a pointer in one reports a column like the plot does
 (`body::report_hover`). It has no place on the price scale: `CrosshairInfo.price` is `None` there,
@@ -273,7 +276,7 @@ cards have no time axis and are ignored (the switches are not shown with fewer t
 
 ## Settings and persistence
 
-`ChartSyncSettings { symbol, timeframe, horizontal_position, horizontal_zoom }`, all but `symbol`
+`ChartSyncSettings { symbol, timeframe, crosshair, horizontal_position, horizontal_zoom }`, all but `symbol`
 **on** by default, lives in
 `PersistedWorkspace.sync`, `SavedView.sync` and `LayoutSnapshot.sync` (all `#[serde(default)]`, so
 rows saved before linking open linked and nothing is migrated; a saved choice, including
@@ -289,7 +292,7 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 ## UI
 
 The **Link charts** column of the toolbar's chart grid menu (`ui/workspace/grid/menu.rs`), beside the
-grid presets, drawn only while the layout holds two or more market charts. Four switches, each a
+grid presets, drawn only while the layout holds two or more market charts. Five switches, each a
 full-width row with its title and a "?" whose tooltip says what it does; the column is as wide as its
 longest row. Rows take the keyboard (Tab, Space or Enter) and show a focus
 ring, carry checkbox accessibility info, and use the app's theme colors. Nothing outside the menu

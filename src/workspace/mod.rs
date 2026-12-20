@@ -1218,6 +1218,7 @@ mod tests {
             sync: ChartSyncSettings {
                 timeframe: true,
                 relinked: false,
+                crosshair: true,
                 horizontal_position: true,
                 horizontal_zoom: false,
                 symbol: false,
@@ -1359,6 +1360,7 @@ mod tests {
         let both = ChartSyncSettings {
             timeframe: true,
             relinked: false,
+            crosshair: true,
             horizontal_position: true,
             horizontal_zoom: true,
             symbol: false,
@@ -1478,6 +1480,7 @@ mod tests {
             ChartSyncSettings {
                 timeframe: true,
                 relinked: false,
+                crosshair: true,
                 horizontal_position: true,
                 horizontal_zoom: false,
                 symbol: false,
