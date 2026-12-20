@@ -69,7 +69,8 @@ impl Notify {
         let _ = ALARMS.send(alarm);
     }
 
-    fn wakes_the_window_of(&self, other: &Self) -> bool {
+    /// Whether both name one window, and the same.
+    pub fn wakes_the_window_of(&self, other: &Self) -> bool {
         self.window.is_some() && self.window == other.window
     }
 }

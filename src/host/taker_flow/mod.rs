@@ -72,9 +72,9 @@ impl TakerFlowHost {
         let asset = FlowAsset::of_chart(source, symbol, traditional)?;
         let mut feeds = lock(&self.feeds);
         let now = now_ms();
-        let entry = feeds.entry_for(&asset, now, Flow::default, |flow, lease| {
+        let entry = feeds.entry_for(&asset, now, ctx.into(), Flow::default, |flow, lease| {
             let euro = Arc::clone(&self.euro);
-            TakerFlowFeed::start(&asset, Arc::clone(flow), euro, lease.clone(), ctx.into())
+            TakerFlowFeed::start(&asset, Arc::clone(flow), euro, lease.clone())
         });
         ctx.request_repaint_after(REFRESH);
         Some(snapshot(&entry.record, &mut entry.cache, now))

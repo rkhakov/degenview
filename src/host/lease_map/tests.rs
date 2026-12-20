@@ -35,6 +35,7 @@ impl Rig {
         let entry = self.map.entry_for(
             &key.to_owned(),
             now,
+            Notify::new(|| {}),
             || 0,
             |_, _| {
                 started.fetch_add(1, Ordering::AcqRel);

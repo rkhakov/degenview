@@ -9,6 +9,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::service::notify::Notify;
 use crate::service::stream::Lease;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -50,14 +51,16 @@ impl<K, R, F, C> Default for LeaseMap<K, R, F, C> {
 }
 
 impl<K: Clone + Eq + Hash, R, F: Running, C: Default> LeaseMap<K, R, F, C> {
-    /// The entry of `key`, asked for at `now_ms`. A new one, with a record of its own from
-    /// `record`, replaces one whose feed does not serve all its sockets any more; and the entries
-    /// nobody has asked about for a [`LEASE`] are let go, their sockets closing as they are
-    /// dropped. `start` makes the feed, given the record and the lease it must follow.
+    /// The entry of `key`, asked for at `now_ms` by the window `wake` wakes when the feed has news.
+    /// A new one, with a record of its own from `record`, replaces one whose feed does not serve all
+    /// its sockets any more; and the entries nobody has asked about for a [`LEASE`] are let go,
+    /// their sockets closing as they are dropped. `start` makes the feed, given the record and the
+    /// lease it must follow.
     pub fn entry_for(
         &mut self,
         key: &K,
         now_ms: i64,
+        wake: Notify,
         record: impl FnOnce() -> R,
         start: impl FnOnce(&Arc<Mutex<R>>, &Lease) -> F,
     ) -> &mut Entry<R, F, C> {
@@ -75,7 +78,7 @@ impl<K: Clone + Eq + Hash, R, F: Running, C: Default> LeaseMap<K, R, F, C> {
             let record = Arc::new(Mutex::new(record()));
             let lease = Lease::default();
             // Held before the feed starts, or its watchdog ends it at once.
-            lease.renew(LEASE);
+            lease.renew(LEASE, wake.clone());
             let feed = start(&record, &lease);
             Entry {
                 record,
@@ -85,7 +88,7 @@ impl<K: Clone + Eq + Hash, R, F: Running, C: Default> LeaseMap<K, R, F, C> {
                 asked_ms: now_ms,
             }
         });
-        entry.lease.renew(LEASE);
+        entry.lease.renew(LEASE, wake);
         entry.asked_ms = now_ms;
         entry
     }

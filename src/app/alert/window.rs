@@ -196,7 +196,8 @@ pub(super) struct AlertsWindowEnv {
 /// feed's thread, a webhook delivery ended on its own. Nothing else draws the window then, and it
 /// would stay as it was until the pointer moves over it.
 ///
-/// Lock order, as in [`show`]: the store, the window's state, then the hosts one at a time.
+/// Lock order, as in [`show`]: the store, the window's state, the alert host, then the script
+/// alerts' host.
 pub(super) fn follow(ctx: &egui::Context, env: &AlertsWindowEnv) {
     let store = lock(&env.store);
     let mut state = lock(&env.window.state);

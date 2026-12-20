@@ -23,18 +23,30 @@ const KEPT_EVERY: Duration = Duration::from_secs(1);
 
 impl ChartWorkspace {
     /// Lets the candle streams of a tab no window draws go: one in the background, or in a window
-    /// that is covered or minimized. The next frame that draws it asks for them again, and the
-    /// charts' refresh, due by then, fetches what came meanwhile; until it answers the charts say
-    /// candles may be missing, as after a broken connection.
+    /// that is covered or minimized. The next frame that draws it asks for them again and fetches
+    /// what came meanwhile; until that answers the charts say candles may be missing, as after a
+    /// broken connection.
     pub fn rest_unseen(&mut self, now: Instant) {
         if self.live_feeds.is_empty() || now.saturating_duration_since(self.drawn_at) < UNSEEN_AFTER
         {
             return;
         }
-        self.live_feeds.clear();
         let now_ms = crate::clock::now_ms();
-        for chart in &mut self.charts {
-            chart.series_gap_since_ms = Some(now_ms);
+        for ((listing, base), feed) in self.live_feeds.drain() {
+            for symbol in &feed.signature().0 {
+                let charts = Self::streamed_charts(
+                    &mut self.charts,
+                    self.shared_timeframe,
+                    listing,
+                    base,
+                    symbol.as_str(),
+                );
+                for chart in charts {
+                    chart.series_gap_since_ms = Some(now_ms);
+                    chart.stream_let_go = true;
+                }
+            }
+            self.overlay_hub.let_stream_go(listing);
         }
     }
 
@@ -1162,12 +1174,13 @@ mod tests {
         );
     }
 
-    /// A tab in the background has nobody to show a live candle to. What it misses is a gap until
-    /// the refresh of the frame that draws it again answers.
+    /// A tab in the background has nobody to show a live candle to. What it misses is a gap, and
+    /// the frame that draws it again fetches it at once: Hyperliquid's refresh, with its stream
+    /// back, would be a minute away. A chart beside it that had no stream missed nothing.
     #[test]
     fn a_tab_nobody_draws_lets_its_candle_streams_go() {
-        let listing = Listing::spot(DataSource::Binance);
-        let symbols = vec![VenueSymbol::new(DataSource::Binance, "BTCUSDT")];
+        let listing = InstrumentId::new(DataSource::Hyperliquid, "BTC").listing();
+        let symbols = vec![VenueSymbol::new(DataSource::Hyperliquid, "BTC")];
         let feed = LiveFeed::connect(
             crate::service::live::idle_stream(),
             listing,
@@ -1176,9 +1189,14 @@ mod tests {
             crate::service::notify::Notify::new(|| {}),
         );
         let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
         workspace
             .charts
-            .push(Chart::blank(1, "BTCUSDT", DataSource::Binance));
+            .push(Chart::blank(1, "BTC", DataSource::Hyperliquid));
+        workspace.charts[0].live = Some(LiveMark::new(60_000, Instant::now()));
+        workspace
+            .charts
+            .push(Chart::blank(2, "bitcoin", DataSource::CoinGecko));
         workspace
             .live_feeds
             .insert((listing, Timeframe::MINUTE_1), feed.expect("connects"));
@@ -1187,9 +1205,13 @@ mod tests {
         workspace.rest_unseen(drawn + Duration::from_secs(1));
         assert_eq!(workspace.live_feeds.len(), 1, "it was drawn a second ago");
         assert!(workspace.charts[0].series_gap_since_ms.is_none());
+        assert!(!workspace.charts[0].refresh_due(), "fetched just now");
 
         workspace.rest_unseen(drawn + UNSEEN_AFTER);
         assert!(workspace.live_feeds.is_empty());
         assert!(workspace.charts[0].series_gap_since_ms.is_some());
+        assert!(workspace.charts[0].refresh_due());
+        assert!(workspace.charts[1].series_gap_since_ms.is_none());
+        assert!(!workspace.charts[1].refresh_due());
     }
 }

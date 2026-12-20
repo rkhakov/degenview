@@ -440,6 +440,22 @@ fn a_market_is_refreshed_only_after_its_interval() {
     assert_eq!(fake.pending(), 1);
 }
 
+/// What its stream would have brought while nobody drew the tab is fetched at once.
+#[test]
+fn a_market_whose_stream_was_let_go_is_refreshed_at_once() {
+    let (mut hub, fake) = hub();
+    let now = Instant::now();
+    let list = overlays(&["ETHUSDT"]);
+    frame(&mut hub, 1, &list, now);
+    fake.run_jobs();
+    hub.poll(&Default::default(), now);
+    hub.poll(&Default::default(), now + Duration::from_secs(2));
+    assert_eq!(fake.pending(), 0);
+    hub.let_stream_go(market("ETHUSDT").listing());
+    hub.poll(&Default::default(), now + Duration::from_secs(3));
+    assert_eq!(fake.pending(), 1);
+}
+
 #[test]
 fn a_new_timeframe_discards_the_candles_and_a_late_answer_for_the_old_one() {
     let (mut hub, fake) = hub();

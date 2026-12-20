@@ -55,11 +55,10 @@ impl LiquidationHost {
     /// empty tape, if they are not) and returns what the tape holds of at least `minimum`.
     pub fn watch(&self, ctx: &egui::Context, minimum: MinSize) -> Arc<Snapshot> {
         let mut inner = lock(&self.inner);
-        inner.lease.renew(LEASE);
+        inner.lease.renew(LEASE, ctx.into());
         if inner.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
             lock(&inner.tape).clear();
-            let feed =
-                LiquidationFeed::start(Arc::clone(&inner.tape), inner.lease.clone(), ctx.into());
+            let feed = LiquidationFeed::start(Arc::clone(&inner.tape), inner.lease.clone());
             inner.feed = Some(feed);
         }
         ctx.request_repaint_after(REFRESH);

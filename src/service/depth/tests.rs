@@ -1,4 +1,5 @@
 use super::*;
+use crate::service::notify::Notify;
 use degenview_market::venue::depth::Sessions;
 use degenview_market::venue::socket::{Keepalive, Session};
 use degenview_market_core::depth::{
@@ -262,8 +263,8 @@ fn live_books_fill() {
         };
         let record = Arc::new(Mutex::new(new_record(&market)));
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(240));
-        let feed = DepthFeed::start(market, Arc::clone(&record), lease, Notify::new(|| {}));
+        lease.renew(Duration::from_secs(240), Notify::new(|| {}));
+        let feed = DepthFeed::start(market, Arc::clone(&record), lease);
         // A quiet market can go minutes without a trade.
         let deadline = std::time::Instant::now() + Duration::from_secs(180);
         let shown = loop {

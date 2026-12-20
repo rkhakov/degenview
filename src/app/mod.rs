@@ -552,6 +552,8 @@ impl eframe::App for DegenViewApp {
         let app = AppRevisions {
             broker: self.broker_host.revision(),
             paper: lock(&self.paper).revision(),
+            portfolio: lock(&self.portfolio).revision(),
+            valuations: self.portfolio_quotes.revision(),
             editor_themes: self.editor_themes.revision(),
         };
         self.tabs
