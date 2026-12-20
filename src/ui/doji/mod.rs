@@ -115,7 +115,7 @@ pub fn show(
         placement::moved(area, live, vec2(0.0, 0.0))
     });
     if host.is_running() {
-        ctx.request_repaint();
+        kit::animate(ctx);
     }
 
     egui::Area::new(Id::unique("doji-window"))
@@ -158,7 +158,7 @@ pub fn show_sidebar(
     }
     host.poll();
     if host.is_running() {
-        ui.ctx().request_repaint();
+        kit::animate(ui.ctx());
     }
     let response = egui::Panel::right("doji-sidebar")
         .default_size(host.window().sidebar_width)
@@ -197,7 +197,7 @@ pub fn show_window(
     take_up_dock(host, state);
     host.poll();
     if host.is_running() {
-        ui.ctx().request_repaint();
+        kit::animate(ui.ctx());
     }
     let full = ui.available_rect_before_wrap();
     ui.painter().rect_filled(full, 0.0, theme::background());

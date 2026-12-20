@@ -130,7 +130,8 @@ pub struct WatchlistMembership {
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
 /// other chart puts its column at the same instant and its horizontal line at the shared price,
-/// each on its own scales.
+/// each on its own scales. The owner draws the one it reports this frame
+/// ([`ChartPointer::crosshair`]), never the one the workspace kept.
 #[derive(Clone, Copy, Debug)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
@@ -198,6 +199,19 @@ pub struct ChartPointer {
     pub overlay_action: Option<indicator_action::Action>,
     /// The pointer is on the overlay card or the legend, which take it from the plot.
     pub on_overlay_card: bool,
+}
+
+impl ChartPointer {
+    /// The crosshair of the chart `owner_id`, whose report this is, while the pointer is on it.
+    pub fn crosshair(&self, owner_id: u64) -> Option<CrosshairInfo> {
+        self.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+            frozen: false,
+            owner_id,
+            x_fraction,
+            time: self.hover_time,
+            level: self.hover_level,
+        })
+    }
 }
 
 /// `label` cut to `max` characters, with an ellipsis when it was longer.

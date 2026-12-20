@@ -74,7 +74,7 @@ impl Selection {
     pub fn configure(&self, mut config: WgpuConfiguration) -> WgpuConfiguration {
         config.surface = *SURFACE
             .get()
-            .unwrap_or(&GraphicsPrefs::default().surface_config());
+            .unwrap_or(&GraphicsPrefs::default().surface_config(None));
         if let WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
             setup.instance_descriptor.backends = self.backends;
         }
@@ -188,14 +188,17 @@ pub fn start<T, E>(
     prefs: GraphicsPrefs,
     run: impl FnMut(&Selection) -> Outcome<T, E>,
 ) -> Result<T, E> {
-    let _ = SURFACE.set(prefs.surface_config());
+    let _ = SURFACE.set(prefs.surface_config(None));
     let preferred = prefs.backend.backends();
     drive(SOURCE.get_or_init(|| Source::choose(preferred)), run)
 }
 
 /// Applies `prefs` to the live wgpu surface on the next paint of every window.
 pub fn apply_surface(frame: &mut eframe::Frame, prefs: GraphicsPrefs) {
-    let wanted = prefs.surface_config();
+    let backend = frame
+        .wgpu_render_state()
+        .map(|state| state.adapter.get_info().backend);
+    let wanted = prefs.surface_config(backend);
     if frame.wgpu_surface_config() != Some(wanted) {
         frame.set_wgpu_surface_config(wanted);
     }
@@ -528,7 +531,7 @@ mod tests {
 
     #[test]
     fn the_selection_limits_the_instance_and_applies_the_surface_prefs() {
-        let _ = SURFACE.set(GraphicsPrefs::default().surface_config());
+        let _ = SURFACE.set(GraphicsPrefs::default().surface_config(None));
         let selection = Selection::from_env(Backends::DX12);
         let base = eframe::NativeOptions::default().wgpu_options;
         let configured = selection.configure(base);
@@ -540,7 +543,7 @@ mod tests {
         }
         assert_eq!(
             configured.surface,
-            GraphicsPrefs::default().surface_config()
+            GraphicsPrefs::default().surface_config(None)
         );
     }
 }

@@ -108,3 +108,11 @@ pub use ticker_icon::{
     cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
     round_image, source_badge, ticker_icon,
 };
+
+/// Asks for the next frame of an animation that runs for as long as it is shown. `request_repaint`
+/// asks for it at once and leaves the pace to the display, which on Windows nothing waits for
+/// (`graphics::prefs::FrameQueue::One`): the GPU would draw hundreds a second. This is still short
+/// enough for every refresh of a 120 Hz display.
+pub fn animate(ctx: &eframe::egui::Context) {
+    ctx.request_repaint_after(std::time::Duration::from_millis(8));
+}

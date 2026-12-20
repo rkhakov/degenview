@@ -24009,8 +24009,8 @@ msgid "Smoother"
 msgstr "Más fluido"
 
 #: src/graphics/prefs.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "El ratón responde al instante."
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "El ratón responde al instante, pero puede consumir más energía mientras se mueve."
 
 #: src/graphics/prefs.rs
 msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
@@ -24025,8 +24025,8 @@ msgid "VSync"
 msgstr "VSync"
 
 #: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "Activado sincroniza el dibujo con la frecuencia de la pantalla. Desactivado puede sentirse más ágil en algunos ordenadores, pero puede producir desgarros y consumir más energía mientras algo se anima."
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "Activado evita los desgarros en la imagen. Desactivado puede sentirse más ágil en algunos ordenadores, pero puede producir desgarros y consumir más energía mientras algo se anima."
 
 #: src/ui/settings/graphics.rs
 msgid "Feel"

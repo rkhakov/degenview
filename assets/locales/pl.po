@@ -9923,8 +9923,8 @@ msgid "Keeps images for {duration}"
 msgstr "Zachowuje obrazy przez {duration}"
 
 #: src/ui/settings/graphics.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "Zapewnia natychmiastową reakcję myszy"
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "Mysz reaguje natychmiast, ale podczas jej ruchu zużycie energii może być większe."
 
 #: src/model/chart/template/mod.rs
 msgid "Keeps this chart's type and how its bars are built."
@@ -13159,13 +13159,8 @@ msgid "On hold"
 msgstr "Wstrzymane"
 
 #: src/ui/settings/graphics.rs
-msgid ""
-"On locks drawing to the screen refresh. Off can feel snappier on some "
-"computers, but it may tear and use more power while something animates."
-msgstr ""
-"Włączone: rysowanie jest zsynchronizowane z odświeżaniem ekranu. Wyłączone: "
-"na niektórych komputerach odpowiedź jest lepsza, ale może wystąpić "
-"rozrywanie obrazu i większe zużycie energii podczas animacji."
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "Włączone: obraz się nie rozrywa. Wyłączone: na niektórych komputerach odpowiedź jest lepsza, ale może wystąpić rozrywanie obrazu i większe zużycie energii podczas animacji."
 
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"

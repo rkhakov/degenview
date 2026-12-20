@@ -8882,8 +8882,8 @@ msgid "Keeps images for {duration}"
 msgstr "इमेज {duration} तक रखता है"
 
 #: src/ui/settings/graphics.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "माउस तुरंत प्रतिक्रिया देता हुआ लगता है।"
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "माउस तुरंत प्रतिक्रिया देता हुआ लगता है, पर उसे हिलाते समय ज़्यादा बिजली लग सकती है।"
 
 #: src/model/chart/template/mod.rs
 msgid "Keeps this chart's type and how its bars are built."
@@ -11839,8 +11839,8 @@ msgid "On hold"
 msgstr "होल्ड पर"
 
 #: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "चालू होने पर ड्रॉ करना स्क्रीन रिफ़्रेश से बँधा रहता है। बंद होने पर कुछ कंप्यूटर ज़्यादा फुर्तीले लग सकते हैं, पर ऐनिमेशन के दौरान स्क्रीन टियरिंग हो सकती है और ज़्यादा बिजली लग सकती है।"
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "चालू होने पर स्क्रीन टियरिंग नहीं होती। बंद होने पर कुछ कंप्यूटर ज़्यादा फुर्तीले लग सकते हैं, पर ऐनिमेशन के दौरान स्क्रीन टियरिंग हो सकती है और ज़्यादा बिजली लग सकती है।"
 
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"

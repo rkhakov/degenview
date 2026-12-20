@@ -23793,8 +23793,8 @@ msgid "Smoother"
 msgstr "更流畅"
 
 #: src/graphics/prefs.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "鼠标响应更即时。"
+msgid "Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "鼠标响应更即时，但移动鼠标时可能更耗电。"
 
 #: src/graphics/prefs.rs
 msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
@@ -23809,8 +23809,8 @@ msgid "VSync"
 msgstr "垂直同步"
 
 #: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "开启时绘制与屏幕刷新同步。关闭后在某些电脑上响应更灵敏，但可能出现画面撕裂，并且在有动画时更耗电。"
+msgid "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "开启时画面不会撕裂。关闭后在某些电脑上响应更灵敏，但可能出现画面撕裂，并且在有动画时更耗电。"
 
 #: src/ui/settings/graphics.rs
 msgid "Feel"

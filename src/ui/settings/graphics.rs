@@ -77,7 +77,7 @@ fn body_with(
             Icon::GaugeHigh,
             tr!("VSync"),
             Some(tr!(
-                "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+                "On keeps the picture free of tearing. Off can feel snappier on some computers, but it may tear and use more power while something animates."
             )),
             |ui| {
                 if card::switch(ui, &mut vsync) {
@@ -219,7 +219,9 @@ fn queue_title(queue: FrameQueue) -> &'static str {
 
 fn queue_hint(queue: FrameQueue) -> &'static str {
     match queue {
-        FrameQueue::One => tr!("Keeps the mouse feeling immediate."),
+        FrameQueue::One => {
+            tr!("Keeps the mouse feeling immediate, but may use more power while it moves.")
+        }
         FrameQueue::Two => {
             tr!("Can look smoother when the GPU is busy, but the mouse may feel heavier.")
         }
@@ -496,7 +498,11 @@ mod tests {
         let mut state = GraphicsState {
             ..GraphicsState::default()
         };
-        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let smoother = GraphicsPrefs {
+            frame_queue: FrameQueue::Two,
+            ..GraphicsPrefs::default()
+        };
+        let given = input(smoother, BackendChoice::Automatic);
         let mut actions = Vec::new();
         let output = settle(&mut screen, &mut state, &given, &mut actions);
         click(
@@ -508,7 +514,7 @@ mod tests {
         );
         let snappy = GraphicsPrefs {
             frame_queue: FrameQueue::One,
-            ..GraphicsPrefs::default()
+            ..smoother
         };
         assert_eq!(actions, [GraphicsAction::Save(snappy)]);
     }

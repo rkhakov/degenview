@@ -23,8 +23,8 @@ impl ChartCard {
     }
 
     /// The Dot cursor: a small mark under the pointer where the system pointer was hidden. It
-    /// reads the live pointer, so it never lags the hand the way the crosshair's shared column
-    /// (one frame behind) can, and only the chart the pointer is over paints it. `areas` are the
+    /// stands on the pointer itself, not on the crosshair's column in the middle of a slot, and
+    /// only the chart the pointer is over paints it. `areas` are the
     /// parts of the chart that have the dot for a pointer: the price plot and the script panes.
     pub(super) fn paint_dot(
         &self,

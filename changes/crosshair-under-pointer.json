@@ -1,0 +1,28 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "The crosshair follows the mouse more closely, and its lines no longer jump away from the pointer while you zoom.",
+      "de": "Das Fadenkreuz folgt der Maus unmittelbarer, und seine Linien springen beim Zoomen nicht mehr vom Zeiger weg.",
+      "es": "La cruz sigue al ratón más de cerca y sus líneas ya no se alejan del puntero al hacer zoom.",
+      "ru": "Перекрестие быстрее следует за мышью, а его линии больше не отскакивают от курсора при изменении масштаба.",
+      "zh": "十字光标更紧密地跟随鼠标，缩放时线条不再从指针处跳开。",
+      "hi": "क्रॉसहेयर अब माउस के ज़्यादा करीब चलता है, और ज़ूम करते समय उसकी रेखाएँ पॉइंटर से दूर नहीं उछलतीं।",
+      "pl": "Linie kursora na wykresie szybciej podążają za myszą i nie odskakują już od wskaźnika podczas powiększania."
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "On Windows, the crosshair and everything else you move with the mouse keep up with it much better. To save power instead, choose Smoother in Settings ▸ Graphics.",
+      "de": "Unter Windows bleiben das Fadenkreuz und alles, was Sie mit der Maus bewegen, viel näher an ihr. Wer lieber Strom spart, wählt unter Einstellungen ▸ Grafik „Flüssiger“.",
+      "es": "En Windows, la cruz y todo lo que mueves con el ratón lo siguen mucho mejor. Si prefieres ahorrar energía, elige Más fluido en Ajustes ▸ Gráficos.",
+      "ru": "В Windows перекрестие и всё, что вы двигаете мышью, гораздо меньше отстаёт от неё. Чтобы экономить энергию, выберите «Плавнее» в Настройки ▸ Графика.",
+      "zh": "在 Windows 上，十字光标以及用鼠标移动的一切都能更好地跟上鼠标。如需省电，请在“设置 ▸ 图形”中选择“更流畅”。",
+      "hi": "Windows पर क्रॉसहेयर और माउस से हिलाई जाने वाली हर चीज़ अब माउस के साथ कहीं बेहतर चलती है। बिजली बचाने के लिए सेटिंग ▸ ग्राफ़िक्स में “ज़्यादा स्मूद” चुनें।",
+      "pl": "W systemie Windows linie kursora i wszystko, co przesuwasz myszą, znacznie lepiej za nią nadążają. Aby oszczędzać energię, wybierz „Płynniejszy” w Ustawienia ▸ Grafika."
+    }
+  }
+]

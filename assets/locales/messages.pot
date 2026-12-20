@@ -10659,7 +10659,8 @@ msgid "Keeps images for {duration}"
 msgstr ""
 
 #: src/ui/settings/graphics.rs
-msgid "Keeps the mouse feeling immediate."
+msgid ""
+"Keeps the mouse feeling immediate, but may use more power while it moves."
 msgstr ""
 
 #: src/model/chart/template/mod.rs
@@ -14046,8 +14047,8 @@ msgstr ""
 
 #: src/ui/settings/graphics.rs
 msgid ""
-"On locks drawing to the screen refresh. Off can feel snappier on some "
-"computers, but it may tear and use more power while something animates."
+"On keeps the picture free of tearing. Off can feel snappier on some computers,"
+" but it may tear and use more power while something animates."
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
