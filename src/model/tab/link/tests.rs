@@ -102,6 +102,7 @@ fn time_and_date_range_are_position_and_zoom_and_either_one_enables_the_view() {
         ChartSyncSettings {
             timeframe: false,
             relinked: false,
+            crosshair: false,
             horizontal_position: true,
             horizontal_zoom: false,
             symbol: false,
@@ -112,6 +113,7 @@ fn time_and_date_range_are_position_and_zoom_and_either_one_enables_the_view() {
         ChartSyncSettings {
             timeframe: false,
             relinked: false,
+            crosshair: false,
             horizontal_position: false,
             horizontal_zoom: true,
             symbol: false,
