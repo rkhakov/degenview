@@ -96,6 +96,8 @@ impl<K: std::hash::Hash + Eq, V: Clone> ChangeCachedMap<K, V> {
 /// Every cached frame read the store keeps.
 #[derive(Default)]
 pub(crate) struct FrameCaches {
+    /// The calendar panel's filters.
+    pub(super) calendar_filters: ChangeCached<degenview_calendar::week::Filters>,
     /// The saved-layout index the workspace toolbar shows (`Store::layout_index`).
     pub(super) layout_index: ChangeCached<super::chart::saved_view::LayoutIndex>,
     /// The Settings and Alerts windows list the script alerts every frame.
@@ -373,10 +375,10 @@ mod tests {
 
     #[test]
     fn the_default_chart_template_is_reused_until_it_changes() {
-        use crate::model::chart::template::{BUILT_INS, STARTER_ID};
+        use crate::model::chart::template::{BUILT_INS, DEFAULT_PRESET};
         let store = Store::open_in_memory().expect("open");
         let starter = store.default_chart_template_cached();
-        assert_eq!(starter.id, Some(STARTER_ID));
+        assert_eq!(starter.id, Some(DEFAULT_PRESET));
         assert!(Arc::ptr_eq(
             &starter,
             &store.default_chart_template_cached()

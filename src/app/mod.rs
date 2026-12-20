@@ -90,6 +90,8 @@ enum AppAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page.
     OpenTiingoSettings,
+    /// Open Settings on the Bitpanda page.
+    OpenBitpandaSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -165,6 +167,8 @@ pub struct DegenViewApp {
     financials: financials::FinancialsWindow,
     /// Corporate events for every window's stock charts; absent without a cache folder.
     fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
+    /// Economic releases for every window's charts.
+    calendar: crate::host::calendar::CalendarHost,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -477,6 +481,7 @@ impl DegenViewApp {
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             screener: crate::host::screener::ScreenerHost::default(),
             fundamentals,
+            calendar: Default::default(),
             financials: Default::default(),
             taker_flow: crate::host::taker_flow::TakerFlowHost::new(
                 crate::service::taker_flow::euro_rate(fx_rates),

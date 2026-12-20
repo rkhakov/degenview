@@ -1,18 +1,18 @@
 //! Which chart template new charts start from. It is one `setting` holding the template's id (a
 //! preset's or a saved one's), so renaming or updating the template changes what new charts get.
-//! No setting means the starter preset ([`STARTER_ID`]); the app's own look is chosen explicitly,
-//! as [`APP_LOOK`], so un-starring a template is remembered rather than read as no choice.
+//! No setting means the factory choice, the Graphite preset ([`DEFAULT_PRESET`]); [`NO_TEMPLATE`]
+//! stored there is the user's choice of the app's own look.
 
 use crate::model::ChartAppearance;
-use crate::model::chart::template::{STARTER_ID, TemplateId, built_in};
+use crate::model::chart::template::{DEFAULT_PRESET, TemplateId, built_in};
 use crate::store::Store;
 
 /// Where the choice is kept (`sync::record::policy` lists it as a portable setting).
 pub const KEY: &str = "chart.defaultTemplate";
 
-/// The stored choice of no template: new charts take the app's own look. No template has this id,
-/// so a build that predates it finds no such template and also falls back to the app's look.
-const APP_LOOK: TemplateId = 0;
+/// Stored for "the app's own look": no template has this id (presets start at 1, saved templates
+/// at 1000), and having the setting at all tells it apart from never having chosen.
+const NO_TEMPLATE: TemplateId = 0;
 
 /// The template new charts start from, as far as it can be resolved.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -22,14 +22,13 @@ pub struct DefaultTemplate {
     pub id: Option<TemplateId>,
     /// Its look; `None` with no choice or when the choice no longer exists.
     pub look: Option<ChartAppearance>,
-    /// Nothing was chosen and this is the starter preset. It is a dark look, so a chart started
+    /// Nothing was chosen and this is the factory preset, Graphite. It is a dark look, so a chart started
     /// under the light app theme keeps the app's own instead (`ChartWorkspace::new_chart`).
     pub starter: bool,
 }
 
 impl DefaultTemplate {
-    /// The look a new chart takes under the app theme (`light` or not). The starter preset is a
-    /// dark look and the header over the plot is written in the theme's ink, so under the light
+    /// The look a new chart takes under the app theme (`light` or not). Graphite is a dark look and the header over the plot is written in the theme's ink, so under the light
     /// theme a chart without a chosen template keeps the app's own look.
     pub fn look_for(&self, light: bool) -> Option<&ChartAppearance> {
         self.look.as_ref().filter(|_| !(self.starter && light))
@@ -37,12 +36,13 @@ impl DefaultTemplate {
 }
 
 impl Store {
-    /// The default template, resolved. A table this version cannot read counts as having none
-    /// rather than failing a chart.
+    /// The default template, resolved: the user's choice, Graphite while they have made none, or
+    /// nothing when they chose the app's own look. A table this version cannot read counts as
+    /// having none rather than failing a chart.
     pub fn default_chart_template(&self) -> DefaultTemplate {
         let stored = self.setting::<TemplateId>(KEY);
-        let id = stored.unwrap_or(STARTER_ID);
-        if id == APP_LOOK {
+        let id = stored.unwrap_or(DEFAULT_PRESET);
+        if id == NO_TEMPLATE {
             return DefaultTemplate::default();
         }
         let look = match built_in(id) {
@@ -62,11 +62,11 @@ impl Store {
 
     /// Makes `id` the template new charts start from, or with `None` the app's own look.
     pub fn set_default_chart_template(&self, id: Option<TemplateId>) -> rusqlite::Result<()> {
-        self.set_setting(KEY, &id.unwrap_or(APP_LOOK))
+        self.set_setting(KEY, &id.unwrap_or(NO_TEMPLATE))
     }
 
-    /// Drops the choice, so new charts start from the starter preset again.
-    pub fn forget_default_chart_template(&self) -> rusqlite::Result<()> {
+    /// Forgets the choice, so new charts start from Graphite again.
+    pub fn reset_default_chart_template(&self) -> rusqlite::Result<()> {
         self.remove_setting(KEY)
     }
 }
@@ -93,11 +93,11 @@ mod tests {
     #[test]
     fn with_no_choice_a_new_chart_gets_the_starter_preset() {
         let store = Store::open_in_memory().expect("open");
-        let starter = built_in(STARTER_ID).expect("a preset");
+        let starter = built_in(DEFAULT_PRESET).expect("a preset");
         assert_eq!(
             store.default_chart_template(),
             DefaultTemplate {
-                id: Some(STARTER_ID),
+                id: Some(DEFAULT_PRESET),
                 look: Some(starter.appearance()),
                 starter: true,
             }
@@ -111,7 +111,7 @@ mod tests {
         assert!(starter.look_for(false).is_some());
         assert_eq!(starter.look_for(true), None);
         store
-            .set_default_chart_template(Some(STARTER_ID))
+            .set_default_chart_template(Some(DEFAULT_PRESET))
             .expect("starred");
         assert!(store.default_chart_template().look_for(true).is_some());
     }
@@ -120,10 +120,10 @@ mod tests {
     fn forgetting_the_choice_brings_the_starter_preset_back() {
         let store = Store::open_in_memory().expect("open");
         store.set_default_chart_template(None).expect("app look");
-        store.forget_default_chart_template().expect("forgotten");
-        assert_eq!(store.default_chart_template().id, Some(STARTER_ID));
+        store.reset_default_chart_template().expect("forgotten");
+        assert_eq!(store.default_chart_template().id, Some(DEFAULT_PRESET));
         store
-            .set_default_chart_template(Some(STARTER_ID))
+            .set_default_chart_template(Some(DEFAULT_PRESET))
             .expect("starred");
         assert!(
             !store.default_chart_template().starter,
@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(store.default_chart_template(), DefaultTemplate::default());
         assert_eq!(
             store.setting::<TemplateId>(KEY),
-            Some(APP_LOOK),
+            Some(NO_TEMPLATE),
             "stored, so it is not read as no choice"
         );
     }

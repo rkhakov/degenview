@@ -480,17 +480,23 @@ market, not the look.
 - **Manage**: apply, duplicate (`<name> copy`, numbered), rename (with description), update from
   this chart (asks first, never silent), delete (asks first), created/updated time.
 - **New charts** start from one template, chosen with the star on its row in Manage (a preset
-  can be chosen; the star again goes back to the app's own look). The choice is the setting
-  `chart.defaultTemplate`, an id, so updating or renaming the template changes what new charts get,
-  and deleting it clears the choice. With no setting new charts start from the Graphite preset
-  (`STARTER_ID`), under the light app theme from the app's own look, since the header over the plot is written in the theme's ink (`DefaultTemplate::look_for`; a starred Graphite applies under either theme); the app's own look is stored as the id `0`, which no template has, so un-starring
-  is remembered and an older build reading it falls back to the app's look too. It applies where a chart is added (Add Chart, ⌘K, a
-  watchlist row, MCP `add_chart`, a new tab), through `ChartWorkspace::new_chart`, with the same
-  rule as Apply to all: a market that cannot draw the template's chart type, or is drawn as a
-  line, takes its colors and canvas only (`scope_for_new_chart`). Charts that already exist, saved
-  layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
-  the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
-  charts from the app's look until it arrives.
+  can be chosen). Until a choice is made it is the Graphite preset (`DEFAULT_PRESET`), so a new
+  chart's background, grid, scales and session tints are Graphite's; under the light app theme a
+  chart with no choice made keeps the app's own look instead, since the header over the plot is
+  written in the theme's ink (`DefaultTemplate::look_for`; a starred Graphite applies under either
+  theme). The star on that row again goes back to the app's own look, which is then remembered as
+  the choice (the setting holds `0`, which no template has; no setting is the factory Graphite).
+  The choice is the setting `chart.defaultTemplate`, an id, so updating or renaming the template
+  changes what new charts get, and deleting it puts the factory choice back. It applies where a
+  chart is added (Add Chart, ⌘K, a watchlist row, MCP `add_chart`, a new tab), through
+  `ChartWorkspace::new_chart`, with the same rule as Apply to all: a market that cannot draw the
+  template's chart type, or is drawn as a line, takes its colors and canvas only
+  (`scope_for_new_chart`). Charts that already exist, saved layouts and duplicated charts keep their
+  own look, and *Reset chart appearance* still returns to the app's own defaults. A Mac that has
+  the choice but not yet the template (iCloud) starts charts from the app's look until it arrives.
+  The Pine Studio preview chart follows the same rule (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice, the template or the
+  app theme changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it

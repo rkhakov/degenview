@@ -103,6 +103,7 @@ pub(super) fn show_tab(
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_screener(&env.screener);
             workspace.set_fundamentals(env.fundamentals.as_ref());
+            workspace.set_calendar(&env.calendar);
             workspace.set_link_host(env.tabs.links());
             let actions = workspace.ui(ui, &env.paper_host);
             if workspace.has_link_signals() {
@@ -133,6 +134,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                    WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -184,6 +186,7 @@ pub(super) fn show_tab(
                     PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
+                    PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,

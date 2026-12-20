@@ -167,10 +167,11 @@ fn script_editor_window(
 /// One frame of the script alert editor's window.
 fn show_script_editor_window(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
     let mut window = lock(&env.window.state);
+    // Drawn even on the frame the window is closed in: an empty one would show the bare window
+    // for a moment before it goes.
+    show_script_editor(ui, &mut window, env);
     if ui.input(|input| input.viewport().close_requested()) {
         window.script_editor = None;
-    } else {
-        show_script_editor(ui, &mut window, env);
     }
     if window.script_editor.is_none() {
         // The app stops asking for this window on its next frame.
@@ -183,15 +184,6 @@ fn show_script_editor_window(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
 /// Only the UI thread takes the window state. Release the store before invoking an editor, which
 /// can read the store while it draws the symbol picker.
 fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
-    if ui.input(|input| input.viewport().close_requested()) {
-        env.window.open.store(false, Ordering::Release);
-        if let Ok(store) = env.store.lock()
-            && let Ok(mut host) = env.alert_host.lock()
-        {
-            host.set_alerts_window_active(false, &store, now_ms());
-        }
-        return;
-    }
     let store = lock(&env.store);
     if let Ok(mut host) = env.alert_host.lock() {
         let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
@@ -419,6 +411,16 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
         env.quote_coordinator
             .release(editor::ALERTS_WINDOW_QUOTE_OWNER);
     }
+    // Last, so the frame the window is closed in is still drawn: an empty one would show the
+    // bare window for a moment before it goes.
+    if ui.input(|input| input.viewport().close_requested()) {
+        env.window.open.store(false, Ordering::Release);
+        if let Ok(store) = env.store.lock()
+            && let Ok(mut host) = env.alert_host.lock()
+        {
+            host.set_alerts_window_active(false, &store, now_ms());
+        }
+    }
 }
 
 fn apply_script_action(
@@ -575,6 +577,7 @@ fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Opti
         Some(DataSource::Alpaca) => host.open_alpaca(),
         Some(DataSource::Oanda) => host.open_oanda(),
         Some(DataSource::Tiingo) => host.open_tiingo(),
+        Some(DataSource::Bitpanda) => host.open_bitpanda(),
         Some(_) => host.set_open(true),
     }
 }
