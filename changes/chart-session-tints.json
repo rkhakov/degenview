@@ -9,7 +9,8 @@
       "ru": "Подсветку премаркета, постмаркета и ночной сессии на графиках акций можно перекрасить или выключить в Свойствах графика ▸ Холст, и шаблоны графиков её сохраняют.",
       "zh": "股票图表上盘前、盘后和夜盘的底色现在可以在 图表设置 ▸ 画布 中更改颜色或关闭，图表模板也会保存它们。",
       "hi": "स्टॉक चार्ट पर प्री-मार्केट, पोस्ट-मार्केट और ओवरनाइट के रंग अब चार्ट सेटिंग ▸ कैनवस में बदले या बंद किए जा सकते हैं, और चार्ट टेम्पलेट उन्हें सहेजते हैं।",
-      "pl": "Zabarwienie sesji przedrynkowej, posesyjnej i nocnej na wykresach akcji można teraz zmienić lub wyłączyć w Ustawieniach wykresu ▸ Płótno, a szablony wykresów je zapamiętują."
+      "pl": "Zabarwienie sesji przedrynkowej, posesyjnej i nocnej na wykresach akcji można teraz zmienić lub wyłączyć w Ustawieniach wykresu ▸ Płótno, a szablony wykresów je zapamiętują.",
+      "zh-Hant": "股票圖表上盤前、盤後和夜盤的底色，現在可以在「圖表設定 ▸ 畫布」中更改顏色或關閉，圖表範本也會保留這些設定。"
     }
   },
   {
@@ -22,7 +23,8 @@
       "ru": "В тёмной теме новые графики начинаются с Graphite — нового тёмного шаблона графика, если вы не отметили звёздочкой другой. Чтобы вернуть собственный вид приложения, снимите звёздочку в окне управления шаблонами.",
       "zh": "在深色主题下，除非你已为其他模板加星标，新图表将使用新的深色图表模板 Graphite。若要恢复应用自身的外观，请在“管理模板”中取消星标。",
       "hi": "जब तक आपने किसी दूसरे टेम्पलेट को स्टार नहीं किया है, डार्क थीम में नए चार्ट एक नए डार्क चार्ट टेम्पलेट, Graphite, से शुरू होते हैं। ऐप का अपना रूप वापस पाने के लिए टेम्पलेट प्रबंधित करें में स्टार हटाएँ।",
-      "pl": "W ciemnym motywie nowe wykresy zaczynają się od Graphite, nowego ciemnego szablonu wykresu, chyba że oznaczyłeś gwiazdką inny. Aby wrócić do wyglądu samej aplikacji, usuń gwiazdkę w oknie zarządzania szablonami."
+      "pl": "W ciemnym motywie nowe wykresy zaczynają się od Graphite, nowego ciemnego szablonu wykresu, chyba że oznaczyłeś gwiazdką inny. Aby wrócić do wyglądu samej aplikacji, usuń gwiazdkę w oknie zarządzania szablonami.",
+      "zh-Hant": "在深色主題下，除非你已為其他範本加上星號，新圖表會使用新的深色圖表範本 Graphite。若要恢復應用程式原本的外觀，請在「管理範本」中取消星號。"
     }
   }
 ]

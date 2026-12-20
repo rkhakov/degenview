@@ -2855,10 +2855,6 @@ msgstr "買進 BTC"
 msgid "Buy an asset, or import a ledger."
 msgstr "買進一項資產，或匯入帳本。"
 
-#: src/ui/settings/about.rs
-msgid "Buy me a coffee. It keeps development going"
-msgstr "請我喝杯咖啡，支持持續開發"
-
 #: src/ui/trade/order_sheet/form.rs
 msgid "Buy {asset}"
 msgstr "買進 {asset}"
@@ -4674,10 +4670,6 @@ msgstr "複製權杖"
 msgid "Copy with time"
 msgstr "複製並附上時間"
 
-#: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."
-msgstr "版權所有 © 2026 Nico Oelgart。依 GPL-3.0-only 授權。"
-
 #: src/ui/portfolio/empty.rs src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Cost Basis"
@@ -5613,10 +5605,6 @@ msgstr "DegenView 標記"
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView 永遠看不到你的 Alpaca 密碼。"
-
-#: src/native_bridge.rs
-msgid "DegenView on GitHub"
-msgstr "GitHub 上的 DegenView"
 
 #: src/ui/setup/words.rs
 msgid "DegenView reads TradingView’s data only when you choose to import."
@@ -8338,10 +8326,6 @@ msgstr "受限：最大權限不允許此項"
 msgid "Held to the remote ceiling, and every change waits for your approval."
 msgstr "受遠端權限上限限制，每項變更都需等待你核准。"
 
-#: src/native_bridge.rs
-msgid "Help supporting this project"
-msgstr "支持本專案"
-
 #: src/ui/kit/color_picker/mod.rs
 msgid "Hex color"
 msgstr "十六進位顏色"
@@ -9379,10 +9363,6 @@ msgstr "永久保留圖片"
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Keeps images for {duration}"
 msgstr "圖片保留 {duration}"
-
-#: src/ui/settings/graphics.rs
-msgid "Keeps the mouse feeling immediate."
-msgstr "滑鼠反應更即時。"
 
 #: src/model/chart/template/mod.rs
 msgid "Keeps this chart's type and how its bars are built."
@@ -12439,10 +12419,6 @@ msgstr "已在圖表上"
 #: src/trading/broker/backend.rs src/ui/broker/panel.rs
 msgid "On hold"
 msgstr "凍結"
-
-#: src/ui/settings/graphics.rs
-msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-msgstr "開啟時繪製與螢幕更新同步。關閉後在某些電腦上反應更靈敏，但可能出現畫面撕裂，並且在有動畫時更耗電。"
 
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"
@@ -17019,10 +16995,6 @@ msgstr "來源"
 msgid "Source code"
 msgstr "原始碼"
 
-#: src/ui/settings/about.rs
-msgid "Source code, issues and releases"
-msgstr "原始碼、問題和發行版本"
-
 #: src/ui/portfolio/transactions.rs
 msgid "Source: {source}"
 msgstr "來源：{source}"
@@ -17612,14 +17584,6 @@ msgstr "超級週期"
 #: src/ui/chart/card/table.rs
 msgid "Supertrend flip"
 msgstr "超級趨勢翻轉"
-
-#: src/ui/settings/about.rs
-msgid "Support DegenView"
-msgstr "支持 DegenView"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "Support this project by buying me a coffee"
-msgstr "請我喝杯咖啡，支持這個專案"
 
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "Swiss Franc"
@@ -21018,10 +20982,6 @@ msgstr "View 允許 DegenView 讀取餘額和委託單。Trade 允許它下單�
 #: src/ui/settings/brokers.rs
 msgid "View only"
 msgstr "僅限檢視"
-
-#: src/ui/window/tab_bar/mod.rs
-msgid "View project on GitHub"
-msgstr "在 GitHub 上檢視專案"
 
 #: src/ui/portfolio/sheets.rs
 msgid "Viewing"
@@ -26895,3 +26855,129 @@ msgstr "在網頁瀏覽器中登入 Bitpanda，在帳號設定中開啟 API 金�
 
 msgid "Switch to the Fusion tab. A key made for the Bitpanda Public API does not work here."
 msgstr "切換到 Fusion 分頁。Bitpanda Public API 的金鑰在這裡無法使用。"
+
+#: src/ui/chart/scale_menu.rs
+msgid "Autoscale"
+msgstr "自動縮放"
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
+msgstr "關閉篩選器"
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Colours moves of at least this many percent either way; smaller ones stay "
+"grey. Write 0 to colour every move."
+msgstr "任一方向漲跌幅達到此百分比的會著色，較小的維持灰色。輸入 0 則為所有漲跌著色。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr "盤前盤後背景"
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
+msgstr "跌幅優先"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Screener"
+msgstr "隱藏篩選器"
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
+"0 for all."
+msgstr "隱藏 24 小時成交金額（美元）低於此值的市場。可輸入 50M、1.5B，輸入 0 則顯示全部。"
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less since UTC midnight, in dollars. Write 50M, "
+"1.5B, or 0 for all."
+msgstr "隱藏自 UTC 午夜以來成交金額（美元）低於此值的市場。可輸入 50M、1.5B，輸入 0 則顯示全部。"
+
+#: src/ui/settings/graphics.rs
+msgid ""
+"Keeps the mouse feeling immediate, but may use more power while it moves."
+msgstr "滑鼠反應更即時，但移動滑鼠時可能更耗電。"
+
+#: src/ui/screener/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr "調低最低成交金額即可查看更多。"
+
+#: src/ui/screener/mod.rs
+msgid "Markets unavailable"
+msgstr "市場無法使用"
+
+#: src/ui/screener/mod.rs
+msgid "Min. volume"
+msgstr "最低成交金額"
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr "波動最小"
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
+msgstr "波動最大"
+
+#: src/ui/screener/mod.rs
+msgid "No markets above this volume"
+msgstr "沒有成交金額高於此值的市場"
+
+#: src/ui/settings/graphics.rs
+msgid ""
+"On keeps the picture free of tearing. Off can feel snappier on some computers,"
+" but it may tear and use more power while something animates."
+msgstr "開啟時畫面不會撕裂。關閉後在某些電腦上反應更靈敏，但可能出現畫面撕裂，且有動畫時更耗電。"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr "將指標移到一個圖表上時，其他圖表會標出同一時間點。"
+
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr "漲幅優先"
+
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr "篩選器"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Screener"
+msgstr "顯示篩選器"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
+msgstr "同步十字游標"
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr "當圖表顯示盤前盤後時，為股票一般交易時段以外的 K 線著色。"
+
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr "UTC 日"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener column, number of trades"
+msgid "Trades"
+msgstr "成交筆數"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener columns"
+msgid "Columns"
+msgstr "欄"
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
+msgstr "醒目提示門檻"
+
+#: src/ui/settings/about.rs
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr "版權所有 © 2026 Nico Oelgart，© 2026 Ruslan Khakov。"
+
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
+msgstr "依 GPL-3.0-only 授權。"

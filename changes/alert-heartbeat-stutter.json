@@ -9,7 +9,8 @@
       "ru": "В Windows графики больше не подтормаживают примерно раз в секунду при перетаскивании и прокрутке.",
       "zh": "在 Windows 上拖动或滚动图表时，不再大约每秒卡顿一次。",
       "hi": "Windows पर चार्ट खींचते या स्क्रॉल करते समय अब लगभग हर सेकंड अटकते नहीं हैं।",
-      "pl": "W systemie Windows wykresy nie przycinają się już mniej więcej co sekundę podczas przeciągania i przewijania."
+      "pl": "W systemie Windows wykresy nie przycinają się już mniej więcej co sekundę podczas przeciągania i przewijania.",
+      "zh-Hant": "在 Windows 上拖曳或捲動圖表時，不再大約每秒卡頓一次。"
     }
   }
 ]

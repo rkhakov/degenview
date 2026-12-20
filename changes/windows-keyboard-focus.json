@@ -9,7 +9,8 @@
       "hi": "Windows पर, किसी दूसरे ऐप के पीछे खुलने वाली बड़ी की गई विंडो अब ड्रॉइंग टूल और कीबोर्ड को अनदेखा नहीं करती।",
       "pl": "W systemie Windows zmaksymalizowane okno, które otwiera się za inną aplikacją, nie ignoruje już narzędzi rysowania ani klawiatury.",
       "ru": "В Windows развёрнутое окно, открывшееся позади другого приложения, больше не игнорирует инструменты рисования и клавиатуру.",
-      "zh": "在 Windows 上，在其他应用后面打开的最大化窗口不再忽略绘图工具和键盘。"
+      "zh": "在 Windows 上，在其他应用后面打开的最大化窗口不再忽略绘图工具和键盘。",
+      "zh-Hant": "在 Windows 上，在其他應用程式後方開啟的最大化視窗不再忽略繪圖工具和鍵盤。"
     }
   }
 ]
