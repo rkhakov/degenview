@@ -9,7 +9,8 @@
       "ru": "Перекрестие быстрее следует за мышью, а его линии больше не отскакивают от курсора при изменении масштаба.",
       "zh": "十字光标更紧密地跟随鼠标，缩放时线条不再从指针处跳开。",
       "hi": "क्रॉसहेयर अब माउस के ज़्यादा करीब चलता है, और ज़ूम करते समय उसकी रेखाएँ पॉइंटर से दूर नहीं उछलतीं।",
-      "pl": "Linie kursora na wykresie szybciej podążają za myszą i nie odskakują już od wskaźnika podczas powiększania."
+      "pl": "Linie kursora na wykresie szybciej podążają za myszą i nie odskakują już od wskaźnika podczas powiększania.",
+      "zh-Hant": "十字游標更緊密地跟隨滑鼠，縮放時線條不再從指標處跳開。"
     }
   },
   {
@@ -22,7 +23,8 @@
       "ru": "В Windows перекрестие и всё, что вы двигаете мышью, гораздо меньше отстаёт от неё. Чтобы экономить энергию, выберите «Плавнее» в Настройки ▸ Графика.",
       "zh": "在 Windows 上，十字光标以及用鼠标移动的一切都能更好地跟上鼠标。如需省电，请在“设置 ▸ 图形”中选择“更流畅”。",
       "hi": "Windows पर क्रॉसहेयर और माउस से हिलाई जाने वाली हर चीज़ अब माउस के साथ कहीं बेहतर चलती है। बिजली बचाने के लिए सेटिंग ▸ ग्राफ़िक्स में “ज़्यादा स्मूद” चुनें।",
-      "pl": "W systemie Windows linie kursora i wszystko, co przesuwasz myszą, znacznie lepiej za nią nadążają. Aby oszczędzać energię, wybierz „Płynniejszy” w Ustawienia ▸ Grafika."
+      "pl": "W systemie Windows linie kursora i wszystko, co przesuwasz myszą, znacznie lepiej za nią nadążają. Aby oszczędzać energię, wybierz „Płynniejszy” w Ustawienia ▸ Grafika.",
+      "zh-Hant": "在 Windows 上，十字游標以及你用滑鼠移動的一切都更能跟上滑鼠。若想省電，請在「設定 ▸ 圖形」中選擇「更流暢」。"
     }
   }
 ]

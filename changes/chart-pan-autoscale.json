@@ -9,7 +9,8 @@
       "ru": "При перетаскивании графика свечи всегда вписываются в экран, а после отпускания график плавно докатывается. Потяните за шкалу цены, чтобы двигать график ещё и вверх-вниз; двойной клик по шкале снова впишет свечи в экран.",
       "zh": "拖动图表时，K 线始终适配屏幕，松手后图表会平滑地继续滑动。拖动价格刻度后，还可以上下移动图表；双击价格刻度即可让 K 线重新适配屏幕。",
       "hi": "चार्ट खींचने पर कैंडल स्क्रीन में फ़िट रहती हैं, और छोड़ने पर चार्ट धीरे-धीरे आगे सरकता है। चार्ट को ऊपर-नीचे भी ले जाने के लिए प्राइस स्केल को खींचें; कैंडल को फिर से फ़िट करने के लिए स्केल पर डबल-क्लिक करें।",
-      "pl": "Podczas przeciągania wykresu świece pozostają dopasowane do ekranu, a po puszczeniu wykres płynnie sunie dalej. Przeciągnij skalę cen, aby przesuwać wykres także w górę i w dół; dwukrotne kliknięcie skali ponownie dopasuje świece."
+      "pl": "Podczas przeciągania wykresu świece pozostają dopasowane do ekranu, a po puszczeniu wykres płynnie sunie dalej. Przeciągnij skalę cen, aby przesuwać wykres także w górę i w dół; dwukrotne kliknięcie skali ponownie dopasuje świece.",
+      "zh-Hant": "拖曳圖表時，K 線始終符合螢幕大小，放開後圖表會平順地繼續滑動。在價格軸上縮放價格後，也可以上下移動圖表；按兩下價格軸即可讓 K 線重新符合螢幕大小。"
     }
   },
   {
@@ -22,7 +23,8 @@
       "ru": "При переключении на другой символ или таймфрейм масштаб графика сохраняется.",
       "zh": "切换到其他品种或周期时，会保留你设置的缩放比例。",
       "hi": "दूसरे सिंबल या टाइमफ़्रेम पर जाने पर आपका सेट किया हुआ ज़ूम बना रहता है।",
-      "pl": "Po przełączeniu na inny symbol lub interwał zachowuje się ustawione powiększenie."
+      "pl": "Po przełączeniu na inny symbol lub interwał zachowuje się ustawione powiększenie.",
+      "zh-Hant": "切換到其他標的或週期時，會保留你設定的縮放比例。"
     }
   }
 ]

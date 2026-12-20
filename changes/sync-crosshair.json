@@ -9,7 +9,8 @@
       "ru": "Перекрестие больше не обязано появляться на всех графиках вкладки: выключите «Синхронизировать перекрестие» в меню сетки графиков.",
       "zh": "十字光标不必再显示在标签页的所有图表上：在图表网格菜单中关闭“同步十字光标”即可。",
       "hi": "क्रॉसहेयर का टैब के हर चार्ट पर दिखना अब ज़रूरी नहीं: चार्ट ग्रिड मेन्यू में “क्रॉसहेयर सिंक करें” बंद करें।",
-      "pl": "Krzyżyk nie musi już pojawiać się na wszystkich wykresach zakładki: wyłącz „Synchronizuj krzyżyk” w menu „Siatka wykresu”."
+      "pl": "Krzyżyk nie musi już pojawiać się na wszystkich wykresach zakładki: wyłącz „Synchronizuj krzyżyk” w menu „Siatka wykresu”.",
+      "zh-Hant": "十字游標不必再顯示在分頁的所有圖表上：在圖表網格選單中關閉「同步十字游標」即可。"
     }
   }
 ]
