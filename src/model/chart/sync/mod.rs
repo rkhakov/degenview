@@ -37,8 +37,8 @@ use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// What the charts of a workspace share: the market, the timeframe and the parts of horizontal
-/// navigation.
+/// What the charts of a workspace share: the market, the timeframe, the crosshair and the parts of
+/// horizontal navigation.
 /// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
@@ -62,6 +62,10 @@ pub struct ChartSyncSettings {
         skip_serializing_if = "std::ops::Not::not"
     )]
     pub relinked: bool,
+    /// The crosshair of the chart under the pointer is drawn on the others too, at the same time.
+    /// Written only while off, so a layout that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "Clone::clone")]
+    pub crosshair: bool,
     /// Panning one chart moves the others to the same point in time.
     pub horizontal_position: bool,
     /// Zooming one chart adjusts the others.
@@ -73,11 +77,13 @@ impl PartialEq for ChartSyncSettings {
         (
             self.symbol,
             self.timeframe,
+            self.crosshair,
             self.horizontal_position,
             self.horizontal_zoom,
         ) == (
             other.symbol,
             other.timeframe,
+            other.crosshair,
             other.horizontal_position,
             other.horizontal_zoom,
         )
@@ -92,6 +98,7 @@ impl Default for ChartSyncSettings {
             symbol: false,
             timeframe: true,
             relinked: false,
+            crosshair: true,
             horizontal_position: true,
             horizontal_zoom: true,
         }
@@ -99,12 +106,13 @@ impl Default for ChartSyncSettings {
 }
 
 impl ChartSyncSettings {
-    /// Every chart navigates alone, on the tab's one timeframe.
+    /// Every chart navigates and shows its crosshair alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
         symbol: false,
         timeframe: true,
         relinked: false,
+        crosshair: false,
         horizontal_position: false,
         horizontal_zoom: false,
     };

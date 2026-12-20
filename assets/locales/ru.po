@@ -12855,6 +12855,10 @@ msgstr "Точка на спирали"
 msgid "Point {number}"
 msgstr "Точка {number}"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr "При наведении на один график на остальных отмечается тот же момент времени."
+
 #: src/model/alert/unit/mod.rs
 msgid "Points"
 msgstr "Пункты"
@@ -16690,6 +16694,10 @@ msgstr "Синхронизировать данные DegenView с iCloud"
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
 msgstr "Синхронизировать сейчас"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
+msgstr "Синхронизировать перекрестие"
 
 #: src/ui/drawing/sync.rs
 msgid "Sync globally"

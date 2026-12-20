@@ -1,5 +1,6 @@
 //! The "Link charts" column of the chart grid menu (`ui::workspace::grid::menu`): what the charts
-//! of a workspace share, the market, the timeframe and the parts of horizontal navigation.
+//! of a workspace share: the market, the timeframe, the crosshair and the parts of horizontal
+//! navigation.
 
 use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
@@ -25,7 +26,7 @@ struct Switch {
     value: fn(&mut ChartSyncSettings) -> &mut bool,
 }
 
-fn switches() -> [Switch; 4] {
+fn switches() -> [Switch; 5] {
     [
         Switch {
             id: "link-symbol",
@@ -38,6 +39,12 @@ fn switches() -> [Switch; 4] {
             title: tr!("Sync timeframe"),
             help: tr!("Off, the timeframe you pick applies to the selected chart only."),
             value: |sync| &mut sync.timeframe,
+        },
+        Switch {
+            id: "link-crosshair",
+            title: tr!("Sync crosshair"),
+            help: tr!("Pointing at one chart marks the same point in time on the others."),
+            value: |sync| &mut sync.crosshair,
         },
         Switch {
             id: "link-position",

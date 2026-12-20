@@ -119,6 +119,7 @@ mod tests {
             sync: crate::model::ChartSyncSettings {
                 timeframe: true,
                 relinked: false,
+                crosshair: true,
                 horizontal_position: true,
                 horizontal_zoom: true,
                 symbol: false,

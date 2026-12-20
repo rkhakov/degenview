@@ -12029,6 +12029,10 @@ msgstr "螺旋线上的点"
 msgid "Point {number}"
 msgstr "点 {number}"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Pointing at one chart marks the same point in time on the others."
+msgstr "将指针移到一个图表上时，其他图表会标出同一时间点。"
+
 #: src/model/alert/unit/mod.rs
 msgid "Points"
 msgstr "点"
@@ -15685,6 +15689,10 @@ msgstr "通过 iCloud 同步 DegenView 数据"
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
 msgstr "立即同步"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync crosshair"
+msgstr "同步十字光标"
 
 #: src/ui/drawing/sync.rs
 msgid "Sync globally"

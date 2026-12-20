@@ -9,6 +9,7 @@ const HOUR: i64 = 3_600_000;
 const UNLINKED: ChartSyncSettings = ChartSyncSettings {
     timeframe: false,
     relinked: false,
+    crosshair: true,
     horizontal_position: true,
     horizontal_zoom: true,
     symbol: false,
