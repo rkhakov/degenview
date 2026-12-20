@@ -1,6 +1,194 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.60",
+      "date": "2026-12-21",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "The chart grid menu has 55 layouts for 1 to 16 charts, with wide rows as well as columns.",
+            "de": "Das Menü des Chart-Rasters bietet 55 Anordnungen für 1 bis 16 Charts, mit breiten Zeilen ebenso wie mit Spalten.",
+            "es": "El menú de la cuadrícula de gráficos ofrece 55 disposiciones para entre 1 y 16 gráficos, con filas anchas además de columnas.",
+            "ru": "В меню сетки графиков теперь 55 раскладок на 1–16 графиков, в том числе с широкими строками, а не только со столбцами.",
+            "zh": "图表网格菜单现有 55 种布局，可容纳 1 到 16 个图表，除了列还支持整行的宽图表。",
+            "hi": "चार्ट ग्रिड मेन्यू में अब 1 से 16 चार्ट के लिए 55 लेआउट हैं, कॉलम के साथ चौड़ी पंक्तियों वाले भी।",
+            "pl": "Menu „Siatka wykresu” ma teraz 55 układów dla 1–16 wykresów, z szerokimi wierszami, nie tylko z kolumnami.",
+            "zh-Hant": "圖表網格選單現有 55 種版面，可容納 1 到 16 個圖表，除了欄以外也支援整列的寬圖表。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Dragging a chart keeps the candles fitted to the screen, and the chart glides on smoothly when you let go. Scale the prices on the price axis to move the chart up and down too; double-click the axis to fit the candles again.",
+            "de": "Beim Ziehen eines Charts bleiben die Kerzen an den Bildschirm angepasst, und der Chart gleitet nach dem Loslassen sanft weiter. Ziehe an der Preisskala, um den Chart auch nach oben und unten verschieben zu können; ein Doppelklick auf die Skala passt die Kerzen wieder ein.",
+            "es": "Al arrastrar un gráfico, las velas siguen ajustadas a la pantalla y el gráfico se desliza suavemente al soltarlo. Arrastra la escala de precios para poder moverlo también arriba y abajo; haz doble clic en ella para volver a ajustar las velas.",
+            "ru": "При перетаскивании графика свечи всегда вписываются в экран, а после отпускания график плавно докатывается. Потяните за шкалу цены, чтобы двигать график ещё и вверх-вниз; двойной клик по шкале снова впишет свечи в экран.",
+            "zh": "拖动图表时，K 线始终适配屏幕，松手后图表会平滑地继续滑动。拖动价格刻度后，还可以上下移动图表；双击价格刻度即可让 K 线重新适配屏幕。",
+            "hi": "चार्ट खींचने पर कैंडल स्क्रीन में फ़िट रहती हैं, और छोड़ने पर चार्ट धीरे-धीरे आगे सरकता है। चार्ट को ऊपर-नीचे भी ले जाने के लिए प्राइस स्केल को खींचें; कैंडल को फिर से फ़िट करने के लिए स्केल पर डबल-क्लिक करें।",
+            "pl": "Podczas przeciągania wykresu świece pozostają dopasowane do ekranu, a po puszczeniu wykres płynnie sunie dalej. Przeciągnij skalę cen, aby przesuwać wykres także w górę i w dół; dwukrotne kliknięcie skali ponownie dopasuje świece.",
+            "zh-Hant": "拖曳圖表時，K 線始終符合螢幕大小，放開後圖表會平順地繼續滑動。在價格軸上縮放價格後，也可以上下移動圖表；按兩下價格軸即可讓 K 線重新符合螢幕大小。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "The crosshair follows the mouse more closely, and its lines no longer jump away from the pointer while you zoom.",
+            "de": "Das Fadenkreuz folgt der Maus unmittelbarer, und seine Linien springen beim Zoomen nicht mehr vom Zeiger weg.",
+            "es": "La cruz sigue al ratón más de cerca y sus líneas ya no se alejan del puntero al hacer zoom.",
+            "ru": "Перекрестие быстрее следует за мышью, а его линии больше не отскакивают от курсора при изменении масштаба.",
+            "zh": "十字光标更紧密地跟随鼠标，缩放时线条不再从指针处跳开。",
+            "hi": "क्रॉसहेयर अब माउस के ज़्यादा करीब चलता है, और ज़ूम करते समय उसकी रेखाएँ पॉइंटर से दूर नहीं उछलतीं।",
+            "pl": "Linie kursora na wykresie szybciej podążają za myszą i nie odskakują już od wskaźnika podczas powiększania.",
+            "zh-Hant": "十字游標更緊密地跟隨滑鼠，縮放時線條不再從指標處跳開。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "On Windows, the crosshair and everything else you move with the mouse keep up with it much better. To save power instead, choose Smoother in Settings ▸ Graphics.",
+            "de": "Unter Windows bleiben das Fadenkreuz und alles, was Sie mit der Maus bewegen, viel näher an ihr. Wer lieber Strom spart, wählt unter Einstellungen ▸ Grafik „Flüssiger“.",
+            "es": "En Windows, la cruz y todo lo que mueves con el ratón lo siguen mucho mejor. Si prefieres ahorrar energía, elige Más fluido en Ajustes ▸ Gráficos.",
+            "ru": "В Windows перекрестие и всё, что вы двигаете мышью, гораздо меньше отстаёт от неё. Чтобы экономить энергию, выберите «Плавнее» в Настройки ▸ Графика.",
+            "zh": "在 Windows 上，十字光标以及用鼠标移动的一切都能更好地跟上鼠标。如需省电，请在“设置 ▸ 图形”中选择“更流畅”。",
+            "hi": "Windows पर क्रॉसहेयर और माउस से हिलाई जाने वाली हर चीज़ अब माउस के साथ कहीं बेहतर चलती है। बिजली बचाने के लिए सेटिंग ▸ ग्राफ़िक्स में “ज़्यादा स्मूद” चुनें।",
+            "pl": "W systemie Windows linie kursora i wszystko, co przesuwasz myszą, znacznie lepiej za nią nadążają. Aby oszczędzać energię, wybierz „Płynniejszy” w Ustawienia ▸ Grafika.",
+            "zh-Hant": "在 Windows 上，十字游標以及你用滑鼠移動的一切都更能跟上滑鼠。若想省電，請在「設定 ▸ 圖形」中選擇「更流暢」。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "A Binance screener panel lists every coin with its change, trades and volume over 24 hours or the UTC day, sorted by the biggest moves in either direction, with moves above a threshold you choose highlighted.",
+            "de": "Ein Binance-Screener-Panel listet jede Kryptowährung mit Änderung, Anzahl der Trades und Volumen über 24 Stunden oder den UTC-Tag, sortiert nach den größten Bewegungen in beide Richtungen; Bewegungen über einer wählbaren Schwelle werden hervorgehoben.",
+            "es": "Un panel Screener de Binance muestra todas las monedas con su variación, número de operaciones y volumen en 24 horas o en el día UTC, ordenadas por los mayores movimientos en cualquier dirección, y resalta los movimientos que superan el umbral que elijas.",
+            "hi": "Binance स्क्रीनर पैनल हर कॉइन को 24 घंटे या UTC दिन के बदलाव, ट्रेडों की संख्या और वॉल्यूम के साथ दिखाता है, दोनों दिशाओं की सबसे बड़ी चालों के अनुसार क्रमबद्ध करता है, और आपकी चुनी सीमा से बड़ी चालों को हाइलाइट करता है।",
+            "pl": "Panel skanera Binance wyświetla każdą monetę ze zmianą, liczbą transakcji i wolumenem z 24 godzin lub dnia UTC, posortowane według największych ruchów w obu kierunkach; ruchy powyżej wybranego progu są wyróżnione.",
+            "ru": "Панель скринера Binance: все монеты с изменением, числом сделок и объёмом за 24 часа или за UTC-день, с сортировкой по самым сильным движениям в обе стороны и подсветкой движений больше выбранного порога.",
+            "zh": "Binance 筛选器面板列出每个币种在 24 小时或 UTC 日内的涨跌幅、成交笔数和成交量，按两个方向上最大的波动排序，并高亮超过你所设阈值的波动。",
+            "zh-Hant": "Binance 篩選器面板列出每個幣種在 24 小時或 UTC 日內的漲跌幅、成交筆數和成交金額，依任一方向的最大波動排序，並醒目提示超過你所選門檻的波動。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Charts no longer stutter about once a second while you drag or scroll them on Windows.",
+            "de": "Charts ruckeln unter Windows beim Ziehen oder Scrollen nicht mehr etwa einmal pro Sekunde.",
+            "es": "En Windows, los gráficos ya no dan tirones aproximadamente una vez por segundo al arrastrarlos o desplazarlos.",
+            "ru": "В Windows графики больше не подтормаживают примерно раз в секунду при перетаскивании и прокрутке.",
+            "zh": "在 Windows 上拖动或滚动图表时，不再大约每秒卡顿一次。",
+            "hi": "Windows पर चार्ट खींचते या स्क्रॉल करते समय अब लगभग हर सेकंड अटकते नहीं हैं।",
+            "pl": "W systemie Windows wykresy nie przycinają się już mniej więcej co sekundę podczas przeciągania i przewijania.",
+            "zh-Hant": "在 Windows 上拖曳或捲動圖表時，不再大約每秒卡頓一次。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "On the dark theme, new charts start from Graphite, a new dark chart template, unless you have starred another one. Unstar it in Manage Templates to go back to the app's own look.",
+            "de": "Im dunklen Design beginnen neue Charts mit Graphite, einer neuen dunklen Chart-Vorlage, sofern Sie keine andere mit einem Stern markiert haben. Entfernen Sie den Stern unter Vorlagen verwalten, um zum Aussehen der App zurückzukehren.",
+            "es": "Con el tema oscuro, los gráficos nuevos empiezan con Graphite, una nueva plantilla oscura, salvo que hayas marcado otra con una estrella. Para volver al aspecto propio de la app, quita la estrella en Gestionar plantillas.",
+            "ru": "В тёмной теме новые графики начинаются с Graphite — нового тёмного шаблона графика, если вы не отметили звёздочкой другой. Чтобы вернуть собственный вид приложения, снимите звёздочку в окне управления шаблонами.",
+            "zh": "在深色主题下，除非你已为其他模板加星标，新图表将使用新的深色图表模板 Graphite。若要恢复应用自身的外观，请在“管理模板”中取消星标。",
+            "hi": "जब तक आपने किसी दूसरे टेम्पलेट को स्टार नहीं किया है, डार्क थीम में नए चार्ट एक नए डार्क चार्ट टेम्पलेट, Graphite, से शुरू होते हैं। ऐप का अपना रूप वापस पाने के लिए टेम्पलेट प्रबंधित करें में स्टार हटाएँ।",
+            "pl": "W ciemnym motywie nowe wykresy zaczynają się od Graphite, nowego ciemnego szablonu wykresu, chyba że oznaczyłeś gwiazdką inny. Aby wrócić do wyglądu samej aplikacji, usuń gwiazdkę w oknie zarządzania szablonami.",
+            "zh-Hant": "在深色主題下，除非你已為其他範本加上星號，新圖表會使用新的深色圖表範本 Graphite。若要恢復應用程式原本的外觀，請在「管理範本」中取消星號。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Switching to another symbol or timeframe keeps the zoom you set.",
+            "de": "Beim Wechsel zu einem anderen Symbol oder Zeitrahmen bleibt der eingestellte Zoom erhalten.",
+            "es": "Al cambiar a otro símbolo o temporalidad se mantiene el zoom que ajustaste.",
+            "ru": "При переключении на другой символ или таймфрейм масштаб графика сохраняется.",
+            "zh": "切换到其他品种或周期时，会保留你设置的缩放比例。",
+            "hi": "दूसरे सिंबल या टाइमफ़्रेम पर जाने पर आपका सेट किया हुआ ज़ूम बना रहता है।",
+            "pl": "Po przełączeniu na inny symbol lub interwał zachowuje się ustawione powiększenie.",
+            "zh-Hant": "切換到其他標的或週期時，會保留你設定的縮放比例。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The pre-market, post-market and overnight tints on stock charts can be recolored or turned off in Chart Settings ▸ Canvas, and chart templates keep them.",
+            "de": "Die Färbung von Vorbörse, Nachbörse und Nachthandel auf Aktiencharts lässt sich unter Chart-Einstellungen ▸ Leinwand umfärben oder ausschalten, und Chart-Vorlagen speichern sie.",
+            "es": "Los tonos del premercado, el posmercado y la sesión nocturna en los gráficos de acciones se pueden cambiar de color o desactivar en Ajustes del gráfico ▸ Lienzo, y las plantillas de gráfico los guardan.",
+            "ru": "Подсветку премаркета, постмаркета и ночной сессии на графиках акций можно перекрасить или выключить в Свойствах графика ▸ Холст, и шаблоны графиков её сохраняют.",
+            "zh": "股票图表上盘前、盘后和夜盘的底色现在可以在 图表设置 ▸ 画布 中更改颜色或关闭，图表模板也会保存它们。",
+            "hi": "स्टॉक चार्ट पर प्री-मार्केट, पोस्ट-मार्केट और ओवरनाइट के रंग अब चार्ट सेटिंग ▸ कैनवस में बदले या बंद किए जा सकते हैं, और चार्ट टेम्पलेट उन्हें सहेजते हैं।",
+            "pl": "Zabarwienie sesji przedrynkowej, posesyjnej i nocnej na wykresach akcji można teraz zmienić lub wyłączyć w Ustawieniach wykresu ▸ Płótno, a szablony wykresów je zapamiętują.",
+            "zh-Hant": "股票圖表上盤前、盤後和夜盤的底色，現在可以在「圖表設定 ▸ 畫布」中更改顏色或關閉，圖表範本也會保留這些設定。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "On Windows, a maximized window that opens behind another app no longer ignores the drawing tools and the keyboard.",
+            "de": "Unter Windows ignoriert ein maximiertes Fenster, das sich hinter einer anderen App öffnet, die Zeichenwerkzeuge und die Tastatur nicht mehr.",
+            "es": "En Windows, una ventana maximizada que se abre detrás de otra aplicación ya no ignora las herramientas de dibujo ni el teclado.",
+            "hi": "Windows पर, किसी दूसरे ऐप के पीछे खुलने वाली बड़ी की गई विंडो अब ड्रॉइंग टूल और कीबोर्ड को अनदेखा नहीं करती।",
+            "pl": "W systemie Windows zmaksymalizowane okno, które otwiera się za inną aplikacją, nie ignoruje już narzędzi rysowania ani klawiatury.",
+            "ru": "В Windows развёрнутое окно, открывшееся позади другого приложения, больше не игнорирует инструменты рисования и клавиатуру.",
+            "zh": "在 Windows 上，在其他应用后面打开的最大化窗口不再忽略绘图工具和键盘。",
+            "zh-Hant": "在 Windows 上，在其他應用程式後方開啟的最大化視窗不再忽略繪圖工具和鍵盤。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "A drawing that waits for its second click no longer disappears when the pointer passes over the indicator legend.",
+            "de": "Eine Zeichnung, die auf ihren zweiten Klick wartet, verschwindet nicht mehr, wenn der Mauszeiger über die Indikatorlegende fährt.",
+            "es": "Un dibujo que espera su segundo clic ya no desaparece cuando el puntero pasa por encima de la leyenda de indicadores.",
+            "hi": "दूसरे क्लिक का इंतज़ार करती ड्रॉइंग अब तब गायब नहीं होती जब पॉइंटर इंडिकेटर लेजेंड के ऊपर से गुज़रता है।",
+            "pl": "Rysunek, który czeka na drugie kliknięcie, nie znika już, gdy wskaźnik przechodzi nad legendą wskaźników.",
+            "ru": "Рисунок, который ждёт второго щелчка, больше не исчезает, когда курсор проходит над легендой индикаторов.",
+            "zh": "等待第二次点击的绘图在指针经过指标图例时不再消失。",
+            "zh-Hant": "等待第二次點按的繪圖，在指標經過技術指標圖例時不再消失。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The crosshair no longer has to show on every chart of a tab: turn off Sync crosshair in the chart grid menu.",
+            "de": "Das Fadenkreuz muss nicht mehr auf allen Charts eines Tabs erscheinen: Schalte im Menü des Chart-Rasters „Fadenkreuz synchronisieren“ aus.",
+            "es": "La cruz ya no tiene que aparecer en todos los gráficos de una pestaña: desactiva «Sincronizar cruz» en el menú de la cuadrícula de gráficos.",
+            "ru": "Перекрестие больше не обязано появляться на всех графиках вкладки: выключите «Синхронизировать перекрестие» в меню сетки графиков.",
+            "zh": "十字光标不必再显示在标签页的所有图表上：在图表网格菜单中关闭“同步十字光标”即可。",
+            "hi": "क्रॉसहेयर का टैब के हर चार्ट पर दिखना अब ज़रूरी नहीं: चार्ट ग्रिड मेन्यू में “क्रॉसहेयर सिंक करें” बंद करें।",
+            "pl": "Krzyżyk nie musi już pojawiać się na wszystkich wykresach zakładki: wyłącz „Synchronizuj krzyżyk” w menu „Siatka wykresu”.",
+            "zh-Hant": "十字游標不必再顯示在分頁的所有圖表上：在圖表網格選單中關閉「同步十字游標」即可。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Closing a window, or quitting the app, no longer makes the window flash empty for a moment.",
+            "de": "Beim Schließen eines Fensters oder Beenden der App blitzt das Fenster nicht mehr kurz leer auf.",
+            "es": "Al cerrar una ventana o salir de la app, la ventana ya no parpadea vacía por un instante.",
+            "hi": "विंडो बंद करने या ऐप से बाहर निकलने पर विंडो अब एक पल के लिए खाली होकर नहीं झपकती।",
+            "pl": "Zamknięcie okna lub wyjście z aplikacji nie powoduje już krótkiego mignięcia pustego okna.",
+            "ru": "При закрытии окна или выходе из приложения окно больше не моргает пустым кадром.",
+            "zh": "关闭窗口或退出应用时，窗口不再短暂闪现空白。",
+            "zh-Hant": "關閉視窗或結束應用程式時，視窗不再短暫閃現空白。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.57",
       "date": "2026-12-20",
       "changes": [
