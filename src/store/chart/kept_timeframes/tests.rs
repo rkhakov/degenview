@@ -29,7 +29,7 @@ fn view(id: u64, unlinked: bool) -> SavedView {
             chart(1, unlinked.then_some(Timeframe::DAY_1)),
             chart(2, None),
         ],
-        columns: None,
+        grid: None,
         candle_count: 0,
         last_opened_at_ms: None,
         autosave: None,

@@ -10028,6 +10028,22 @@ msgstr "Neue Charts starten mit dieser Vorlage. Zum Beenden klicken."
 msgid "New column"
 msgstr "Neue Spalte"
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr "Neue Zeile"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
+msgstr "Zeilen: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr "Spalten: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr "{columns} mal {rows}"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "New data expected every (minutes)"
 msgstr "Neue Daten erwartet alle (Minuten)"
@@ -24239,6 +24255,10 @@ msgstr "Charts in der Größe ändern"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Spaltenbreite ändern"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr "Zeilenhöhe ändern"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"

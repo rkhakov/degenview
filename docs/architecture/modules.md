@@ -28,7 +28,7 @@ the login-item agent (`bin/degenview-alert-agent.rs`).
 Every other concern is a child module in `workspace/` that adds an `impl ChartWorkspace` block; a
 child sees the root's private fields, and anything another child calls is `pub(in crate::workspace)`.
 
-The root holds the charts and their grid (charts, columns, focus, timeframe, sync), shared handles
+The root holds the charts and their grid (charts, grid, focus, timeframe, sync), shared handles
 (store, watchlist store, quote book and coordinator, card environment, snapshot settings), and the
 state of views that already have a type of their own (the pickers and popovers, the chart menu's
 `ContextState`, `SnapshotState`, `EmptyPageCache`, Tab Linking's `LinkState`). Each other concern is
@@ -60,7 +60,7 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 | `pine/` | Scripts and indicators on a chart, and the views the app and MCP take (`mod.rs`); the Pine Logs pane (`logs/`) |
 | `tab_link/` | A tab's side of Tab Linking |
 | `empty_page/` | The new-tab page's slow reads (recents, layouts, Alpaca key) and the week of closes behind its sparklines (a `service::discovery::trend` loader) |
-| `grid/` | The chart grid: the cards at their places (`mod.rs`), the moves (`arrange`) and a card being dragged (`drag`). Where a card lies, its size and the drop rules are `degenview_chart_core::grid`; the frame, drop cues and resize edges are `ui/workspace/grid/` |
+| `grid/` | The chart grid: the cards at their places (`mod.rs`), the presets (`preset`) and a card being dragged (`drag`). Where a card lies, its size and the drop rules are `degenview_chart_core::grid`; the frame, drop cues and resize edges are `ui/workspace/grid/` |
 | root | `undo` (drawing and indicator edits as steps), `replay`, `alerts`, `watchlist`, `toolbar`, `input` (shortcuts), `test_support` (test fixtures) |
 
 ## Feature directories

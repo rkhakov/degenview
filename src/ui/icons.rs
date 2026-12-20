@@ -170,6 +170,7 @@ pub enum Icon {
     Globe,
     LockFill,
     SplitColumns,
+    SplitRows,
     Tag,
     Bolt,
     BoltSlash,
@@ -2446,6 +2447,16 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&arc(8.0, 7.2, 3.2, 180.0, 360.0));
             line(&[p(4.8, 7.2), p(4.8, 6.6)]);
         }
+        Icon::SplitRows => {
+            painter.rect_stroke(
+                rect_of(p(1.5, 3.0), p(14.5, 13.0)),
+                round(1.6),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(1.7, 6.3), p(14.3, 6.3)]);
+            line(&[p(1.7, 9.7), p(14.3, 9.7)]);
+        }
         Icon::SplitColumns => {
             painter.rect_stroke(
                 rect_of(p(1.5, 3.0), p(14.5, 13.0)),
@@ -2914,6 +2925,7 @@ mod tests {
             Globe,
             LockFill,
             SplitColumns,
+            SplitRows,
             Tag,
             Bolt,
             BoltSlash,

@@ -17,7 +17,7 @@ use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::library::{Layout, LayoutChart, Library, Study};
 use crate::model::tradingview::{TvSymbol, interval};
 use crate::model::{BuiltIn, ChartAppearance, Drawing, IndicatorConfig, PersistedChart};
-use degenview_chart_core::grid::ChartColumn;
+use degenview_chart_core::grid::{ChartGrid, ChartLine};
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::BTreeMap;
 
@@ -233,20 +233,19 @@ pub(super) fn plan(
             built.chart
         })
         .collect();
-    // TradingView's columns, without the places of charts that were left out.
-    let columns = found
+    // TradingView's lines, without the places of charts that were left out.
+    let lines = found
         .grid
-        .columns
+        .lines
         .iter()
-        .map(|column| {
-            column
-                .iter()
+        .map(|line| {
+            line.iter()
                 .filter_map(|place| places.get(place).copied())
                 .collect::<Vec<_>>()
         })
         .filter(|ids| !ids.is_empty())
         .enumerate()
-        .map(|(index, ids)| ChartColumn::new(count as u64 + index as u64 + 1, ids))
+        .map(|(index, ids)| ChartLine::new(count as u64 + index as u64 + 1, ids))
         .collect();
 
     PlannedLayout {
@@ -255,7 +254,10 @@ pub(super) fn plan(
         timeframe,
         fallback,
         charts,
-        columns,
+        grid: ChartGrid {
+            lines,
+            split: found.grid.split,
+        },
         own_scripts,
         drawings: filed.count,
         shared: filed.shared,

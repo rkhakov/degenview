@@ -1,38 +1,104 @@
-//! The grid shapes offered by name, TradingView's choice for each number of charts, and what it
-//! takes to bring a grid into one.
+//! The grid shapes offered by name, TradingView's, and what it takes to bring a grid into one.
 
-use super::column::ChartColumn;
-use super::sizes::set_widths;
+use super::line::{ChartGrid, ChartLine, Split};
 
-/// A grid shape: how many cards each column holds, and how wide the columns are.
+/// A grid shape: how it is cut into lines, and how many cards each line holds. Every split is even.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Preset {
-    rows: &'static [usize],
-    /// Each column's share of the width; empty for an even split.
-    widths: &'static [u32],
+    split: Split,
+    cards: &'static [usize],
 }
 
-/// Where one chart stands out: wide on the left, the rest narrow beside it.
-const WIDE_FIRST: &[u32] = &[65, 35];
-
-const fn shape(rows: &'static [usize], widths: &'static [u32]) -> Preset {
-    Preset { rows, widths }
+const fn columns(cards: &'static [usize]) -> Preset {
+    Preset {
+        split: Split::Columns,
+        cards,
+    }
 }
 
-/// One preset for each number of charts from one to six, in that order.
-pub const PRESETS: [Preset; 6] = [
-    shape(&[1], &[]),
-    shape(&[1, 1], &[]),
-    shape(&[1, 2], WIDE_FIRST),
-    shape(&[2, 2], &[]),
-    shape(&[2, 3], WIDE_FIRST),
-    shape(&[2, 2, 2], &[]),
+const fn rows(cards: &'static [usize]) -> Preset {
+    Preset {
+        split: Split::Rows,
+        cards,
+    }
+}
+
+/// The presets in the order they are offered, those of one number of charts together. A shape that
+/// columns can make is one of columns, so a build from before rows shows it right too.
+pub const PRESETS: &[Preset] = &[
+    columns(&[1]),
+    // 2
+    columns(&[1, 1]),
+    columns(&[2]),
+    // 3
+    columns(&[1, 1, 1]),
+    columns(&[3]),
+    columns(&[1, 2]),
+    columns(&[2, 1]),
+    rows(&[2, 1]),
+    rows(&[1, 2]),
+    // 4
+    columns(&[2, 2]),
+    columns(&[4]),
+    columns(&[1, 1, 1, 1]),
+    columns(&[1, 3]),
+    columns(&[3, 1]),
+    rows(&[1, 3]),
+    rows(&[3, 1]),
+    columns(&[1, 1, 2]),
+    columns(&[2, 1, 1]),
+    rows(&[2, 1, 1]),
+    // 5
+    rows(&[1, 4]),
+    columns(&[1, 1, 1, 1, 1]),
+    columns(&[5]),
+    columns(&[1, 4]),
+    columns(&[4, 1]),
+    rows(&[2, 3]),
+    rows(&[3, 2]),
+    rows(&[4, 1]),
+    columns(&[1, 1, 3]),
+    columns(&[3, 1, 1]),
+    // 6
+    columns(&[2, 2, 2]),
+    columns(&[1, 1, 1, 1, 1, 1]),
+    columns(&[6]),
+    columns(&[3, 3]),
+    rows(&[2, 4]),
+    rows(&[4, 2]),
+    // 7
+    rows(&[4, 3]),
+    columns(&[1, 1, 1, 1, 1, 1, 1]),
+    columns(&[1, 6]),
+    // 8
+    columns(&[2, 2, 2, 2]),
+    columns(&[4, 4]),
+    columns(&[1, 1, 1, 1, 1, 1, 1, 1]),
+    columns(&[8]),
+    // 9
+    columns(&[3, 3, 3]),
+    rows(&[5, 4]),
+    columns(&[1, 1, 1, 1, 1, 1, 1, 1, 1]),
+    columns(&[9]),
+    // 10
+    columns(&[2, 2, 2, 2, 2]),
+    columns(&[1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+    columns(&[10]),
+    // 12
+    columns(&[2, 2, 2, 2, 2, 2]),
+    columns(&[4, 4, 4]),
+    columns(&[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]),
+    // 14
+    columns(&[2, 2, 2, 2, 2, 2, 2]),
+    // 16
+    columns(&[2, 2, 2, 2, 2, 2, 2, 2]),
+    columns(&[4, 4, 4, 4]),
 ];
 
 /// What bringing a grid into a preset does to its charts.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Plan {
-    /// The charts that stay, in the order of the places they take.
+    /// The charts that stay, the one for the largest place first.
     pub keep: Vec<u64>,
     /// The charts there is no place for.
     pub close: Vec<u64>,
@@ -40,51 +106,61 @@ pub struct Plan {
     pub missing: usize,
 }
 
-/// Every chart of the grid, down each column and then to the next: the order a preset fills in.
-pub fn reading_order(columns: &[ChartColumn]) -> Vec<u64> {
-    columns
+/// How many cards lie across and down, where every line holds as many: the same table whichever way
+/// it is cut.
+fn table(split: Split, cards: &[usize]) -> Option<(usize, usize)> {
+    let &each = cards.first()?;
+    cards
         .iter()
-        .flat_map(|column| column.chart_ids.iter().copied())
-        .collect()
+        .all(|&count| count == each)
+        .then_some(match split {
+            Split::Columns => (cards.len(), each),
+            Split::Rows => (each, cards.len()),
+        })
 }
 
 impl Preset {
-    /// How many cards each column holds, left to right.
-    pub fn rows(self) -> &'static [usize] {
-        self.rows
+    pub fn split(self) -> Split {
+        self.split
     }
 
-    /// Each column's share of the width, one per column.
-    pub fn column_shares(self) -> Vec<u32> {
-        if self.widths.is_empty() {
-            vec![1; self.rows.len()]
-        } else {
-            self.widths.to_vec()
-        }
+    /// How many cards each line holds.
+    pub fn cards(self) -> &'static [usize] {
+        self.cards
     }
 
     pub fn charts(self) -> usize {
-        self.rows.iter().sum()
+        self.cards.iter().sum()
     }
 
-    /// Whether `columns` already is this shape, with the sizes it gives.
-    pub fn matches(self, columns: &[ChartColumn]) -> bool {
-        columns.len() == self.rows.len()
-            && columns
-                .iter()
-                .zip(self.rows)
-                .enumerate()
-                .all(|(index, (column, &rows))| {
-                    column.chart_ids.len() == rows
-                        && column.heights.is_empty()
-                        && column.width == self.widths.get(index).copied()
-                })
+    /// How many cards lie across and down in an even table; `None` for any other shape.
+    pub fn table(self) -> Option<(usize, usize)> {
+        table(self.split, self.cards)
     }
 
-    /// Which charts of `columns` stay: `first` takes the first place, which is the wide one where
-    /// there is one, and the others follow in reading order.
-    pub fn plan(self, columns: &[ChartColumn], first: Option<u64>) -> Plan {
-        let mut keep = reading_order(columns);
+    /// Whether `grid` already looks like this, with nothing resized.
+    pub fn matches(self, grid: &ChartGrid) -> bool {
+        let cards: Vec<usize> = grid.lines.iter().map(|line| line.chart_ids.len()).collect();
+        let alike = match self.table() {
+            Some(shape) => table(grid.split, &cards) == Some(shape),
+            None => self.split == grid.split && self.cards == cards,
+        };
+        alike && grid.sizes().is_empty()
+    }
+
+    /// The place of the card that stands out, in reading order: the first one alone in its line,
+    /// or simply the first.
+    fn largest(self) -> usize {
+        self.cards
+            .iter()
+            .position(|&count| count == 1)
+            .map_or(0, |line| self.cards[..line].iter().sum())
+    }
+
+    /// Which charts of `grid` stay: `first` before all, for it takes the largest place, and the
+    /// others in reading order.
+    pub fn plan(self, grid: &ChartGrid, first: Option<u64>) -> Plan {
+        let mut keep: Vec<u64> = grid.charts().collect();
         if let Some(position) = keep.iter().position(|&chart| Some(chart) == first) {
             let chart = keep.remove(position);
             keep.insert(0, chart);
@@ -97,23 +173,29 @@ impl Preset {
         }
     }
 
-    /// The columns of this shape holding `charts`, down each column and then to the next. Charts
-    /// short of the shape leave its last places out.
-    pub fn arrange(self, charts: &[u64], next_id: &mut u64) -> Vec<ChartColumn> {
-        let mut rest = charts;
-        let mut columns = Vec::new();
-        for &rows in self.rows {
-            let (here, after) = rest.split_at(rows.min(rest.len()));
+    /// This shape holding `charts`: the first in the largest place, the others along each line and
+    /// then to the next. Charts short of the shape leave its last places out.
+    pub fn arrange(self, charts: &[u64], next_id: &mut u64) -> ChartGrid {
+        let mut charts = charts.to_vec();
+        if let Some(end) = charts.len().checked_sub(1) {
+            charts[..=self.largest().min(end)].rotate_left(1);
+        }
+        let mut rest = &charts[..];
+        let mut lines = Vec::new();
+        for &count in self.cards {
+            let (here, after) = rest.split_at(count.min(rest.len()));
             rest = after;
             if here.is_empty() {
                 break;
             }
-            columns.push(ChartColumn::new(*next_id, here.to_vec()));
+            lines.push(ChartLine::new(*next_id, here.to_vec()));
             *next_id += 1;
         }
-        if !self.widths.is_empty() {
-            set_widths(&mut columns, self.widths);
-        }
-        columns
+        let mut grid = ChartGrid {
+            lines,
+            split: self.split,
+        };
+        grid.normalize();
+        grid
     }
 }

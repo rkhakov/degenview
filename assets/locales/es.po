@@ -10028,6 +10028,22 @@ msgstr "Los gráficos nuevos empiezan con esta plantilla. Haz clic para dejar de
 msgid "New column"
 msgstr "Nueva columna"
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr "Nueva fila"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
+msgstr "Filas: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr "Columnas: {cards}"
+
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr "{columns} por {rows}"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "New data expected every (minutes)"
 msgstr "Se esperan datos nuevos cada (minutos)"
@@ -24177,6 +24193,10 @@ msgstr "Cambiar el tamaño de los gráficos"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Cambiar el ancho de las columnas"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr "Cambiar la altura de las filas"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"

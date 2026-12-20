@@ -4869,6 +4869,10 @@ msgstr ""
 msgid "Columns to import. The first is what a chart shows."
 msgstr ""
 
+#: src/ui/workspace/grid/menu.rs
+msgid "Columns: {cards}"
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Comet"
 msgstr ""
@@ -13056,6 +13060,10 @@ msgid ""
 " read. Cancelling still works."
 msgstr ""
 
+#: src/ui/workspace/grid/drop.rs
+msgid "New row"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "New run"
 msgstr ""
@@ -17474,6 +17482,10 @@ msgstr ""
 msgid "Resize columns"
 msgstr ""
 
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize rows"
+msgstr ""
+
 #: src/ui/drawing/properties/content.rs
 msgid "Resizing keeps the picture's proportions."
 msgstr ""
@@ -17867,6 +17879,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Rows layout"
+msgstr ""
+
+#: src/ui/workspace/grid/menu.rs
+msgid "Rows: {cards}"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -25876,6 +25892,10 @@ msgstr ""
 msgid "{color}, selected. Choose again to unlink"
 msgstr ""
 
+#: src/ui/workspace/grid/menu.rs
+msgid "{columns} by {rows}"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "{column} is empty"
 msgstr ""
@@ -25998,7 +26018,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
-#: src/ui/workspace/grid/menu.rs
 msgid "{count} chart"
 msgid_plural "{count} charts"
 msgstr[0] ""

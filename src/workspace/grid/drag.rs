@@ -8,7 +8,7 @@ use std::time::Instant;
 
 impl ChartWorkspace {
     /// While a chart is dragged: finds what is under the pointer, draws its cue (an insert
-    /// line, or the new-column strip and its preview) and, on release, queues the move.
+    /// line, or the new line's strip and its preview) and, on release, queues the move.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn drive_grid_drag(
         &mut self,
@@ -16,7 +16,7 @@ impl ChartWorkspace {
         dragged: Option<u64>,
         grid_rect: egui::Rect,
         mut zones: drop::Zones,
-        can_add_column: bool,
+        can_add_line: bool,
         previewed: Option<u64>,
         commands: &mut Vec<ChartCommand>,
     ) {
@@ -29,14 +29,8 @@ impl ChartWorkspace {
             self.grid_drag.reset();
             return;
         }
-        if can_add_column && zones.new_column.is_none() {
-            zones.new_column = Some(egui::Rect::from_min_max(
-                egui::pos2(
-                    grid_rect.right() - drop::NEW_COLUMN_STRIP_WIDTH,
-                    grid_rect.top(),
-                ),
-                grid_rect.right_bottom(),
-            ));
+        if can_add_line && zones.new_line.is_none() {
+            zones.new_line = Some(drop::new_line_zone(grid_rect, zones.split));
         }
         let target = ctx
             .pointer_latest_pos()
@@ -56,19 +50,18 @@ impl ChartWorkspace {
                 ))
                 .max_rect(grid_rect),
         );
-        if can_add_column
+        if can_add_line
             && previewed.is_none()
-            && let Some(strip) = zones.new_column
+            && let Some(strip) = zones.new_line
         {
-            drop::new_column_strip(&painter_ui, strip, target == Some(DropTarget::NewColumn));
+            let active = target == Some(DropTarget::NewLine);
+            drop::new_line_strip(&painter_ui, strip, zones.split, active);
         }
-        // No line above the card in hand: dropping it there leaves it where it is.
+        // No mark before the card in hand: dropping it there leaves it where it is.
         let over_itself =
             matches!(target, Some(DropTarget::Before { chart, .. }) if chart == dragged);
-        if !over_itself
-            && let Some((column, y)) = target.and_then(|target| zones.insert_line(target))
-        {
-            drop::insert_line(&painter_ui, column, y);
+        if !over_itself && let Some(mark) = target.and_then(|target| zones.insert_mark(target)) {
+            drop::insert_line(&painter_ui, mark);
         }
         if let Some(chart) = self.charts.iter().find(|chart| chart.id == dragged) {
             drop::drag_label(ctx, &chart.display_title());
@@ -77,19 +70,19 @@ impl ChartWorkspace {
 
         if ctx.input(|input| input.pointer.any_released()) {
             match target {
-                Some(DropTarget::Before { column, chart }) if chart != dragged => {
+                Some(DropTarget::Before { line, chart }) if chart != dragged => {
                     commands.push(ChartCommand::Move {
                         chart_id: dragged,
-                        to_column: column,
+                        to_line: line,
                         before: Some(chart),
                     });
                 }
-                Some(DropTarget::Append { column }) => commands.push(ChartCommand::Move {
+                Some(DropTarget::Append { line }) => commands.push(ChartCommand::Move {
                     chart_id: dragged,
-                    to_column: column,
+                    to_line: line,
                     before: None,
                 }),
-                Some(DropTarget::NewColumn) => commands.push(ChartCommand::NewColumn(dragged)),
+                Some(DropTarget::NewLine) => commands.push(ChartCommand::NewLine(dragged)),
                 _ => {}
             }
             self.grid_drag.reset();

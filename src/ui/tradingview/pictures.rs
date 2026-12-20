@@ -3,6 +3,7 @@
 
 use crate::model::tradingview::library::Layout;
 use crate::ui::theme;
+use crate::ui::workspace::grid::even_part;
 use eframe::egui::{self, Rect, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 const RADIUS: f32 = 6.0;
@@ -30,22 +31,12 @@ fn well(ui: &Ui, rect: Rect) {
 pub(super) fn grid(ui: &Ui, rect: Rect, layout: &Layout) {
     well(ui, rect);
     let inner = rect.shrink(4.0);
-    let columns = &layout.grid.columns;
-    let across = columns.len().max(1) as f32;
-    let width = (inner.width() - CELL_GAP * (across - 1.0)) / across;
+    let (split, lines) = (layout.grid.split, &layout.grid.lines);
     let mut chart = 0;
-    for (column, cells) in columns.iter().enumerate() {
-        let down = cells.len().max(1) as f32;
-        let height = (inner.height() - CELL_GAP * (down - 1.0)) / down;
-        for row in 0..cells.len() {
-            let cell = Rect::from_min_size(
-                inner.min
-                    + vec2(
-                        column as f32 * (width + CELL_GAP),
-                        row as f32 * (height + CELL_GAP),
-                    ),
-                vec2(width, height),
-            );
+    for (index, cells) in lines.iter().enumerate() {
+        let line = even_part(inner, split, lines.len(), index, CELL_GAP);
+        for place in 0..cells.len() {
+            let cell = even_part(line, split.inside(), cells.len(), place, CELL_GAP);
             // Each chart a darker pane, so the arrangement reads.
             ui.painter().rect_filled(cell, 2.0, theme::chrome());
             candles(ui, cell.shrink(1.0), CANDLE_STEP, chart);

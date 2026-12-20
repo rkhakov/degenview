@@ -33,7 +33,7 @@ use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
-use degenview_chart_core::grid::{ChartColumn, resolved as resolved_columns};
+use degenview_chart_core::grid::ChartGrid;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use drawing::is_lockable;
@@ -159,7 +159,8 @@ pub struct PersistedWorkspace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watchlist_selected_list: Option<EntryId>,
     pub charts: Vec<PersistedChart>,
-    pub columns: Vec<ChartColumn>,
+    #[serde(flatten)]
+    pub grid: ChartGrid,
     pub focused: Option<u64>,
     /// The id the tab's next chart or column gets. Saved because a removed chart's id is gone from
     /// `charts` but not from what refers to it. Rows from before this field have 0.
@@ -253,7 +254,7 @@ pub struct ChartWorkspace {
     /// timeframes are linked). [`ChartWorkspace::timeframe`] is the one the tab reports.
     shared_timeframe: Timeframe,
     charts: Vec<Chart>,
-    columns: Vec<ChartColumn>,
+    grid: ChartGrid,
     /// Which parts of horizontal navigation the charts share. Saved with the layout.
     sync: ChartSyncSettings,
     /// Carries one chart's navigation to the others of this workspace, and no further.
@@ -420,7 +421,7 @@ impl ChartWorkspace {
             id,
             shared_timeframe: timeframe,
             charts: Vec::new(),
-            columns: Vec::new(),
+            grid: ChartGrid::default(),
             sync: ChartSyncSettings::default(),
             sync_hub: SyncHub::default(),
             focused: None,
@@ -494,7 +495,7 @@ impl ChartWorkspace {
             watchlist_shows_detail,
             watchlist_selected_list,
             charts,
-            columns,
+            grid,
             focused,
             next_id,
             sync,
@@ -555,7 +556,7 @@ impl ChartWorkspace {
             .collect();
         workspace.reserve_ids(next_id.checked_sub(1));
         workspace.reserve_ids(chart_ids.iter().copied().chain(alerted));
-        workspace.columns = resolved_columns(Some(&columns), &chart_ids, &mut workspace.next_id);
+        workspace.grid = ChartGrid::resolved(Some(&grid), &chart_ids, &mut workspace.next_id);
         if workspace
             .focused
             .is_none_or(|id| !workspace.charts.iter().any(|c| c.id == id))
@@ -886,6 +887,7 @@ mod tests {
     use crate::host::paper::PaperHost;
     use crate::model::{IndicatorConfig, SavedView};
     use crate::workspace::test_support::empty_workspace;
+    use degenview_chart_core::grid::ChartLine;
 
     #[test]
     fn closing_the_sidebar_stops_its_quote_demand_at_once() {
@@ -1354,7 +1356,7 @@ mod tests {
     fn a_new_tab_has_no_chart_and_is_clean() {
         let workspace = empty_workspace(3);
         assert!(workspace.charts.is_empty());
-        assert!(workspace.columns.is_empty());
+        assert!(workspace.grid.lines.is_empty());
         assert_eq!(workspace.focused, None);
         assert!(!workspace.is_dirty(), "an empty tab has nothing to save");
         assert_eq!(workspace.title(), "New tab");
@@ -1460,7 +1462,10 @@ mod tests {
                     legend_collapsed: false,
                 },
             ],
-            columns: vec![ChartColumn::new(10, vec![1]), ChartColumn::new(11, vec![2])],
+            grid: ChartGrid::columns(vec![
+                ChartLine::new(10, vec![1]),
+                ChartLine::new(11, vec![2]),
+            ]),
             focused: Some(2),
             next_id: 5,
             sync: ChartSyncSettings {

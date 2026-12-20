@@ -187,12 +187,15 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   disabled when the stack is empty. They also take back a replaced chart market.
 - **Alert** starts a price alert on the focused chart's market (`create_alert_for_focused_chart`); it
   opens the alert editor, never saves one, and is disabled for a market with no price feed.
-- **Chart grid** offers one shape for each count from 1 to 6 (`degenview_chart_core::grid::PRESETS`),
-  TradingView's own; 3 and 5 give the first column 65% of the width. The focused chart takes the first
-  place, the others follow down each column. Places left over are filled with copies of the focused
-  market chart. Portfolio cards and CoinMarketCap gauges are never copied (`Chart::can_copy`), so a tab
+- **Chart grid** offers TradingView's 55 shapes for 1 to 16 charts
+  (`degenview_chart_core::grid::PRESETS`), a row of glyphs for each count. Every split is even. A shape is cut into columns or into rows
+  (`Split`), and one that columns can make is always columns. A glyph too small for its lines draws
+  them 3 pt apart, fading out, as TradingView does; its tooltip says the shape in words. The focused
+  chart takes the card alone in its column or row, or the first place where there is none, and the
+  others follow line by line. Places left over are filled with copies of the focused market chart.
+  Portfolio cards and CoinMarketCap gauges are never copied (`Chart::can_copy`), so a tab
   of those alone cannot grow, and a copy's drawing groups get ids of their own; charts left over are named and removed
-  only once confirmed, since removing a chart has no Undo. The preset the grid is in is checked and
+  only once confirmed, since removing a chart has no Undo. The preset the grid is in is filled and
   picking it again changes nothing.
   With two or more market charts the menu has a second column, **Link charts**
   (`ui/workspace/link_charts.rs`, [what is linked](chart-sync.md)): a preset ends the menu, a switch
