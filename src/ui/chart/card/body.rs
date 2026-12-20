@@ -255,7 +255,7 @@ impl ChartCard {
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
         let held = on_marker
-            || self.legend_has_pointer(ui.ctx())
+            || (self.legend_has_pointer(ui.ctx()) && !self.layer.is_placing())
             || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
