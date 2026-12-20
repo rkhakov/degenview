@@ -1,5 +1,27 @@
 # Releases and updates guidance
 
+## This fork
+
+`rkhakov/degenview` releases Windows x64 only: the installer, the zip the updater downloads and the
+notes file. What this guide says about macOS, Linux, ARM64, Flatpak and Homebrew releases is
+upstream's; the app's code for them is unchanged. To release another platform, add its entry to the
+`release.yml` matrix, its names to the asset check and its rows to the downloads table. macOS also
+needs upstream's signing secrets.
+
+Needed once, before the first release:
+
+1. Enable workflows on the repository's Actions tab: GitHub leaves them off in a fork.
+2. Turn on Immutable releases (Settings > General > Releases). Without it the app offers only a
+   manual download, and `tools/release.sh` refuses to start.
+3. Add an SSH key to the maintainer's GitHub account as a **Signing Key** (a key added for
+   authentication does not count), then set `gpg.format` to `ssh` and `user.signingkey` to its `.pub`
+   file in git.
+4. On Windows, install `jq` and run `tools/release.sh` from Git Bash.
+
+The version in `Cargo.toml` is upstream's; release the next `-rc.N` after it. When a rebase on
+upstream conflicts on the version, keep the higher one: the app never offers a version that is not
+newer than its own.
+
 ## Release procedure
 
 `Cargo.toml` is the only app-version source (read by About, update checks, `tools/bundle.sh`).
@@ -47,14 +69,14 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
    `main` contains that commit, Cargo's version matches and only `changes/README.md` remains.
    Never squash or rebase the release PR, or reuse or move a published tag. Fix a bad release
    with a new version and rerun a failed tagged build through the Release workflow dispatch.
-3. Watch with `gh run watch` and verify all eleven assets: macOS arm64 zip and disk image,
-   Windows x64/ARM64 zip and installer, Linux x64/arm64 tarball and Flatpak, and the notes file. Hyphenated versions
+3. Watch with `gh run watch` and verify all three assets: the Windows x64
+   installer and zip, and the notes file. Hyphenated versions
    publish as GitHub prereleases. The workflow uses the tagged commit, including its notes step.
 
 - Releases build without a cache. CI caches from pushes to `main` only, and PRs can restore
   that cache. See [Build hardening](#build-hardening).
-- The Release workflow calls `flatpak.yml` for both CPUs in the Flatpak SDK before publishing.
-  `flatpak-check.yml` is the pre-tag x86_64 manifest check (manifest PRs, weekly and on demand,
+- The Release workflow does not build the Flatpak here.
+  `flatpak-check.yml` is the x86_64 manifest check (manifest PRs, weekly and on demand,
   no dependency trigger). The updater ignores Flatpak bundles. See [Flatpak](../flatpak.md).
 - Separate retries cover `stapler staple` and `stapler validate` (~10 min total, for
   exit 68). A validate connectivity failure still runs `codesign --verify` and
@@ -133,7 +155,7 @@ until a candidate updates to the next one.
 - Keep the suffix `-macos-arm64.zip` with the `DegenView.app` layout, and
   `-windows-x64.zip` with `degenview.exe` at the zip root. The updater takes only the asset named
   exactly `DegenView-<tag><suffix>` and checks GitHub's digest. The release job requires `dist/` to
-  hold exactly the eleven expected names; `gh release create "$TAG" dist/*` drafts, uploads and
+  hold exactly the three expected names; `gh release create "$TAG" dist/*` drafts, uploads and
   publishes; the workflow verifies release and assets last.
 - **No Intel macOS build.** macOS ships for Apple Silicon only. An Intel install from an earlier
   release is still told about new versions, with "This release has no download for this computer."
@@ -184,7 +206,7 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   together); Flatpak `prepare` runs on `ubuntu-24.04`, not `-latest`, matching the generator file's
   Python.
 - **Provenance.** `release` attests every asset (`actions/attest-build-provenance`); verify with
-  `gh attestation verify <file> --repo degenview/degenview`. Not a substitute for an app-checked
+  `gh attestation verify <file> --repo rkhakov/degenview`. Not a substitute for an app-checked
   signature (follow-up in "Trust and packaging").
 - **Dependencies.** `supply-chain.yml` runs `cargo deny` (`deny.toml`: RustSec advisories, yanked
   crates, crates.io only, license allow list, banned TLS stacks) on every PR and weekly. An `ignore`

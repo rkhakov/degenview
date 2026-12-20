@@ -1,6 +1,6 @@
 # Flatpak
 
-Every release carries `DegenView-<tag>-linux-x64.flatpak` and `DegenView-<tag>-linux-arm64.flatpak` next to the Linux tarballs. The app id is
+Every upstream release carries `DegenView-<tag>-linux-x64.flatpak` and `DegenView-<tag>-linux-arm64.flatpak` next to the Linux tarballs; this fork's releases are Windows x64 only. The app id is
 `es.nico.degenview`, the same as the window's `app_id` in `src/lib.rs`; it is permanent once
 published, so do not rename it.
 
@@ -12,7 +12,7 @@ published, so do not rename it.
 | `packaging/flatpak/es.nico.degenview.desktop` | Launcher (the tarball keeps `packaging/degenview.desktop`) |
 | `packaging/flatpak/es.nico.degenview.metainfo.xml` | AppStream metadata; the `0.0.0` release is a placeholder |
 | `.github/workflows/flatpak.yml` | Reusable workflow that produces the bundle |
-| `.github/workflows/release.yml` | Calls it for a tag; the `release` job waits for it, so the bundle is attached before the release is published (releases are immutable) |
+| `.github/workflows/release.yml` | Upstream's calls it for a tag, before the release is published (releases are immutable); this fork's does not |
 | `.github/workflows/flatpak-check.yml` | Calls it on pull requests that touch the packaging, weekly on `main`, and on demand; not on `Cargo.toml`/`Cargo.lock` changes (see below) |
 
 The workflow runs in two jobs. `prepare` runs on the plain runner: it generates
@@ -104,8 +104,7 @@ flatpak install degenview es.nico.degenview//stable   # or //beta
 
 **When it runs.** This fork does not publish to that repo: `release.yml` no longer asks
 `degenview/flatpak` to run its `Publish` workflow (the job, `notify-flatpak`, and its
-`flatpak-notify` environment are gone). The release still builds and attaches the `.flatpak`
-bundles; nothing puts them into a Flatpak repo.
+`flatpak-notify` environment are gone), nor builds the bundles.
 
 The runtime still comes from Flathub, so it must be a configured remote (or the `.flatpakref`, which
 names it, is used). **Not verified:** none of this has run on Linux: the published repo, copying a final
