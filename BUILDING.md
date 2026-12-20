@@ -109,20 +109,19 @@ approve the first launch.
 
 ## Releases
 
-Push a tag like `v0.1.0` and the Release workflow builds macOS (arm64 and Intel, as a disk image and a
-zip), Windows (x64 and ARM64, each an installer and a portable zip), and Linux binaries (a tarball and a
-Flatpak), then publishes a GitHub release you can download.
+`tools/release.sh <version>` cuts a release from `main`: it bumps the version, merges the release pull
+request and pushes the signed tag `v<version>`. The tag starts the Release workflow, which builds
+Windows x64 and publishes a [GitHub release](https://github.com/rkhakov/degenview/releases) with:
 
-The Release workflow signs the macOS builds the same way as above, then notarizes and staples them. It
-reads these repository secrets: `MACOS_CERT_P12` (base64 `.p12` of the Developer ID Application
-certificate and key), `MACOS_CERT_PASSWORD`, `MACOS_CODESIGN_IDENTITY`,
-`MACOS_KEYCHAIN_ACCESS_GROUP` (`TEAMID.es.nico.degenview.shared`), `MACOS_PROFILE_APP` and
-`MACOS_PROFILE_HELPER` (base64 provisioning profiles), and an App Store Connect API key
-for `notarytool`: `ASC_KEY_P8` (base64 `.p8`), `ASC_KEY_ID`, `ASC_ISSUER_ID`.
+| File | For |
+| --- | --- |
+| `DegenView-<tag>-windows-x64-setup.exe` | The installer |
+| `DegenView-<tag>-windows-x64.zip` | The portable build, and what the app downloads to update itself |
+| `DegenView-<tag>-notes.json` | The changes the app shows before it updates |
 
-On macOS the disk image holds the signed and notarized app. The app updates itself from inside the
-app by downloading the `.zip` with the same app in it, so it must stay in Applications and not on the
-disk image.
+A running DegenView looks for a newer release shortly after it starts and every six hours, and shows a
+button in the tab bar that installs it. What the repository needs once before its first release, and how
+to pick the version: [Releases and updates](docs/agent-guides/releases-updates.md#this-fork).
 
 ## More
 
