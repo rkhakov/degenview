@@ -95,7 +95,8 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
    them with the removed fragments and the version bump. Preview with `--dry-run`. Invalid,
    untracked, ignored or modified fragments fail before edits. Empty releases still get a heading and
    an entry. Candidate releases up to 0.6.0-rc.41 are in `CHANGELOG.md` only.
-3. **Release page.** `tools/changelog.sh notes <tag> <prev>`:
+3. **Release page.** `tools/changelog.sh notes <tag> <prev>`, with `<prev>` read from `CHANGELOG.md`
+   (this fork lacks upstream's tags, and without a `<prev>` the whole history overflows the page):
    - A candidate: its `CHANGELOG.md` section, then one folded `<details>` block per language.
    - A stable release: everything since the previous stable release under `# Changes since <prev>`,
      by rank, without candidate-only fixes, then the language blocks. Its own section comes first,
