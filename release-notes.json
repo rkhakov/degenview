@@ -1,6 +1,11 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.58",
+      "date": "2026-12-20",
+      "changes": []
+    },
+    {
       "version": "0.6.0-rc.57",
       "date": "2026-12-20",
       "changes": [
