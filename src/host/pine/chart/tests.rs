@@ -200,12 +200,17 @@ fn a_frame_drawn_while_a_script_runs_asks_for_no_later_frame() {
 /// that asked for it, not the one the run started in.
 #[test]
 fn an_answer_wakes_the_window_that_asked_for_it() {
+    // Only wakes from another thread are the answer's: the answer can land before `update`
+    // returns, so a count taken after it may already hold the wake being waited for.
     fn counted() -> (egui::Context, Arc<AtomicUsize>) {
         let ctx = egui::Context::default();
         let woken = Arc::new(AtomicUsize::new(0));
         let count = Arc::clone(&woken);
+        let test = std::thread::current().id();
         ctx.set_request_repaint_callback(move |_| {
-            count.fetch_add(1, Ordering::SeqCst);
+            if std::thread::current().id() != test {
+                count.fetch_add(1, Ordering::SeqCst);
+            }
         });
         (ctx, woken)
     }
@@ -224,9 +229,8 @@ fn an_answer_wakes_the_window_that_asked_for_it() {
 
     let more = hourly(31);
     runs.update(&second, &frame(&more, &symbol), &instances);
-    let asked = second_woken.load(Ordering::SeqCst);
     wait_until("the answer never woke the window that asked", || {
-        second_woken.load(Ordering::SeqCst) > asked
+        second_woken.load(Ordering::SeqCst) > 0
     });
 }
 
