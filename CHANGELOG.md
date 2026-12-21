@@ -4,6 +4,13 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.61 (2026-12-21)
+
+### Fixed
+
+- Open charts use less processor time, and a tab in the background stops streaming its charts until you return to it.
+- The Alerts window now updates on its own instead of waiting for the pointer to move over it: deleted, paused, edited, new and fired alerts, the distance to each target, trigger times and webhook results.
+
 ## 0.6.0-rc.60 (2026-12-21)
 
 ### New
