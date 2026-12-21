@@ -3,8 +3,8 @@
 //! end (`leading_inset` keeps tabs clear of them). Windows and Linux have no decorations; the
 //! strip draws minimize / maximize / close at its right end (`trailing_inset`), and the app draws
 //! the resize borders too ([`handle_resize_edges`]): neither system leaves an undecorated window
-//! a native one. On Windows `winit` makes the client area cover the whole window, but for one row
-//! at the top.
+//! a native one. On Windows the client area covers the whole window: `winit` moves it down a row
+//! for the drop shadow, and `native_bridge::fit_client_areas` puts it back.
 
 use crate::i18n::{tr, tr_c};
 use crate::native_bridge;
