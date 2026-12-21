@@ -1,6 +1,40 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.61",
+      "date": "2026-12-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Open charts use less processor time, and a tab in the background stops streaming its charts until you return to it.",
+            "de": "Offene Charts brauchen weniger Prozessorzeit, und ein Tab im Hintergrund streamt seine Charts erst wieder, wenn du zu ihm zurückkehrst.",
+            "es": "Los gráficos abiertos consumen menos tiempo de procesador, y una pestaña en segundo plano deja de transmitir sus gráficos hasta que vuelvas a ella.",
+            "hi": "खुले चार्ट अब कम प्रोसेसर समय लेते हैं, और बैकग्राउंड का टैब अपने चार्ट की स्ट्रीमिंग तब तक रोक देता है जब तक आप उस पर वापस नहीं आते।",
+            "pl": "Otwarte wykresy zużywają mniej czasu procesora, a karta w tle wstrzymuje strumieniowanie swoich wykresów, dopóki do niej nie wrócisz.",
+            "ru": "Открытые графики меньше нагружают процессор, а вкладка в фоне не получает поток данных для своих графиков, пока вы к ней не вернётесь.",
+            "zh": "打开的图表占用更少的处理器时间；后台标签页会暂停其图表的实时数据流，直到你回到该标签页。",
+            "zh-Hant": "開啟的圖表占用更少的處理器時間；背景分頁會暫停其圖表的即時資料串流，直到你回到該分頁。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The Alerts window now updates on its own instead of waiting for the pointer to move over it: deleted, paused, edited, new and fired alerts, the distance to each target, trigger times and webhook results.",
+            "de": "Das Fenster „Alarme“ aktualisiert sich jetzt von selbst, statt zu warten, bis der Mauszeiger darüber bewegt wird: gelöschte, pausierte, bearbeitete, neue und ausgelöste Alarme, der Abstand zum Ziel, Auslösezeiten und Webhook-Ergebnisse.",
+            "es": "La ventana Alertas ahora se actualiza sola en lugar de esperar a que muevas el puntero sobre ella: alertas eliminadas, pausadas, editadas, nuevas y disparadas, la distancia a cada objetivo, las horas de disparo y los resultados de los webhooks.",
+            "ru": "Окно «Оповещения» теперь обновляется само, а не ждёт, пока над ним проведут указателем: удалённые, приостановленные, изменённые, новые и сработавшие оповещения, расстояние до цели, время срабатывания и результаты Webhook.",
+            "zh": "“提醒”窗口现在会自行更新，不必等到指针移到窗口上：删除、暂停、编辑、新增和已触发的提醒，与目标的距离，触发时间以及 Webhook 结果都会立即显示。",
+            "zh-Hant": "「提醒」視窗現在會自行更新，不必等到指標移到視窗上：刪除、暫停、編輯、新增和已觸發的提醒，與目標的距離，觸發時間以及 Webhook 結果都會立即顯示。",
+            "hi": "अलर्ट विंडो अब पॉइंटर के उस पर आने का इंतज़ार किए बिना खुद अपडेट होती है: डिलीट, रोके गए, संपादित, नए और ट्रिगर हुए अलर्ट, लक्ष्य से दूरी, ट्रिगर का समय और Webhook के नतीजे।",
+            "pl": "Okno Alarmy odświeża się teraz samo, zamiast czekać, aż przesuniesz nad nie wskaźnik: usunięte, wstrzymane, edytowane, nowe i wyzwolone alarmy, odległość od celu, czasy wyzwolenia i wyniki webhooków."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.60",
       "date": "2026-12-21",
       "changes": [
