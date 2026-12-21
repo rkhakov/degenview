@@ -79,7 +79,7 @@ impl ScreenerHost {
             Market::Spot => &mut inner.spot,
             Market::Perpetual => &mut inner.perpetual,
         };
-        slot.lease.renew(LEASE);
+        slot.lease.renew(LEASE, ctx.into());
         let widest = slot.wants.merge(want, now_ms());
         let state = Arc::clone(
             slot.state
@@ -87,8 +87,7 @@ impl ScreenerHost {
         );
         lock(&state).set_want(widest);
         if slot.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
-            let feed =
-                ScreenerFeed::start(Arc::clone(&state), slot.lease.clone(), ctx.into(), sources);
+            let feed = ScreenerFeed::start(Arc::clone(&state), slot.lease.clone(), sources);
             slot.feed = Some(feed);
         }
         drop(inner);

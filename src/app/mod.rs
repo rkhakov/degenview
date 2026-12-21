@@ -20,7 +20,7 @@ use crate::app::session::SessionState;
 use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
-use crate::app::tabs::TabState;
+use crate::app::tabs::{AppRevisions, TabState};
 use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
@@ -180,6 +180,8 @@ pub struct DegenViewApp {
     mcp: McpState,
     /// Price and script alerts: the host, the runtime, FX rates, the Alerts window, the banner.
     alerts: AlertCoordinator,
+    /// The alerts' revision, and the banner up, the windows were last repainted for.
+    alerts_shown: (u64, Option<(u64, i64)>),
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     _pine_worker: crate::host::alert::pine_worker::PineWorker,
     check_legacy_alerts: bool,
@@ -238,20 +240,20 @@ impl DegenViewApp {
 
         let watchlist = Arc::new(Mutex::new(WatchlistStore::new(store.clone())));
         let quote_book = WatchlistQuoteBook::default();
-        let repaint_ctx = creation.egui_ctx.clone();
+        // Made before any window draws, these wake the root: its frame reads what changed and asks
+        // the windows that show it for theirs.
         let quote_coordinator = WatchlistQuoteCoordinator::new(
             quote_book.clone(),
-            Arc::new(move || repaint_ctx.request_repaint()),
+            crate::host::waker(&creation.egui_ctx),
         );
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
         ));
-        let portfolio_repaint = creation.egui_ctx.clone();
         let portfolio_quotes = PortfolioQuoteFeed::new(
             quote_book.clone(),
             quote_coordinator.clone(),
             fx_rates.clone(),
-            Arc::new(move || portfolio_repaint.request_repaint()),
+            crate::host::waker(&creation.egui_ctx),
         );
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
@@ -271,19 +273,18 @@ impl DegenViewApp {
         {
             // The secure storage is asked off the window's thread; a window that showed "checking"
             // is drawn again when it answers.
-            let repaint = creation.egui_ctx.clone();
             snapshots
                 .secrets()
-                .set_on_ready(Arc::new(move || repaint.request_repaint()));
+                .set_on_ready(crate::host::waker(&creation.egui_ctx));
         }
         let tab_title_host = TabTitleHost::load(store.clone());
         let tab_link_host = TabLinkHost::load(store.clone());
         let editor_themes = {
             let loaded = lock(&store).load_editor_themes();
-            let repaint = creation.egui_ctx.clone();
+            let repaint = crate::host::waker(&creation.egui_ctx);
             let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
                 crate::service::editor_theme::fonts::system_font_dirs(),
-                move || repaint.request_repaint(),
+                move || repaint(),
             );
             let host = EditorThemeHost::new(loaded, catalog);
             host.attach(&creation.egui_ctx);
@@ -315,10 +316,9 @@ impl DegenViewApp {
             }
         }
         let mcp = {
-            let ctx = creation.egui_ctx.clone();
             McpState::load(
                 store.clone(),
-                Arc::new(move || ctx.request_repaint()),
+                crate::host::waker(&creation.egui_ctx),
                 crate::mcp::state::QuoteAccess {
                     book: quote_book.clone(),
                     coordinator: quote_coordinator.clone(),
@@ -346,7 +346,7 @@ impl DegenViewApp {
                 // The sync page lives in the Settings window, a viewport of its own: waking only the
                 // root one leaves that page showing stale state until the mouse moves.
                 Arc::new(move || {
-                    ctx.request_repaint();
+                    ctx.request_repaint_of(egui::ViewportId::ROOT);
                     ctx.request_repaint_of(settings_viewport_id());
                 }),
             )
@@ -412,7 +412,6 @@ impl DegenViewApp {
                             quote_book.clone(),
                             quote_coordinator.clone(),
                             store.clone(),
-                            &creation.egui_ctx,
                         )),
                     ))),
                     PersistedTab::Special(PersistedSpecialTab {
@@ -490,6 +489,7 @@ impl DegenViewApp {
             editor_themes,
             mcp,
             alerts,
+            alerts_shown: Default::default(),
             pine_host,
             _pine_worker: pine_worker,
             check_legacy_alerts: true,
@@ -523,7 +523,6 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
         self.sync_doji_viewport(ctx);
-        self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
             self.fundamentals
@@ -535,6 +534,8 @@ impl eframe::App for DegenViewApp {
                 }),
         );
         self.tick_alerts(ctx);
+        // After the turn: it asks the window to draw what the turn changed.
+        self.sync_alerts_viewport(ctx);
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.migrate_pine_alerts();
         self.tick_mcp(ctx);
@@ -545,15 +546,18 @@ impl eframe::App for DegenViewApp {
         }
         self.tick_sync(ctx);
         self.tick_editor_themes();
-        // Drawings shared between charts change from any tab, window or Mac.
+        self.follow_shared_drawings(ctx);
+        let now = std::time::Instant::now();
+        self.tabs.each_chart(|workspace| workspace.rest_unseen(now));
+        let app = AppRevisions {
+            broker: self.broker_host.revision(),
+            paper: lock(&self.paper).revision(),
+            portfolio: lock(&self.portfolio).revision(),
+            valuations: self.portfolio_quotes.revision(),
+            editor_themes: self.editor_themes.revision(),
+        };
         self.tabs
-            .each_chart(|workspace| workspace.follow_shared_drawings());
-        self.tabs.tick_quotes(
-            ctx,
-            &self.quote_book,
-            &self.quote_coordinator,
-            self.broker_host.revision(),
-        );
+            .tick_quotes(ctx, &self.quote_book, &self.quote_coordinator, app);
         self.tick_broker_notices();
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
@@ -576,8 +580,8 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_doji_viewport(&ctx);
-        self.sync_alerts_viewport(&ctx);
         self.tick_alerts(&ctx);
+        self.sync_alerts_viewport(&ctx);
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit
@@ -611,6 +615,23 @@ impl eframe::App for DegenViewApp {
 }
 
 impl DegenViewApp {
+    /// Brings every chart's shared drawings up to date with what any tab, window or Mac changed,
+    /// and repaints the windows when one did: they show the drawings, the root window applies them.
+    fn follow_shared_drawings(&self, ctx: &egui::Context) {
+        let generations = || {
+            let mut generations = Vec::new();
+            self.tabs
+                .each_chart(|workspace| generations.push(workspace.shared_drawings_generation()));
+            generations
+        };
+        let before = generations();
+        self.tabs
+            .each_chart(|workspace| workspace.follow_shared_drawings());
+        if generations() != before {
+            self.tabs.repaint_windows(ctx);
+        }
+    }
+
     /// Writes the window's frame for the next launch once it has held still for `settle_ms`; a
     /// failed write is offered again on the next tick.
     fn save_window_frame(&self, settle_ms: u64) {

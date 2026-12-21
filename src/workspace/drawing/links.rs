@@ -263,7 +263,7 @@ impl ChartWorkspace {
         let (sender, receiver) = mpsc::channel();
         self.content.links.inbox = Some(receiver);
         self.say(tr!("Fetching the preview…"), false);
-        let ctx = ctx.clone();
+        let repaint = crate::service::notify::Notify::from(ctx);
         let store = self.store.clone();
         work_queue::LINKS.submit(move || {
             let result = link_fetch::fetch(&link, crate::clock::now_ms()).map(|preview| {
@@ -284,7 +284,7 @@ impl ChartWorkspace {
                 link,
                 result,
             });
-            ctx.request_repaint();
+            repaint.notify();
         });
     }
 

@@ -59,7 +59,7 @@ impl Rig {
         let mut ids = Vec::new();
         for symbol in symbols {
             let id = workspace
-                .add_chart_for(&InstrumentId::new(DataSource::Binance, *symbol), &ctx)
+                .add_chart_for(&InstrumentId::new(DataSource::Binance, *symbol))
                 .chart_id;
             let index = workspace.chart_index(id).expect("the chart");
             workspace.charts[index].candles = series(300);

@@ -76,12 +76,13 @@ pub(in crate::ui) fn prediction_icon(ui: &Ui, rect: Rect, symbol: &str, url: Opt
             .fit_to_exact_size(rect.size())
             .corner_radius(CornerRadius::same((rect.width() / 2.0) as u8))
             .show_loading_spinner(false);
-        if image
-            .load_for_size(ui.ctx(), rect.size())
-            .is_ok_and(|poll| poll.is_ready())
-        {
-            image.paint_at(ui, rect);
-            return;
+        match image.load_for_size(ui.ctx(), rect.size()) {
+            Ok(poll) if poll.is_ready() => {
+                image.paint_at(ui, rect);
+                return;
+            }
+            Ok(_) => kit::await_decode(ui.ctx(), url),
+            Err(_) => {}
         }
     }
     monogram(ui, rect, symbol);

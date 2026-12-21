@@ -4,7 +4,6 @@ use crate::model::pine::logs_view::{Levels, SearchOptions};
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::ChartCard;
 use degenview_pine::logs::LogLevel;
-use eframe::egui::Context;
 
 fn workspace_on(store: &SharedStore) -> ChartWorkspace {
     let book = WatchlistQuoteBook::default();
@@ -27,9 +26,8 @@ fn store() -> SharedStore {
 /// A workspace with one chart that has two scripts of the same name and one of another.
 fn rig() -> (ChartWorkspace, u64, [u64; 3]) {
     let mut workspace = workspace_on(&store());
-    let ctx = Context::default();
     let chart = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     let card = &mut workspace
         .charts
@@ -146,9 +144,8 @@ fn the_panes_options_are_remembered_on_this_machine_but_not_its_messages() {
     let shared = store();
     {
         let mut workspace = workspace_on(&shared);
-        let ctx = Context::default();
         let chart = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         workspace.open_pine_logs(chart, None);
         let view = &mut workspace.context.logs.view;

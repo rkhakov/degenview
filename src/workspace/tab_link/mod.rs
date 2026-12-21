@@ -156,9 +156,8 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         item: &crate::model::watchlist::WatchlistInstrument,
-        ctx: &egui::Context,
     ) {
-        if self.switch_chart(chart_id, item, ctx) {
+        if self.switch_chart(chart_id, item) {
             self.forget_steps_of_a_left_market(chart_id);
         }
     }
@@ -177,9 +176,8 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         item: &crate::model::watchlist::WatchlistInstrument,
-        ctx: &egui::Context,
     ) {
-        self.switch_chart_outside_undo(chart_id, item, ctx);
+        self.switch_chart_outside_undo(chart_id, item);
     }
 
     /// Applies what the group says. Returns whether anything on the tab changed.
@@ -220,11 +218,11 @@ impl ChartWorkspace {
                 if !shows_it {
                     // A delivery moves no focus, even when it goes past the focused gauge.
                     let focused = self.focused;
-                    self.switch_chart_outside_undo(chart_id, item, ctx);
+                    self.switch_chart_outside_undo(chart_id, item);
                     self.focused = focused;
                 }
                 // Linked charts come along, even to a market the addressed one already shows.
-                let followers = self.follow_symbol(chart_id, ctx);
+                let followers = self.follow_symbol(chart_id);
                 for (follower, _) in &followers {
                     self.forget_steps_of_a_left_market(*follower);
                 }
@@ -245,7 +243,7 @@ impl ChartWorkspace {
                 if self.replay.is_bar_visible() || self.timeframe() == *timeframe {
                     false
                 } else {
-                    self.apply_timeframe(*timeframe, ctx)
+                    self.apply_timeframe(*timeframe)
                 }
             }
             // The focused chart follows it before it next draws (`follow_sync`), once it has bars:
@@ -272,7 +270,7 @@ impl ChartWorkspace {
     /// Watches a symbol the group asked for: once it has candles it is accepted; if its first
     /// fetch fails with none, the charts go back to what they showed. Called every frame, after
     /// the fetches were received.
-    pub(super) fn tick_link_probation(&mut self, ctx: &egui::Context) {
+    pub(super) fn tick_link_probation(&mut self) {
         let Some(probation) = &self.link_state.probation else {
             return;
         };
@@ -307,7 +305,7 @@ impl ChartWorkspace {
                         && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
                 });
                 if still_there {
-                    self.put_back(chart_id, before.returning_from(market.source), ctx);
+                    self.put_back(chart_id, before.returning_from(market.source));
                     self.forget_steps_of_a_left_market(chart_id);
                 }
             }

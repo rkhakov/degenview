@@ -41,7 +41,7 @@ impl ChartWorkspace {
 
     /// Takes a preset picked in the toolbar. One that closes charts asks first: a closed chart
     /// cannot be undone.
-    pub(in crate::workspace) fn pick_preset(&mut self, preset: Preset, ctx: &egui::Context) {
+    pub(in crate::workspace) fn pick_preset(&mut self, preset: Preset) {
         if preset.matches(&self.grid) || preset.charts() > self.most_preset_charts() {
             return;
         }
@@ -50,7 +50,7 @@ impl ChartWorkspace {
             .close
             .is_empty()
         {
-            self.apply_preset(preset, ctx);
+            self.apply_preset(preset);
         } else {
             self.applying_preset = Some(preset);
         }
@@ -88,14 +88,14 @@ impl ChartWorkspace {
             },
         );
         if result == Some(crate::ui::kit::ConfirmOutcome::Confirmed) {
-            self.apply_preset(preset, ctx);
+            self.apply_preset(preset);
         }
         if result.is_some() {
             self.applying_preset = None;
         }
     }
 
-    pub(in crate::workspace) fn apply_preset(&mut self, preset: Preset, ctx: &egui::Context) {
+    pub(in crate::workspace) fn apply_preset(&mut self, preset: Preset) {
         let source = self.preset_source();
         let plan = preset.plan(&self.grid, self.resolved_focused_id());
         for chart in plan.close {
@@ -103,7 +103,7 @@ impl ChartWorkspace {
         }
         let mut charts = plan.keep;
         if let Some(source) = source {
-            charts.extend((0..plan.missing).filter_map(|_| self.copy_chart(source, ctx)));
+            charts.extend((0..plan.missing).filter_map(|_| self.copy_chart(source)));
         }
         self.grid = preset.arrange(&charts, &mut self.next_id);
         self.follow_shared_drawings();

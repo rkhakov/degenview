@@ -124,10 +124,9 @@ mod tests {
 
     #[test]
     fn a_dragged_point_changes_its_own_input_as_one_step() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         let id = workspace
             .insert_script(chart, NewScript::new(None, "R", SCRIPT))
             .unwrap();
@@ -152,7 +151,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         assert_eq!(workspace.marked_script(chart), None);
         workspace.select_indicator(chart, IndicatorKey::Script(3));
         assert_eq!(workspace.marked_script(chart), Some(3));
@@ -165,10 +164,9 @@ mod tests {
     /// go of: its points would otherwise take the press meant for the drawing under them.
     #[test]
     fn selecting_a_drawing_lets_go_of_the_indicator() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         workspace.select_indicator(chart, IndicatorKey::Script(3));
         workspace.select_drawings(chart, vec![1]);
         assert_eq!(workspace.selected_on(chart), None);
@@ -183,10 +181,9 @@ mod tests {
     /// settings hang from) must not leave the points of the first on the chart.
     #[test]
     fn selecting_another_script_puts_the_first_ones_settings_away() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         let add = |workspace: &mut ChartWorkspace| {
             workspace
                 .insert_script(chart, NewScript::new(None, "R", SCRIPT))
@@ -203,10 +200,9 @@ mod tests {
 
     #[test]
     fn the_selection_goes_with_its_indicator() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let chart = workspace.add_chart_for(&btc).chart_id;
         let id = workspace
             .insert_script(chart, NewScript::new(None, "R", SCRIPT))
             .unwrap();

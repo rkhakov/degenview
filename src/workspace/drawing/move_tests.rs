@@ -59,8 +59,7 @@ fn undo_during_a_held_arrow_takes_back_that_move_and_no_other_edit() {
     rig.workspace.tools.select(chart, vec![1]);
     rig.frame(vec![arrow(true)]);
 
-    let ctx = rig.ctx.clone();
-    rig.workspace.undo(&ctx);
+    rig.workspace.undo();
     rig.frame(vec![arrow(false)]);
     rig.settle();
 
@@ -69,7 +68,7 @@ fn undo_during_a_held_arrow_takes_back_that_move_and_no_other_edit() {
     assert_eq!(drawings[1].anchors(), edited.anchors(), "the edit stays");
 
     // And it is there to redo.
-    rig.workspace.redo(&ctx);
+    rig.workspace.redo();
     assert_eq!(starts(&rig), [271, 270]);
 }
 

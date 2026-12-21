@@ -457,12 +457,12 @@ fn on_thread<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
 ) -> Result<Receiver<T>, String> {
     let (send, receive) = mpsc::channel();
-    let repaint = ctx.clone();
+    let repaint = crate::service::notify::Notify::from(ctx);
     std::thread::Builder::new()
         .name(name.to_owned())
         .spawn(move || {
             let _ = send.send(work());
-            repaint.request_repaint();
+            repaint.notify();
         })
         .map_err(|error| error.to_string())?;
     Ok(receive)

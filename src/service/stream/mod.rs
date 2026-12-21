@@ -1,31 +1,39 @@
 //! What a socket feed that lives on a viewer's lease is made of, shared by the liquidation and the
 //! taker-flow feeds.
 //!
-//! A [`Stream`] runs one thread per `Session` (each reconnects with backoff). The viewer
-//! renews a [`Lease`] each frame it draws. A watchdog watches the lease: when it lapses (the panel
-//! closed, a tab in the background) it shuts every thread down together, whether it is reading, waiting
-//! to reconnect or still looking something up, so nothing keeps retrying for a viewer that left.
-//! Dropping the stream closes them at once.
+//! A [`Stream`] runs one thread per `Session` (each reconnects with backoff). Each viewer renews the
+//! [`Lease`] each frame it draws, and news wakes the viewers that hold it. A watchdog watches the
+//! lease: when it lapses (the panel closed, a tab in the background) it shuts every thread down
+//! together, whether it is reading, waiting to reconnect or still looking something up, so nothing
+//! keeps retrying for a viewer that left. Dropping the stream closes them at once.
 
 use crate::clock::now_ms;
 use crate::service::net::ws;
 use crate::service::notify::Notify;
 use degenview_market::venue::socket::{Frame, Session};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
+use degenview_market_core::lock::lock;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// How often a burst of messages asks for a repaint at most.
-const REPAINT_EVERY_MS: i64 = 250;
+/// How long what a message brought may wait to be drawn: however fast messages come, the window
+/// draws them once per this.
+pub(in crate::service) const REPAINT_WITHIN: Duration = Duration::from_millis(250);
 /// How often the watchdog looks at the lease.
 const WATCH_EVERY: Duration = Duration::from_millis(250);
 
-/// The time until which the viewer wants the feed, in milliseconds since the epoch.
+/// The windows that want the feed, and until when.
 #[derive(Clone)]
 pub struct Lease {
-    until: Arc<AtomicI64>,
+    viewers: Arc<Mutex<Vec<Viewer>>>,
     /// Tells the time, in the same milliseconds; a test brings its own.
     clock: fn() -> i64,
+}
+
+struct Viewer {
+    wake: Notify,
+    /// In milliseconds since the epoch.
+    until: i64,
 }
 
 impl Default for Lease {
@@ -37,27 +45,40 @@ impl Default for Lease {
 impl Lease {
     fn with_clock(clock: fn() -> i64) -> Self {
         Self {
-            until: Arc::default(),
+            viewers: Arc::default(),
             clock,
         }
     }
 
-    /// Wanted for `span` from now.
-    pub fn renew(&self, span: Duration) {
-        self.until
-            .store((self.clock)() + span.as_millis() as i64, Ordering::Release);
+    /// Wanted for `span` from now by the window `wake` wakes.
+    pub fn renew(&self, span: Duration, wake: Notify) {
+        let now = (self.clock)();
+        let mut viewers = lock(&self.viewers);
+        viewers.retain(|viewer| viewer.until > now && !viewer.wake.wakes_the_window_of(&wake));
+        viewers.push(Viewer {
+            wake,
+            until: now + span.as_millis() as i64,
+        });
     }
 
     fn is_held(&self) -> bool {
-        (self.clock)() < self.until.load(Ordering::Acquire)
+        let now = (self.clock)();
+        lock(&self.viewers).iter().any(|viewer| viewer.until > now)
+    }
+
+    fn wake(&self) {
+        let now = (self.clock)();
+        for viewer in lock(&self.viewers).iter() {
+            if viewer.until > now {
+                viewer.wake.notify_within(REPAINT_WITHIN);
+            }
+        }
     }
 }
 
 /// What the threads of one stream share.
 pub struct Worker {
     lease: Lease,
-    repaint: Notify,
-    last_repaint: AtomicI64,
     shutdown: AtomicBool,
     /// How many threads were started, and how many still run.
     started: AtomicUsize,
@@ -121,7 +142,9 @@ impl Worker {
     #[cfg(test)]
     pub fn stopped_while_wanted() -> Self {
         let worker = Self::detached(true);
-        worker.lease.renew(Duration::from_secs(60));
+        worker
+            .lease
+            .renew(Duration::from_secs(60), Notify::new(|| {}));
         worker
     }
 
@@ -130,8 +153,6 @@ impl Worker {
     pub fn detached(stopped: bool) -> Self {
         Self {
             lease: Lease::default(),
-            repaint: Notify::new(|| {}),
-            last_repaint: AtomicI64::new(0),
             shutdown: AtomicBool::new(stopped),
             started: AtomicUsize::new(0),
             running: AtomicUsize::new(0),
@@ -149,13 +170,11 @@ impl Worker {
         self.shutdown.load(Ordering::Acquire)
     }
 
-    /// Asks for a repaint, at most every 250 ms however many messages arrive.
+    /// Asks each viewer for a frame within [`REPAINT_WITHIN`]. Not at once: a frame asked for now
+    /// would be one per message, and the window keeps the soonest it was asked for, so one frame
+    /// shows a whole burst, its last message included.
     pub fn wake(&self) {
-        let now = (self.lease.clock)();
-        if now - self.last_repaint.load(Ordering::Relaxed) >= REPAINT_EVERY_MS {
-            self.last_repaint.store(now, Ordering::Relaxed);
-            self.repaint.notify();
-        }
+        self.lease.wake();
     }
 }
 
@@ -167,11 +186,9 @@ pub struct Stream {
 impl Stream {
     /// A stream with no threads yet. The lease must be held (renewed) first, or the watchdog ends
     /// it at once.
-    pub fn new(lease: Lease, repaint: Notify) -> Self {
+    pub fn new(lease: Lease) -> Self {
         let worker = Arc::new(Worker {
             lease,
-            repaint,
-            last_repaint: AtomicI64::new(0),
             shutdown: AtomicBool::new(false),
             started: AtomicUsize::new(0),
             running: AtomicUsize::new(0),
@@ -257,9 +274,11 @@ impl Drop for Stream {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicI64;
 
-    fn stream(lease: &Lease, repaint: Notify) -> Stream {
-        Stream::new(lease.clone(), repaint)
+    /// The wake of the one window the tests' feeds have.
+    fn window() -> Notify {
+        Notify::for_window(1, |_| {})
     }
 
     #[test]
@@ -306,40 +325,66 @@ mod tests {
         // On no stream: a watchdog would end one whose lease is not held yet.
         let worker = Worker::detached(false);
         assert!(!worker.is_wanted(), "no lease yet");
-        worker.lease.renew(Duration::from_secs(60));
+        worker.lease.renew(Duration::from_secs(60), window());
         assert!(worker.is_wanted());
-        worker.lease.renew(Duration::ZERO);
+        worker.lease.renew(Duration::ZERO, window());
         assert!(!worker.is_wanted());
     }
 
+    /// Each message asks for the same frame at the end of the pace, which the window draws once;
+    /// none asks for one at once, which would be a frame per message.
     #[test]
-    fn a_burst_asks_for_one_repaint() {
-        static NOW: AtomicI64 = AtomicI64::new(REPAINT_EVERY_MS);
-        let lease = Lease::with_clock(|| NOW.load(Ordering::SeqCst));
-        lease.renew(Duration::from_secs(60));
-        let asked = Arc::new(AtomicUsize::new(0));
-        let counter = Arc::clone(&asked);
-        let stream = stream(
-            &lease,
-            Notify::new(move || {
-                counter.fetch_add(1, Ordering::Relaxed);
-            }),
+    fn a_burst_asks_for_frames_within_the_pace_never_at_once() {
+        let worker = Worker::detached(false);
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let heard = Arc::clone(&asked);
+        worker.lease.renew(
+            Duration::from_secs(60),
+            Notify::within(move |delay| lock(&heard).push(delay)),
         );
         for _ in 0..50 {
-            stream.worker.wake();
+            worker.wake();
         }
-        assert_eq!(asked.load(Ordering::Relaxed), 1);
+        let asked = lock(&asked);
+        assert_eq!(asked.len(), 50);
+        assert!(asked.iter().all(|delay| *delay == REPAINT_WITHIN));
+    }
 
-        NOW.fetch_add(REPAINT_EVERY_MS, Ordering::SeqCst);
-        stream.worker.wake();
-        assert_eq!(asked.load(Ordering::Relaxed), 2, "the next burst");
+    /// Two windows can show one feed, and the one that opened it can close first: news wakes every
+    /// window that still draws it, once each however many of its frames asked, and no other.
+    #[test]
+    fn news_wakes_every_window_that_draws_the_feed() {
+        static NOW: AtomicI64 = AtomicI64::new(0);
+        let woken = Arc::new(Mutex::new(Vec::new()));
+        let wake = |window: u64| {
+            let woken = Arc::clone(&woken);
+            Notify::for_window(window, move |_| lock(&woken).push(window))
+        };
+        let worker = Worker {
+            lease: Lease::with_clock(|| NOW.load(Ordering::SeqCst)),
+            ..Worker::detached(false)
+        };
+        let span = Duration::from_secs(3);
+        worker.lease.renew(span, wake(1));
+        worker.lease.renew(span, wake(2));
+        worker.lease.renew(span, wake(2));
+        worker.wake();
+        assert_eq!(*lock(&woken), [1, 2]);
+
+        lock(&woken).clear();
+        NOW.store(2_000, Ordering::SeqCst);
+        worker.lease.renew(span, wake(2));
+        NOW.store(3_500, Ordering::SeqCst);
+        worker.wake();
+        assert_eq!(*lock(&woken), [2], "the first window stopped drawing it");
+        assert!(worker.is_wanted());
     }
 
     #[test]
     fn dropping_the_stream_shuts_its_threads_down() {
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(60));
-        let stream = stream(&lease, Notify::new(|| {}));
+        lease.renew(Duration::from_secs(60), window());
+        let stream = Stream::new(lease);
         let worker = Arc::clone(&stream.worker);
         assert!(!worker.shutdown.load(Ordering::Acquire));
         drop(stream);
@@ -349,8 +394,8 @@ mod tests {
     #[test]
     fn a_lapsed_lease_shuts_every_thread_down_without_a_message() {
         let lease = Lease::default();
-        lease.renew(Duration::from_millis(100));
-        let stream = stream(&lease, Notify::new(|| {}));
+        lease.renew(Duration::from_millis(100), window());
+        let stream = Stream::new(lease);
         // A thread that takes its time to end, as one closing its socket does.
         let (release, wait) = std::sync::mpsc::channel::<()>();
         stream.spawn(move |_| {
@@ -374,8 +419,8 @@ mod tests {
             NOW.load(Ordering::SeqCst)
         });
         let span = Duration::from_millis(400);
-        lease.renew(span);
-        let stream = stream(&lease, Notify::new(|| {}));
+        lease.renew(span, window());
+        let stream = Stream::new(lease.clone());
         let shut_down = || stream.worker.shutdown.load(Ordering::Acquire);
         // Once the renewals are done only the watchdog reads the clock. The second read after
         // `seen` shows that it kept the stream at the first.
@@ -389,7 +434,7 @@ mod tests {
         watch_twice();
         for _ in 0..6 {
             NOW.fetch_add(300, Ordering::SeqCst);
-            lease.renew(span);
+            lease.renew(span, window());
         }
         // Long past the first span by now.
         watch_twice();
@@ -398,8 +443,8 @@ mod tests {
     #[test]
     fn a_stream_whose_one_thread_ended_is_not_running() {
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(60));
-        let stream = stream(&lease, Notify::new(|| {}));
+        lease.renew(Duration::from_secs(60), window());
+        let stream = Stream::new(lease);
         assert!(!stream.is_running(), "nothing started");
         let (release_one, wait_one) = std::sync::mpsc::channel::<()>();
         let (release_two, wait_two) = std::sync::mpsc::channel::<()>();

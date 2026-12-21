@@ -106,15 +106,14 @@ pub fn day_sections<T>(
     utc_offset_secs: i64,
 ) -> Vec<DaySection<T>> {
     let offset_ms = utc_offset_secs * 1_000;
-    let day_start = |ms: i64| (ms + offset_ms).div_euclid(DAY_MS) * DAY_MS - offset_ms;
-    let today = day_start(now_ms);
+    let today = day_start(now_ms, offset_ms);
 
     let mut ordered = items;
     ordered.sort_by_key(|item| std::cmp::Reverse(date_ms(item)));
 
     let mut sections: Vec<DaySection<T>> = Vec::new();
     for item in ordered {
-        let day = day_start(date_ms(&item));
+        let day = day_start(date_ms(&item), offset_ms);
         match sections.last_mut() {
             Some(section) if section.day_start_ms == day => section.items.push(item),
             _ => sections.push(DaySection {
@@ -125,6 +124,17 @@ pub fn day_sections<T>(
         }
     }
     sections
+}
+
+/// When [`day_sections`] next titles a day differently ("Today" turning into "Yesterday"): the
+/// viewer's next midnight.
+pub fn next_day_start_ms(now_ms: i64, utc_offset_secs: i64) -> i64 {
+    day_start(now_ms, utc_offset_secs * 1_000) + DAY_MS
+}
+
+/// Midnight of the day `ms` falls on in the viewer's time zone, as a UTC instant.
+fn day_start(ms: i64, offset_ms: i64) -> i64 {
+    (ms + offset_ms).div_euclid(DAY_MS) * DAY_MS - offset_ms
 }
 
 fn day_title(day_start_ms: i64, today_start_ms: i64, offset_ms: i64) -> String {

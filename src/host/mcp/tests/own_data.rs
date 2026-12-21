@@ -50,12 +50,11 @@ fn candles(chart_id: u64) -> McpCommand {
 #[test]
 fn a_chart_of_own_data_is_closed_to_reads_of_its_values() {
     let mut workspace = empty_workspace(1);
-    let ctx = eframe::egui::Context::default();
     let own = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Custom, "SALES"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Custom, "SALES"))
         .chart_id;
     let market = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
         .chart_id;
     let tabs = One(RefCell::new(workspace));
     let jobs = Mutex::new(SnapshotJobs::default());
@@ -107,8 +106,7 @@ fn a_picture_of_own_data_stays_closed_when_its_chart_is_gone() {
 #[test]
 fn own_data_is_closed_to_moving_its_alerts_and_to_its_replay() {
     let mut workspace = empty_workspace(1);
-    let ctx = eframe::egui::Context::default();
-    workspace.add_chart_for(&InstrumentId::new(DataSource::Custom, "SALES"), &ctx);
+    workspace.add_chart_for(&InstrumentId::new(DataSource::Custom, "SALES"));
     let tabs = One(RefCell::new(workspace));
     let jobs = Mutex::new(SnapshotJobs::default());
     let resume = |paused| {

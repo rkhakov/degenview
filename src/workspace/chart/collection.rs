@@ -159,14 +159,10 @@ impl ChartWorkspace {
     /// chart of the same market is reused (and focused) instead of duplicated, an empty unnamed
     /// tab opens the market into the last-used saved layout (when one exists), otherwise a new
     /// chart is placed in the grid, focused, and starts fetching.
-    pub fn add_chart_for(
-        &mut self,
-        instrument: &InstrumentId,
-        ctx: &egui::Context,
-    ) -> AddChartOutcome {
+    pub fn add_chart_for(&mut self, instrument: &InstrumentId) -> AddChartOutcome {
         if self.charts.is_empty()
             && self.layout.active_view_id().is_none()
-            && let Some(outcome) = self.open_in_last_layout(instrument, ctx)
+            && let Some(outcome) = self.open_in_last_layout(instrument)
         {
             return outcome;
         }
@@ -182,7 +178,7 @@ impl ChartWorkspace {
                 created: false,
             };
         }
-        self.add_chart_with_symbol(&instrument.symbol, instrument.source, ctx);
+        self.add_chart_with_symbol(&instrument.symbol, instrument.source);
         let chart_id = self.charts.last().map_or(0, |chart| chart.id);
         AddChartOutcome {
             chart_id,
@@ -273,11 +269,10 @@ impl ChartWorkspace {
         id: u64,
         symbol: impl Into<String>,
         source: DataSource,
-        ctx: &egui::Context,
     ) -> Chart {
         // With unlinked timeframes a new chart starts on the one the user is looking at.
         let timeframe = self.timeframe();
-        let mut chart = Chart::new(id, symbol, source, timeframe, ctx);
+        let mut chart = Chart::new(id, symbol, source, timeframe, &self.wake);
         chart.own_timeframe = (timeframe != self.shared_timeframe).then_some(timeframe);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = chosen.look_for(crate::ui::theme::is_light()) {
@@ -289,14 +284,9 @@ impl ChartWorkspace {
         chart
     }
 
-    pub(in crate::workspace) fn add_chart_with_symbol(
-        &mut self,
-        symbol: &str,
-        source: DataSource,
-        ctx: &egui::Context,
-    ) {
+    pub(in crate::workspace) fn add_chart_with_symbol(&mut self, symbol: &str, source: DataSource) {
         let id = self.fresh_id();
-        let chart = self.new_chart(id, symbol, source, ctx);
+        let chart = self.new_chart(id, symbol, source);
         self.charts.push(chart);
         self.grid.place(id, &mut self.next_id);
         self.focused = Some(id);
@@ -305,11 +295,7 @@ impl ChartWorkspace {
     /// A second chart like `chart_id`, with its drawings, indicators, scripts and view, under an
     /// id of its own. Not yet in the grid. Alerts watch the chart they were made on, so a copy has
     /// none. `None` for what a tab holds one of ([`Chart::can_copy`]).
-    pub(in crate::workspace) fn copy_chart(
-        &mut self,
-        chart_id: u64,
-        ctx: &egui::Context,
-    ) -> Option<u64> {
+    pub(in crate::workspace) fn copy_chart(&mut self, chart_id: u64) -> Option<u64> {
         let mut saved = self
             .charts
             .iter()
@@ -319,27 +305,23 @@ impl ChartWorkspace {
         saved.drawings.regroup();
         let id = saved.id;
         self.charts
-            .push(Chart::restored(saved, self.shared_timeframe, ctx));
+            .push(Chart::restored(saved, self.shared_timeframe, &self.wake));
         Some(id)
     }
 
     /// Adds a copy of a chart to the grid and turns to it.
-    pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64, ctx: &egui::Context) {
-        if let Some(copy) = self.copy_chart(chart_id, ctx) {
+    pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64) {
+        if let Some(copy) = self.copy_chart(chart_id) {
             self.grid.place(copy, &mut self.next_id);
             self.focused = Some(copy);
             self.follow_shared_drawings();
         }
     }
 
-    pub(in crate::workspace) fn add_from_search(
-        &mut self,
-        result: &SearchResult,
-        ctx: &egui::Context,
-    ) {
+    pub(in crate::workspace) fn add_from_search(&mut self, result: &SearchResult) {
         let was_empty = self.charts.is_empty();
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
-        let outcome = self.add_chart_for(&instrument, ctx);
+        let outcome = self.add_chart_for(&instrument);
         if result.source.is_opaque(&result.full_symbol)
             && let Some(chart) = self
                 .charts
@@ -365,23 +347,18 @@ impl ChartWorkspace {
             return;
         }
         if result.source.is_prediction_market() {
-            self.title_prediction(outcome.chart_id, result, ctx);
+            self.title_prediction(outcome.chart_id, result);
         }
         // Only carry metadata to sibling panes when this pick seeded a linked saved layout on an
         // empty tab; adding a chart to a populated workspace keeps the existing panes as they are.
         if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
-            self.follow_symbol(outcome.chart_id, ctx);
+            self.follow_symbol(outcome.chart_id);
         }
     }
 
     /// Gives the chart for a prediction-market pick its event title and, when several choices
     /// were ticked, their lines; the choices need a second fetch.
-    pub(in crate::workspace) fn title_prediction(
-        &mut self,
-        chart_id: u64,
-        result: &SearchResult,
-        ctx: &egui::Context,
-    ) {
+    pub(in crate::workspace) fn title_prediction(&mut self, chart_id: u64, result: &SearchResult) {
         let shared = self.shared_timeframe;
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
@@ -392,7 +369,7 @@ impl ChartWorkspace {
             None => (result.symbol.clone(), Vec::new()),
         };
         chart.set_prediction(title, series);
-        chart.fetch(chart.timeframe_in(shared), ctx);
+        chart.fetch(chart.timeframe_in(shared), &self.wake);
     }
 
     /// The macOS-style alert behind a header ✕.
@@ -462,7 +439,6 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         item: &WatchlistInstrument,
-        ctx: &egui::Context,
     ) -> Option<bool> {
         if !self
             .charts
@@ -471,7 +447,7 @@ impl ChartWorkspace {
         {
             return None;
         }
-        let changed = self.replace_chart_market(chart_id, item, None, ctx);
+        let changed = self.replace_chart_market(chart_id, item, None);
         if changed {
             self.announce_market(item);
         }
@@ -526,7 +502,6 @@ impl ChartWorkspace {
         &mut self,
         chart_id: u64,
         item: &WatchlistInstrument,
-        ctx: &egui::Context,
     ) -> bool {
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return false;
@@ -539,26 +514,26 @@ impl ChartWorkspace {
             return false;
         }
         chart.replace_market(item);
-        self.market_changed(chart_id, ctx);
+        self.market_changed(chart_id);
         true
     }
 
     /// The chart shows another market than its candles: [`Self::reload_market`], and turns to it.
-    pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
-        self.reload_market(chart_id, ctx);
+    pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64) {
+        self.reload_market(chart_id);
         self.focus_chart(chart_id);
     }
 
     /// Loads the candles of the market the chart was given, and forgets what refers to the old
     /// ones (the views a zoom could go back to, the series Tab Linking compares).
-    pub(in crate::workspace) fn reload_market(&mut self, chart_id: u64, ctx: &egui::Context) {
+    pub(in crate::workspace) fn reload_market(&mut self, chart_id: u64) {
         self.follow_shared_drawings();
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             let timeframe = chart.timeframe_in(shared);
             chart.chart.reset_view_for_new_series();
             chart.chart.abort_drawing();
-            chart.fetch(timeframe, ctx);
+            chart.fetch(timeframe, &self.wake);
         }
         // The replay moves onto the new market's bars at the moment it had reached. Until then
         // the charts stay cut by the bars it came from.
@@ -626,10 +601,8 @@ mod tests {
 
     #[test]
     fn a_new_chart_starts_from_the_default_template_and_the_others_keep_their_look() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
-        let before =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let before = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         let app_look = crate::model::ChartAppearance::default();
         let starter =
             crate::model::chart::template::built_in(crate::model::chart::template::DEFAULT_PRESET)
@@ -654,8 +627,7 @@ mod tests {
         degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(Some(preset.id))
             .expect("chosen");
-        let after =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx);
+        let after = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"));
         assert_eq!(
             look_of(&workspace, after.chart_id).canvas,
             preset.appearance().canvas
@@ -671,15 +643,13 @@ mod tests {
         degenview_market_core::lock::lock(&workspace.store)
             .set_default_chart_template(None)
             .expect("cleared");
-        let last =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        let last = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         assert_eq!(look_of(&workspace, last.chart_id), app_look);
     }
 
     #[test]
     fn a_new_chart_on_a_market_that_cannot_draw_the_templates_type_keeps_its_own() {
         use crate::model::chart::template::ChartAppearanceTemplate;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let look = crate::model::ChartAppearance {
             bullish: [1, 2, 3],
@@ -706,7 +676,7 @@ mod tests {
                 .expect("chosen");
         }
         let prediction = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "111"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "111"))
             .chart_id;
         let appearance = workspace
             .charts
@@ -725,39 +695,33 @@ mod tests {
 
     #[test]
     fn a_symbol_set_from_outside_is_one_undo_step_on_a_market_chart() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(11);
         let chart = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let item = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
         assert_eq!(workspace.focused_market_chart_id(), Some(chart));
-        assert_eq!(workspace.set_symbol_for_mcp(chart, &item, &ctx), Some(true));
+        assert_eq!(workspace.set_symbol_for_mcp(chart, &item), Some(true));
         assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "ETHUSDT");
-        assert_eq!(
-            workspace.set_symbol_for_mcp(chart, &item, &ctx),
-            Some(false)
-        );
-        assert_eq!(workspace.set_symbol_for_mcp(chart + 1, &item, &ctx), None);
-        workspace.undo(&ctx);
+        assert_eq!(workspace.set_symbol_for_mcp(chart, &item), Some(false));
+        assert_eq!(workspace.set_symbol_for_mcp(chart + 1, &item), None);
+        workspace.undo();
         assert_eq!(workspace.chart_summaries()[0].instrument.symbol, "BTCUSDT");
     }
 
     #[test]
     fn add_chart_for_places_focuses_and_reuses() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         assert!(workspace.chart_summaries().is_empty());
 
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
-        let first = workspace.add_chart_for(&btc, &ctx);
+        let first = workspace.add_chart_for(&btc);
         assert!(first.created);
         assert!(workspace.is_dirty());
         assert_eq!(workspace.chart_count(), 1);
 
         // Adding the same market again (any spelling the provider treats alike) reuses it.
-        let again =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "btcusdt"), &ctx);
+        let again = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "btcusdt"));
         assert_eq!(
             again,
             AddChartOutcome {
@@ -767,8 +731,7 @@ mod tests {
         );
         assert_eq!(workspace.chart_count(), 1);
 
-        let eth =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Coinbase, "ETH-USD"), &ctx);
+        let eth = workspace.add_chart_for(&InstrumentId::new(DataSource::Coinbase, "ETH-USD"));
         assert!(eth.created);
         assert_ne!(eth.chart_id, first.chart_id);
 
@@ -786,9 +749,8 @@ mod tests {
     #[test]
     fn a_portfolio_card_is_added_once_and_is_not_a_market() {
         use crate::model::portfolio::card::{CardKind, PortfolioCard};
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
-        let btc = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let btc = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         workspace.mark_clean();
 
         let allocation = PortfolioCard::new(CardKind::Allocation, None);
@@ -824,7 +786,6 @@ mod tests {
     fn a_card_survives_a_save_and_changing_its_range_marks_the_layout() {
         use crate::model::portfolio::card::{CardKind, PortfolioCard};
         use crate::model::portfolio::statistics::PortfolioHistoryRange;
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(10);
         workspace.add_card(PortfolioCard::new(CardKind::TopPerformers, Some(2)));
         workspace.mark_clean();
@@ -850,7 +811,6 @@ mod tests {
             book.clone(),
             WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
             store,
-            &ctx,
         );
         let chart = &restored.charts[0];
         assert!(
@@ -863,7 +823,6 @@ mod tests {
 
     #[test]
     fn a_dex_search_result_keeps_its_pair_address_and_shows_its_ticker() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let result = SearchResult {
             etf: false,
@@ -877,7 +836,7 @@ mod tests {
             names: Default::default(),
         };
 
-        workspace.add_from_search(&result, &ctx);
+        workspace.add_from_search(&result);
 
         assert_eq!(workspace.charts[0].symbol, "7pWfX2LongPairAddress");
         assert_eq!(workspace.charts[0].display_title(), "MCADE/USDC");
@@ -889,7 +848,6 @@ mod tests {
 
     #[test]
     fn a_numbered_spot_pair_shows_its_pair_and_a_named_market_its_own_name() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let hit = |symbol: &str, id: &str| SearchResult {
             etf: false,
@@ -903,8 +861,8 @@ mod tests {
             names: Default::default(),
         };
 
-        workspace.add_from_search(&hit("HYPE/USDC", "@107"), &ctx);
-        workspace.add_from_search(&hit("BTC", "BTC"), &ctx);
+        workspace.add_from_search(&hit("HYPE/USDC", "@107"));
+        workspace.add_from_search(&hit("BTC", "BTC"));
 
         assert_eq!(workspace.charts[0].symbol, "@107");
         assert_eq!(workspace.charts[0].display_title(), "HYPE/USDC");
@@ -913,10 +871,8 @@ mod tests {
 
     #[test]
     fn added_charts_persist_and_restore() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
-        let outcome =
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        let outcome = workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"));
         let persisted = workspace.persisted();
         assert_eq!(persisted.charts.len(), 1);
         assert_eq!(persisted.charts[0].id, outcome.chart_id);
@@ -940,16 +896,15 @@ mod tests {
 
     #[test]
     fn another_market_keeps_the_zoom_and_drops_the_placed_prices() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         let chart = &mut workspace.charts[0].chart;
         chart.set_visible_candles(300);
         chart.set_y_zoom(2.0);
         chart.place_prices_for_test(90_000.0, 100_000.0);
 
         let chart_id = workspace.charts[0].id;
-        workspace.reload_market(chart_id, &ctx);
+        workspace.reload_market(chart_id);
         let chart = &workspace.charts[0].chart;
         assert_eq!(chart.visible_candles(), 300);
         assert_eq!(chart.y_zoom(), 2.0);
@@ -960,7 +915,7 @@ mod tests {
     fn option_r_resets_the_focused_charts_view() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
 
         press_option(&mut workspace, &ctx, egui::Key::R);
@@ -971,7 +926,7 @@ mod tests {
     fn option_r_works_with_the_plot_focused_but_not_while_typing_or_under_a_dialog() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
-        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"));
         let autoscaled =
             |workspace: &ChartWorkspace| workspace.charts[0].chart.prices_are_autoscaled();
         let place = |workspace: &mut ChartWorkspace| {
@@ -1014,7 +969,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
         let id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let mode = |workspace: &ChartWorkspace| workspace.charts[0].scale_mode;
         assert_eq!(workspace.resolved_focused_id(), Some(id));
@@ -1031,13 +986,12 @@ mod tests {
 
     #[test]
     fn each_chart_keeps_its_own_scale_mode_through_a_restart_and_marks_the_layout_changed() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         let ids: Vec<u64> = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT"]
             .into_iter()
             .map(|symbol| {
                 workspace
-                    .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol), &ctx)
+                    .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol))
                     .chart_id
             })
             .collect();
@@ -1065,7 +1019,6 @@ mod tests {
             workspace.quote_book.clone(),
             workspace.quote_coordinator.clone(),
             workspace.store.clone(),
-            &ctx,
         );
         let modes: Vec<PriceScaleMode> = restored.charts.iter().map(|c| c.scale_mode).collect();
         assert_eq!(modes, PriceScaleMode::ALL);
@@ -1082,10 +1035,9 @@ mod tests {
 
     #[test]
     fn a_layout_saved_before_the_scale_modes_opens_with_the_log_switch_it_had() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         for symbol in ["BTCUSDT", "ETHUSDT"] {
-            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, symbol), &ctx);
+            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, symbol));
         }
         // What v0.5 wrote: the on/off switch, and no mode.
         let mut row = serde_json::to_value(workspace.persisted()).expect("encode");
@@ -1106,7 +1058,6 @@ mod tests {
             workspace.quote_book.clone(),
             workspace.quote_coordinator.clone(),
             workspace.store.clone(),
-            &ctx,
         );
         let modes: Vec<PriceScaleMode> = restored.charts.iter().map(|c| c.scale_mode).collect();
         assert_eq!(
@@ -1117,10 +1068,9 @@ mod tests {
 
     #[test]
     fn a_portfolio_card_has_no_price_scale_to_set() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         let id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         workspace.charts[0].card = Some(PortfolioCard::new(
             crate::model::portfolio::card::CardKind::Allocation,
@@ -1155,10 +1105,9 @@ mod tests {
         use crate::model::{RSI_PERIOD, rsi};
         use crate::model::{ReplayCommand, ReplayStart};
 
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
         let chart_id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"))
             .chart_id;
         let candles = wavy_candles();
         workspace

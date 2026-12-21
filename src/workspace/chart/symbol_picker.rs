@@ -104,8 +104,8 @@ impl ChartWorkspace {
         );
         let mut actions = Vec::new();
         match output {
-            Some(Output::Replace(result)) => self.replace_focused_market(&result, ctx),
-            Some(Output::Add(result)) => self.add_from_search(&result, ctx),
+            Some(Output::Replace(result)) => self.replace_focused_market(&result),
+            Some(Output::Add(result)) => self.add_from_search(&result),
             Some(Output::Overlay(result)) => self.overlay_from_search(&result),
             Some(Output::AddCard(card)) => {
                 self.add_card(card);
@@ -192,13 +192,9 @@ impl ChartWorkspace {
     /// and drawings and, on a market that takes them, its indicators; with no market chart
     /// focused it adds one instead. A prediction market takes its event's title and artwork, and
     /// the lines of the choices ticked to chart together.
-    pub(in crate::workspace) fn replace_focused_market(
-        &mut self,
-        result: &SearchResult,
-        ctx: &egui::Context,
-    ) {
+    pub(in crate::workspace) fn replace_focused_market(&mut self, result: &SearchResult) {
         let Some(chart_id) = self.focused_market_chart().map(|chart| chart.id) else {
-            self.add_from_search(result, ctx);
+            self.add_from_search(result);
             return;
         };
         let mut item =
@@ -215,7 +211,7 @@ impl ChartWorkspace {
             .event
             .as_ref()
             .is_some_and(|event| event.series.len() > 1);
-        self.replace_chart_market(chart_id, &item, choices.then_some(result), ctx);
+        self.replace_chart_market(chart_id, &item, choices.then_some(result));
         self.announce_market(&item);
     }
 }
@@ -253,13 +249,11 @@ mod tests {
 
     #[test]
     fn a_pick_replaces_the_focused_chart_alone() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         let second = chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
         workspace.focused = Some(second);
-        workspace
-            .replace_focused_market(&pair(DataSource::Coinbase, "SOL-USD", "SOL", "USD"), &ctx);
+        workspace.replace_focused_market(&pair(DataSource::Coinbase, "SOL-USD", "SOL", "USD"));
 
         let market = |id: u64| {
             let chart = workspace
@@ -277,22 +271,19 @@ mod tests {
 
     #[test]
     fn a_pick_with_no_chart_adds_one() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
-        workspace
-            .replace_focused_market(&pair(DataSource::Binance, "BTCUSDT", "BTC", "USDT"), &ctx);
+        workspace.replace_focused_market(&pair(DataSource::Binance, "BTCUSDT", "BTC", "USDT"));
         assert_eq!(workspace.chart_count(), 1);
     }
 
     #[test]
     fn a_dex_pick_keeps_its_pair_name_as_the_title() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.focused = Some(chart);
         let dex =
             SearchResult::new(DataSource::DexScreener, "PEPE/WETH", "0xpair").pair("PEPE", "WETH");
-        workspace.replace_focused_market(&dex, &ctx);
+        workspace.replace_focused_market(&dex);
         let chart = workspace.charts.iter().find(|c| c.id == chart).unwrap();
         assert_eq!(chart.display_title(), "PEPE/WETH");
         assert_eq!(chart.symbol, "0xpair");
@@ -317,11 +308,10 @@ mod tests {
 
     #[test]
     fn replacing_with_a_prediction_market_keeps_the_events_title_and_artwork() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         let id = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.focused = Some(id);
-        workspace.replace_focused_market(&choice("Fed decision", "Hold", 0.7), &ctx);
+        workspace.replace_focused_market(&choice("Fed decision", "Hold", 0.7));
         let replaced = chart(&workspace, id);
         assert_eq!(replaced.source, DataSource::Polymarket);
         assert_eq!(replaced.display_title(), "Fed decision");
@@ -334,7 +324,6 @@ mod tests {
 
     #[test]
     fn replacing_with_ticked_choices_draws_them_as_the_lines_of_the_chart() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
         let id = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.focused = Some(id);
@@ -349,7 +338,7 @@ mod tests {
                 label: "Cut".into(),
             },
         ];
-        workspace.replace_focused_market(&pick, &ctx);
+        workspace.replace_focused_market(&pick);
         let replaced = chart(&workspace, id);
         assert_eq!(replaced.pm_series.len(), 2);
         assert_eq!(replaced.display_title(), "Fed decision");
@@ -362,13 +351,12 @@ mod tests {
 
     #[test]
     fn a_new_prediction_chart_is_titled_on_the_chart_it_made_not_the_last_one() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
-        workspace.add_from_search(&choice("Fed decision", "Hold", 0.7), &ctx);
+        workspace.add_from_search(&choice("Fed decision", "Hold", 0.7));
         let first = workspace.charts[0].id;
         // Another chart is added after; titling the first must not land on it.
         let other = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
-        workspace.title_prediction(first, &choice("Rain", "Yes", 0.4), &ctx);
+        workspace.title_prediction(first, &choice("Rain", "Yes", 0.4));
         assert_eq!(chart(&workspace, first).display_title(), "Rain");
         assert_eq!(chart(&workspace, other).display_title(), "BTCUSDT");
     }

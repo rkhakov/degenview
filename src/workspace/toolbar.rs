@@ -132,10 +132,10 @@ impl ChartWorkspace {
         };
         for action in toolbar::show(ui, &input) {
             match action {
-                ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe, ctx),
+                ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe),
                 ToolbarAction::KeepAndSetTimeframe(timeframe) => {
                     self.edit_timeframes(TimeframeEdit::Keep(timeframe));
-                    self.pick_timeframe(timeframe, ctx);
+                    self.pick_timeframe(timeframe);
                 }
                 ToolbarAction::EditTimeframes(edit) => self.edit_timeframes(edit),
                 ToolbarAction::OpenSymbolSearch => self.open_symbol_picker(),
@@ -167,8 +167,8 @@ impl ChartWorkspace {
                 ToolbarAction::SetChartType(chart_type) => {
                     self.set_focused_chart_type(chart_type);
                 }
-                ToolbarAction::ApplyPreset(preset) => self.pick_preset(preset, ctx),
-                ToolbarAction::SetSync(sync) => self.set_sync(sync, ctx),
+                ToolbarAction::ApplyPreset(preset) => self.pick_preset(preset),
+                ToolbarAction::SetSync(sync) => self.set_sync(sync),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),
@@ -179,8 +179,8 @@ impl ChartWorkspace {
                 }
                 ToolbarAction::SelectPortion => self.begin_portion_selection(),
                 ToolbarAction::SnapshotSettings => self.snapshot.settings_requested = true,
-                ToolbarAction::Undo => self.undo(ctx),
-                ToolbarAction::Redo => self.redo(ctx),
+                ToolbarAction::Undo => self.undo(),
+                ToolbarAction::Redo => self.redo(),
                 ToolbarAction::OpenIndicators => self.indicator_picker.open(),
                 ToolbarAction::CompareSymbol => self.open_compare_picker(),
             }

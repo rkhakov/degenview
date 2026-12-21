@@ -34,6 +34,49 @@ fn a_window_is_titled_only_when_its_title_changes() {
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 0);
 }
 
+/// The theme is chosen in Settings, and a portfolio card's valuation ends on its feed's thread:
+/// neither draws a chart window, which shows both.
+#[test]
+fn the_tab_windows_draw_again_for_a_new_theme_and_a_new_valuation() {
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let store: crate::store::SharedStore = Arc::new(Mutex::new(store));
+    let book = WatchlistQuoteBook::default();
+    let coordinator = WatchlistQuoteCoordinator::new(book.clone(), Arc::new(|| {}));
+    let rates = FxRateService::live(None);
+    let feed = PortfolioQuoteFeed::new(
+        book.clone(),
+        coordinator.clone(),
+        Arc::new(rates),
+        Arc::new(|| {}),
+    );
+    let tab = TabSlot::new(TabContent::Portfolio(Box::new(PortfolioTab::new(1, feed))));
+    let mut tabs = TabState::restore(
+        vec![tab],
+        2,
+        Default::default(),
+        crate::host::tab::title::TabTitleHost::load(store.clone()),
+        crate::host::tab::link::TabLinkHost::load(store),
+    );
+    let window = tabs.windows().snapshot()[0].0.id;
+    let window = crate::host::tab::window::TabWindowHost::viewport_id(window);
+
+    let mut asks = |theme: egui::Theme, app: AppRevisions| {
+        let ctx = egui::Context::default();
+        ctx.set_theme(theme);
+        tabs.tick_quotes(&ctx, &book, &coordinator, app);
+        ctx.has_requested_repaint_for(&window)
+    };
+    let valued = AppRevisions {
+        valuations: 1,
+        ..Default::default()
+    };
+    asks(egui::Theme::Dark, Default::default());
+    assert!(!asks(egui::Theme::Dark, Default::default()), "no news");
+    assert!(asks(egui::Theme::Light, Default::default()));
+    assert!(asks(egui::Theme::Light, valued));
+    assert!(!asks(egui::Theme::Light, valued));
+}
+
 #[test]
 fn persisted_session_round_trips() {
     let session = PersistedSession {

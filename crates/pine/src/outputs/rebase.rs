@@ -57,6 +57,11 @@ impl BarMap {
         })
     }
 
+    /// Whether `output` lies on the chart's bars as it is: [`VisualOutput::on_bars`] leaves it be.
+    pub fn keeps(&self, output: &VisualOutput) -> bool {
+        self.is_identity(output.bar_count)
+    }
+
     /// Whether the first `run_bars` bars of the run are all of the chart's, each in its place.
     fn is_identity(&self, run_bars: usize) -> bool {
         let first = self.shared[0];

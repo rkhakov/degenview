@@ -14,6 +14,7 @@ pub(in crate::workspace) mod symbol_picker;
 mod symbol_sync;
 
 use super::PersistedChart;
+use crate::host::TabWake;
 use crate::host::portfolio::card::CardRuntime;
 use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
@@ -33,7 +34,6 @@ use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use drawing_sets::ChartDrawings;
-use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -125,6 +125,10 @@ pub(super) struct Chart {
     /// When (epoch ms) the live stream last broke. Only an answer whose request began after that
     /// accounts for what the break missed: the gap stands until one arrives.
     series_gap_since_ms: Option<i64>,
+    /// Its candle stream was let go while no window drew it, and no fetch has begun since: the
+    /// refresh is due whatever the cadence, which a stream that is back would stretch to a minute
+    /// for some venues.
+    stream_let_go: bool,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
     /// whose countdown needs it ([`market_state`]).
     said_open: bool,
@@ -203,10 +207,10 @@ impl Chart {
         symbol: impl Into<String>,
         source: DataSource,
         timeframe: Timeframe,
-        ctx: &egui::Context,
+        wake: &TabWake,
     ) -> Self {
         let mut chart = Self::blank(id, symbol, source);
-        chart.fetch(timeframe, ctx);
+        chart.fetch(timeframe, wake);
         chart
     }
 
@@ -241,6 +245,7 @@ impl Chart {
             data_timeframe: None,
             series_publisher: None,
             series_gap_since_ms: None,
+            stream_let_go: false,
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
@@ -460,11 +465,7 @@ impl Chart {
         }
     }
 
-    pub(super) fn restored(
-        saved: PersistedChart,
-        timeframe: Timeframe,
-        ctx: &egui::Context,
-    ) -> Self {
+    pub(super) fn restored(saved: PersistedChart, timeframe: Timeframe, wake: &TabWake) -> Self {
         let (indicators, instances) = saved.opened_studies();
         let scale_mode = saved.price_scale_mode();
         let mut chart = Self::blank(saved.id, saved.symbol, saved.source);
@@ -476,7 +477,7 @@ impl Chart {
         chart.own_timeframe = saved.timeframe;
         // Before the fetch, which asks for its hours.
         chart.session = saved.session;
-        chart.fetch(saved.timeframe.unwrap_or(timeframe), ctx);
+        chart.fetch(saved.timeframe.unwrap_or(timeframe), wake);
         chart.scale_mode = scale_mode;
         chart.scale_inverted = saved.scale_inverted;
         chart.chart.set_y_zoom(saved.y_zoom);
@@ -490,7 +491,7 @@ impl Chart {
         chart
     }
 
-    pub(super) fn fetch(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    pub(super) fn fetch(&mut self, timeframe: Timeframe, wake: &TabWake) {
         if !self.is_market() {
             return;
         }
@@ -506,7 +507,7 @@ impl Chart {
         self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
-        let repaint = ctx.clone();
+        let repaint = wake.notify();
 
         let generation = self.fetch_generation.fetch_add(1, Ordering::AcqRel) + 1;
         let current = Arc::downgrade(&self.fetch_generation);
@@ -530,13 +531,22 @@ impl Chart {
                 )
             };
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         });
 
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
+        self.stream_let_go = false;
         self.fetch_began_ms = crate::clock::now_ms();
+    }
+
+    /// Whether an alert reads the chart's bars ([`Self::publish_series`]): while the chart is drawn
+    /// it keeps publishing them, quiet or not, or the alert fetches its own.
+    fn feeds_alerts(&self) -> bool {
+        self.series_publisher
+            .as_ref()
+            .is_some_and(service::chart_series::ChartPublisher::has_readers)
     }
 
     /// Makes the chart's unconstructed bars available to alerts of the same live dataset.
@@ -669,14 +679,38 @@ impl Chart {
     /// last answer was not that the source has no such timeframe, which asking again cannot
     /// change. The market and the timeframe are fetched when they change, whatever this says.
     pub(super) fn refresh_due(&self) -> bool {
+        self.refreshes()
+            && (self.has_news()
+                || (self.stream_let_go && self.error.is_none())
+                || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
+    }
+
+    /// Whether the refresh loop runs for the chart now (see [`Self::refresh_due`]).
+    fn refreshes(&self) -> bool {
         self.is_market()
             && self.inbox.is_none()
-            && (self.has_news()
-                || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self
                 .error
                 .as_ref()
                 .is_some_and(ProviderError::is_unsupported_interval)
+    }
+
+    /// When the chart next needs a frame for something that falls due by itself: its refresh, an
+    /// older page a failure held back, the moment its series of the user's goes quiet.
+    pub(super) fn add_deadlines(&self, deadlines: &mut crate::host::Deadlines, now_ms: i64) {
+        if self.refreshes() {
+            // The cadence only shortens as time goes by (the session opens, the socket falls
+            // quiet), so a slow one is looked at again as often as the quickest one runs.
+            let now = deadlines.now();
+            let due = self.last_fetch + self.refresh_after(now_ms);
+            deadlines.add(Some(due.min(now + REFRESH_INTERVAL)));
+        }
+        deadlines.add(self.older.retry_at());
+        for series in self.source.own_series(&self.symbol) {
+            let goes_quiet = crate::service::custom::changes::known_ms(&series, now_ms)
+                .and_then(|known| crate::model::watchlist::quote::own_stale_at_ms(&series, known));
+            deadlines.add_ms(goes_quiet, now_ms);
+        }
     }
 
     /// Tells the card whether the user's series on it has gone quiet. A provider's market says
@@ -756,7 +790,7 @@ impl Chart {
         &mut self,
         timeframe: Timeframe,
         replay_cut: Option<i64>,
-        ctx: &egui::Context,
+        wake: &TabWake,
     ) {
         if !self.is_market() || !self.pm_series.is_empty() {
             return;
@@ -789,12 +823,12 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let (source, symbol) = (self.source, self.symbol.clone());
         let session = self.shown_session;
-        let repaint = ctx.clone();
+        let repaint = wake.notify();
         let asked = self.venue_symbol();
         service::work_queue::submit_for_older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         });
         self.older.started();
         self.older_inbox = Some(OlderRequest {

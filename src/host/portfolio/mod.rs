@@ -51,8 +51,8 @@ pub struct PortfolioHost {
     history: HistoryRebuilder,
     /// What `rebuild_start` knows of the portfolios' transactions in `ledger`.
     bases: Bases,
-    /// How many ledgers have been published, so what is worked out from the ledger is worked out
-    /// again only when it is another one.
+    /// How many ledgers and display choices (privacy, currency) have been published: what is worked
+    /// out from them is worked out again, and drawn again, only when they change.
     revision: u64,
     /// Until when a wake-up for a saved key that could not be stored is not tried again.
     keys_paused_until: i64,
@@ -142,7 +142,7 @@ impl PortfolioHost {
         self.ledger.snapshot()
     }
 
-    /// Which ledger [`Self::snapshot`] is: it changes whenever another one is published.
+    /// Changes whenever another ledger ([`Self::snapshot`]) is published, or how amounts are shown.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -374,6 +374,7 @@ impl PortfolioHost {
     /// A choice that cannot be saved would come back reverted after a restart: say so.
     pub fn set_privacy_mode(&mut self, on: bool) {
         let saved = self.save_setting(|store| store.set_setting(PRIVACY_KEY, &on));
+        self.revision += 1;
         self.report(saved);
     }
 
@@ -404,6 +405,7 @@ impl PortfolioHost {
                 .insert(preference_key(selection), currency);
             store.set_setting(REPORTING_KEY, &preferences)
         });
+        self.revision += 1;
         self.report(saved);
     }
 

@@ -6,7 +6,7 @@
 use super::alert_icon;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::AlertNotificationPermission;
-use crate::model::alert::feed::day_sections;
+use crate::model::alert::feed::{day_sections, next_day_start_ms};
 use crate::model::alert::pine::PineAlertState;
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertDeliveryState, AlertEventOrigin, AlertFrequency, AlertId,
@@ -17,7 +17,7 @@ use crate::store::pine::PineAlertHistoryEvent;
 use crate::ui::alert::script_list::{self, ScriptAlertRow};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
-use crate::ui::kit::time_text::{clock_time, relative_time};
+use crate::ui::kit::time_text::{clock_time, relative_time, relative_time_changes_at};
 use crate::ui::{accessibility, kit, theme};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 use std::collections::HashMap;
@@ -183,6 +183,24 @@ pub fn history_for<'a>(
         .collect()
 }
 
+/// The script triggers matching the search: by the alert, its script, market or message.
+fn script_history_for<'a>(
+    history: &'a [PineAlertHistoryEvent],
+    search: &str,
+) -> impl Iterator<Item = &'a PineAlertHistoryEvent> {
+    let search = search.trim().to_lowercase();
+    history.iter().filter(move |event| {
+        [
+            &event.name,
+            &event.script_name,
+            &event.symbol_key,
+            &event.message,
+        ]
+        .iter()
+        .any(|value| value.to_lowercase().contains(&search))
+    })
+}
+
 pub fn tab_count(tab: AlertTab, input: &AlertCenterInput) -> usize {
     if tab == AlertTab::History {
         return input.history.len() + input.script_history.len();
@@ -230,6 +248,16 @@ pub fn last_fired_by_rule(history: &[AlertTriggerEvent]) -> HashMap<AlertId, &Al
                 latest.insert(event.alert_id, event);
             }
         }
+    }
+    latest
+}
+
+/// When each script alert last fired.
+fn last_fired_by_script(history: &[PineAlertHistoryEvent]) -> HashMap<u64, i64> {
+    let mut latest = HashMap::new();
+    for event in history {
+        let time = latest.entry(event.alert_id).or_insert(event.timestamp_ms);
+        *time = (*time).max(event.timestamp_ms);
     }
     latest
 }
@@ -314,6 +342,11 @@ pub fn secondary_text(
             time = relative_time(now_ms, event.timestamp_ms)
         ));
     }
+    away_text(alert, live)
+}
+
+/// "0.8% away": how far an active rule's target is from its market's live price.
+fn away_text(alert: &PriceAlert, live: Option<f64>) -> Option<String> {
     if alert.state != AlertState::Active {
         return None;
     }
@@ -328,6 +361,82 @@ pub fn secondary_text(
     } else {
         tr!("{away}% away", away = format!("{away:.0}"))
     })
+}
+
+/// What the centre shows of its price alerts that changes while they stay as they were: how far
+/// each listed rule is from its target and what its badge says, and how many of each listed
+/// trigger's webhooks landed. The app compares it to tell when the window has to draw again.
+#[derive(Debug, Default, PartialEq)]
+pub struct LiveFace {
+    rules: Vec<(AlertId, Option<String>, &'static str)>,
+    webhooks: Vec<(u64, Option<(usize, usize)>)>,
+}
+
+/// The [`LiveFace`] of the tab `state` shows. `quote` and `webhook_summary` are
+/// [`AlertCenterInput`]'s.
+pub fn live_face(
+    state: &AlertCenterState,
+    alerts: &[PriceAlert],
+    history: &[AlertTriggerEvent],
+    quote: &dyn Fn(&str) -> Option<QuoteSummary>,
+    webhook_summary: &dyn Fn(u64) -> Option<(usize, usize)>,
+) -> LiveFace {
+    match state.tab {
+        AlertTab::Scripts => LiveFace::default(),
+        AlertTab::History => LiveFace {
+            rules: Vec::new(),
+            webhooks: history_for(history, &state.search)
+                .into_iter()
+                .map(|event| (event.id, webhook_summary(event.id)))
+                .collect(),
+        },
+        tab => LiveFace {
+            rules: rules_for(alerts, tab, &state.search)
+                .into_iter()
+                .filter(|alert| alert.state == AlertState::Active)
+                .map(|alert| {
+                    let quote = quote(&alert.asset.key());
+                    (
+                        alert.id,
+                        away_text(alert, live_price(alert, quote)),
+                        status(alert, quote.is_some_and(|quote| quote.fresh)).0,
+                    )
+                })
+                .collect(),
+            webhooks: Vec::new(),
+        },
+    }
+}
+
+/// When a time the centre shows next reads differently: a triggered rule's "Fired 3 min. ago", a
+/// trigger's "5 sec. ago" or the day it is listed under. Nothing else wakes the window for it.
+pub fn next_time_change_ms(state: &AlertCenterState, input: &AlertCenterInput) -> Option<i64> {
+    if input.load_error.is_some() {
+        return None;
+    }
+    let now = input.now_ms;
+    let soonest = |times: &mut dyn Iterator<Item = i64>| {
+        times.map(|at| relative_time_changes_at(now, at)).min()
+    };
+    if state.tab == AlertTab::History {
+        let prices = history_for(input.history, &state.search);
+        let scripts = script_history_for(input.script_history, &state.search);
+        let times = prices.into_iter().map(|event| event.timestamp_ms);
+        return soonest(&mut times.chain(scripts.map(|event| event.timestamp_ms)))
+            .map(|at| at.min(next_day_start_ms(now, input.utc_offset_secs)));
+    }
+    let fired = last_fired_by_rule(input.history);
+    let script_fired = last_fired_by_script(input.script_history);
+    let prices = rules_for(input.alerts, state.tab, &state.search)
+        .into_iter()
+        .filter(|alert| alert.state == AlertState::Triggered)
+        .filter_map(|alert| fired.get(&alert.id).map(|event| event.timestamp_ms));
+    let scripts = input
+        .script_alerts
+        .iter()
+        .filter(|row| state.tab.matches_script(row) && row.matches_search(&state.search))
+        .filter_map(|row| script_fired.get(&row.id).copied());
+    soonest(&mut prices.chain(scripts))
 }
 
 /// What an alert waits for as `(glyph, label, bullish)`: "Crosses above", "Falls 5%".
@@ -914,13 +1023,7 @@ fn rules_view(
         })
     });
     let fired = last_fired_by_rule(input.history);
-    let mut script_fired = HashMap::new();
-    for event in input.script_history {
-        let time = script_fired
-            .entry(event.alert_id)
-            .or_insert(event.timestamp_ms);
-        *time = (*time).max(event.timestamp_ms);
-    }
+    let script_fired = last_fired_by_script(input.script_history);
     card_scroll(ui, height, |ui| {
         for row in rows {
             match row {
@@ -1204,21 +1307,7 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
     let prices = history_for(input.history, &state.search)
         .into_iter()
         .map(Event::Price);
-    let search = state.search.trim().to_lowercase();
-    let scripts = input
-        .script_history
-        .iter()
-        .filter(|event| {
-            [
-                &event.name,
-                &event.script_name,
-                &event.symbol_key,
-                &event.message,
-            ]
-            .iter()
-            .any(|value| value.to_lowercase().contains(&search))
-        })
-        .map(Event::Script);
+    let scripts = script_history_for(input.script_history, &state.search).map(Event::Script);
     let events: Vec<_> = prices.chain(scripts).collect();
     let total = tab_count(AlertTab::History, input);
     let footer_height = 45.0;
@@ -1572,6 +1661,7 @@ fn clear_dialog(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::alert::pine::{PineAlertSelector, PineAlertSnapshot, PineAlertSubscription};
     use crate::model::alert::{AlertCurrency, AlertDeliveryRecord, AlertNotificationPermission};
     use degenview_market_core::{DataSource, InstrumentId};
 
@@ -1607,6 +1697,56 @@ mod tests {
             origin: AlertEventOrigin::Live,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
+        }
+    }
+
+    fn script_alert(id: u64) -> PineAlertSubscription {
+        PineAlertSubscription {
+            id,
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id: None,
+            script_name: "Momentum".into(),
+            source: String::new(),
+            inputs: Default::default(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            source_hash: "s".into(),
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: 10,
+            webhook_endpoint_ids: vec![],
+            snapshot: Some(PineAlertSnapshot {
+                selector: PineAlertSelector::Condition(14),
+                condition_title: Some("Breakout".into()),
+                name: "Momentum".into(),
+                revision: 1,
+                ..Default::default()
+            }),
+        }
+    }
+
+    fn script_trigger(alert_id: u64, timestamp_ms: i64) -> PineAlertHistoryEvent {
+        PineAlertHistoryEvent {
+            id: 15,
+            alert_id,
+            revision: 1,
+            name: "Momentum".into(),
+            script_name: "Momentum".into(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            timestamp_ms,
+            bar_time_ms: 0,
+            site: 14,
+            message: "Signal fired".into(),
+            frequency: String::new(),
+            condition_frequency: None,
+            confirmed: true,
+            realtime: true,
+            desktop_delivery: AlertDeliveryState::Delivered,
+            webhook_endpoint_ids: vec![],
+            webhook_deliveries: vec![],
         }
     }
 
@@ -1706,35 +1846,9 @@ mod tests {
     #[test]
     fn the_all_tab_combines_price_rules_with_frozen_pine_alerts_and_their_latest_trigger() {
         use crate::host::pine::subscription::PineAlertDataStatus;
-        use crate::model::alert::pine::{
-            PineAlertSelector, PineAlertSnapshot, PineAlertSubscription,
-        };
         use crate::ui::render_tests::Screen;
 
-        let mut subscription = PineAlertSubscription {
-            id: 8,
-            workspace_id: None,
-            chart_id: 0,
-            instance_id: None,
-            script_id: None,
-            script_name: "Momentum".into(),
-            source: String::new(),
-            inputs: Default::default(),
-            symbol_key: "BINANCE:ETHUSDT".into(),
-            timeframe: "1h".into(),
-            source_hash: "s".into(),
-            note: String::new(),
-            state: PineAlertState::Active,
-            created_at_ms: 10,
-            webhook_endpoint_ids: vec![],
-            snapshot: Some(PineAlertSnapshot {
-                selector: PineAlertSelector::Condition(14),
-                condition_title: Some("Breakout".into()),
-                name: "Momentum".into(),
-                revision: 1,
-                ..Default::default()
-            }),
-        };
+        let mut subscription = script_alert(8);
         let script = ScriptAlertRow::from_subscription(
             &subscription,
             Some(&PineAlertDataStatus::Ready),
@@ -1754,26 +1868,7 @@ mod tests {
         let scripts = [script, old];
         let prices = [alert("BTC", "Bitcoin", AlertState::Active, 1)];
         let health = AlertRuntimeHealth::default();
-        let historical = [PineAlertHistoryEvent {
-            id: 15,
-            alert_id: scripts[0].id,
-            revision: 1,
-            name: "Momentum".into(),
-            script_name: "Momentum".into(),
-            symbol_key: "BINANCE:ETHUSDT".into(),
-            timeframe: "1h".into(),
-            timestamp_ms: 1_000,
-            bar_time_ms: 0,
-            site: 14,
-            message: "Signal fired".into(),
-            frequency: String::new(),
-            condition_frequency: None,
-            confirmed: true,
-            realtime: true,
-            desktop_delivery: AlertDeliveryState::Delivered,
-            webhook_endpoint_ids: vec![],
-            webhook_deliveries: vec![],
-        }];
+        let historical = [script_trigger(scripts[0].id, 1_000)];
         let input = AlertCenterInput {
             script_alerts: &scripts,
             script_history: &historical,
@@ -1934,6 +2029,86 @@ mod tests {
             secondary_text(&triggered, Some(&fired), Some(95.0), 0),
             None
         );
+    }
+
+    /// What the user saw: "Fired 1 min. ago" and a trigger's "30 sec. ago" stayed as they were
+    /// until the pointer moved over the window. Each shown time is drawn again when it next reads
+    /// differently, and no sooner.
+    #[test]
+    fn the_centre_draws_again_when_a_time_it_shows_next_reads_differently() {
+        const HOUR: i64 = 3_600_000;
+        let noon = 10 * 86_400_000 + 12 * HOUR;
+        let fired = alert("BTC", "Bitcoin", AlertState::Triggered, 0);
+        let active = alert("ETH", "Ethereum", AlertState::Active, 0);
+        let alerts = [fired.clone(), active.clone()];
+        let history = [
+            event(&fired, noon - 90_000),
+            event(&active, noon - 2 * HOUR - 40 * 60_000),
+        ];
+        let health = AlertRuntimeHealth::default();
+        let next_at = |now: i64, tab: AlertTab, search: &str| {
+            let state = AlertCenterState {
+                tab,
+                search: search.into(),
+                ..AlertCenterState::default()
+            };
+            let input = AlertCenterInput {
+                now_ms: now,
+                ..input(&alerts, &history, &health)
+            };
+            next_time_change_ms(&state, &input)
+        };
+
+        // "Fired 1 min. ago" turns into "Fired 2 min. ago".
+        assert_eq!(next_at(noon, AlertTab::Triggered, ""), Some(noon + 30_000));
+        assert_eq!(next_at(noon, AlertTab::All, ""), Some(noon + 30_000));
+        // An active rule shows no time, nor does a search that hides the fired one.
+        assert_eq!(next_at(noon, AlertTab::Active, ""), None);
+        assert_eq!(next_at(noon, AlertTab::Triggered, "eth"), None);
+        assert_eq!(next_at(noon, AlertTab::Scripts, ""), None);
+        // The history's soonest row; with only the "2 hr. ago" trigger listed, its third hour.
+        assert_eq!(next_at(noon, AlertTab::History, ""), Some(noon + 30_000));
+        assert_eq!(
+            next_at(noon, AlertTab::History, "eth"),
+            Some(noon + 20 * 60_000)
+        );
+        // Late in the evening "Today" turns into "Yesterday" before "14 hr. ago" moves on.
+        let evening = noon + 11 * HOUR + HOUR / 2;
+        assert_eq!(
+            next_at(evening, AlertTab::History, "eth"),
+            Some(11 * 86_400_000)
+        );
+    }
+
+    /// A script alert's "Fired 1 min. ago" and its trigger in the history move on too.
+    #[test]
+    fn the_centre_draws_again_when_a_script_triggers_time_next_reads_differently() {
+        let noon = 10 * 86_400_000 + 12 * 3_600_000;
+        let rows = [ScriptAlertRow::from_subscription(
+            &script_alert(7),
+            None,
+            None,
+        )];
+        let fired = [script_trigger(7, noon - 90_000)];
+        let health = AlertRuntimeHealth::default();
+        let next_in = |tab: AlertTab, search: &str| {
+            let state = AlertCenterState {
+                tab,
+                search: search.into(),
+                ..AlertCenterState::default()
+            };
+            let input = AlertCenterInput {
+                now_ms: noon,
+                script_alerts: &rows,
+                script_history: &fired,
+                ..input(&[], &[], &health)
+            };
+            next_time_change_ms(&state, &input).map(|at| at - noon)
+        };
+        for tab in [AlertTab::All, AlertTab::Scripts, AlertTab::History] {
+            assert_eq!(next_in(tab, ""), Some(30_000), "{tab:?}");
+            assert_eq!(next_in(tab, "another"), None, "{tab:?}: not listed");
+        }
     }
 
     #[test]

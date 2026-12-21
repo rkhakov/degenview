@@ -107,8 +107,8 @@ pub use text::{
 };
 pub use text_edit::TextEdit;
 pub use ticker_icon::{
-    cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
-    round_image, source_badge, ticker_icon,
+    await_decode, cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on,
+    monogram_with, round_image, source_badge, ticker_icon,
 };
 
 /// Asks for the next frame of an animation that runs for as long as it is shown. `request_repaint`

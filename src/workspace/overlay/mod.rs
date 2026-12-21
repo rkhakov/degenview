@@ -18,6 +18,7 @@
 pub(in crate::workspace) mod actions;
 
 use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll};
+use crate::host::TabWake;
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
@@ -31,7 +32,6 @@ use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
-use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -458,8 +458,9 @@ impl OverlayHub {
         }
     }
 
-    /// Drains answers, then starts what is due within the in-flight budget.
-    pub(super) fn poll(&mut self, ctx: &egui::Context, now: Instant) {
+    /// Drains answers, then starts what is due within the in-flight budget. Returns when the next
+    /// request falls due by itself, with nothing arriving meanwhile.
+    pub(super) fn poll(&mut self, wake: &TabWake, now: Instant) -> Option<Instant> {
         let mut changed = false;
         for series in self.series.values_mut() {
             changed |= receive_fetch(series, series.timeframe, now);
@@ -468,10 +469,44 @@ impl OverlayHub {
         if changed {
             self.version += 1;
         }
-        self.schedule(ctx, now);
+        self.schedule(wake, now);
+        self.next_due(now)
     }
 
-    fn schedule(&mut self, ctx: &egui::Context, now: Instant) {
+    /// When a market not being fetched falls due by itself: its refresh, its retry after an error,
+    /// or an older page a failure held back. A first load and a market waiting for the in-flight
+    /// budget start when an answer frees it, and that answer wakes the window.
+    fn next_due(&self, now: Instant) -> Option<Instant> {
+        let active = self.series.values().filter(|series| series.shown()).count();
+        let now_ms = crate::clock::now_ms();
+        self.series
+            .values()
+            .filter(|series| series.shown() && !series.busy() && !series.blocked())
+            .filter_map(|series| {
+                let last = series.last_fetch?;
+                let refresh = series.retry_at.filter(|at| now < *at).unwrap_or_else(|| {
+                    let cadence = refresh_after(
+                        series.instrument.source,
+                        &series.instrument.symbol,
+                        active,
+                        series.settled(now_ms),
+                        series.live.map(|mark| mark.age()),
+                    );
+                    // A slow cadence only shortens as time goes by (the market opens, the socket
+                    // falls quiet): it is looked at again as often as the quickest one runs.
+                    (last + cadence).min(now + MIN_REFRESH)
+                });
+                let older = series
+                    .older
+                    .retry_at()
+                    .filter(|_| short_of_wanted(series, series.timeframe));
+                Some(older.map_or(refresh, |older| older.min(refresh)))
+            })
+            .filter(|at| *at > now)
+            .min()
+    }
+
+    fn schedule(&mut self, wake: &TabWake, now: Instant) {
         let mut free = MAX_IN_FLIGHT.saturating_sub(self.in_flight());
         if free == 0 {
             return;
@@ -518,8 +553,8 @@ impl OverlayHub {
             };
             let timeframe = series.timeframe;
             match class {
-                2 | 0 => request_newest(series, &backend, timeframe, ctx, now),
-                _ => request_older(series, &backend, timeframe, ctx),
+                2 | 0 => request_newest(series, &backend, timeframe, wake, now),
+                _ => request_older(series, &backend, timeframe, wake),
             }
             if class == 0 {
                 series.status = OverlayStatus::Loading;
@@ -594,6 +629,16 @@ impl OverlayHub {
         }
     }
 
+    /// The live feeds of `listing` were let go while no window drew the tab: its markets are
+    /// fetched again by the frame that draws it next, as if for the first time.
+    pub(super) fn let_stream_go(&mut self, listing: Listing) {
+        for series in self.series.values_mut() {
+            if series.instrument.listing() == listing {
+                series.last_fetch = None;
+            }
+        }
+    }
+
     /// What the live feeds of `listing` should also stream: shown overlay markets, each with the
     /// timeframe it is shown on.
     pub(super) fn streamed(
@@ -618,8 +663,8 @@ impl OverlayHub {
 
 impl super::ChartWorkspace {
     /// Once a frame: tells the hub which markets the charts' overlays name, takes in what has
-    /// arrived and starts what is due.
-    pub(super) fn tick_overlays(&mut self, ctx: &egui::Context) {
+    /// arrived and starts what is due. Returns when the next request falls due by itself.
+    pub(super) fn tick_overlays(&mut self) -> Option<Instant> {
         let shared = self.shared_timeframe;
         for chart in &self.charts {
             if chart.is_market() {
@@ -632,7 +677,7 @@ impl super::ChartWorkspace {
                     .sync_chart(chart.id, &chart.overlays, cut, first);
             }
         }
-        self.overlay_hub.poll(ctx, Instant::now());
+        let next_due = self.overlay_hub.poll(&self.wake, Instant::now());
         // Hand each card what changed. Charts without overlays are skipped, and a chart whose
         // overlays and hub entries are as the card last saw them costs a comparison.
         let version = self.overlay_hub.version();
@@ -678,14 +723,20 @@ impl super::ChartWorkspace {
                 &chart.symbol,
             );
         }
+        next_due
     }
 }
 
-fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
+/// Whether the market's candles start later than a chart holding it reaches back.
+fn short_of_wanted(series: &Series, timeframe: Timeframe) -> bool {
     let (Some(first), Some(wanted)) = (series.candles.first(), series.wanted_from()) else {
         return false;
     };
     first.open_time > wanted.saturating_add(timeframe.nominal_ms())
+}
+
+fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
+    short_of_wanted(series, timeframe)
         && series.older.should_request(
             crate::service::pages_back(series.instrument.source, timeframe),
             true,
@@ -698,7 +749,7 @@ fn request_newest(
     series: &mut Series,
     backend: &Arc<dyn OverlayBackend>,
     timeframe: Timeframe,
-    ctx: &egui::Context,
+    wake: &TabWake,
     now: Instant,
 ) {
     let (sender, receiver) = mpsc::channel();
@@ -714,7 +765,7 @@ fn request_newest(
         crate::service::custom::changes::version_of(instrument.source, &instrument.symbol).any;
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), wake.notify());
     backend.submit(
         instrument.source,
         &instrument.symbol,
@@ -727,7 +778,7 @@ fn request_newest(
             }
             let result = worker.klines(&market, timeframe, count);
             let _ = sender.send(result);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.inbox = Some(receiver);
@@ -738,21 +789,21 @@ fn request_older(
     series: &mut Series,
     backend: &Arc<dyn OverlayBackend>,
     timeframe: Timeframe,
-    ctx: &egui::Context,
+    wake: &TabWake,
 ) {
     let Some(end) = market::history::page_end(&series.candles) else {
         return;
     };
     let (sender, receiver) = mpsc::channel();
     let market = series.venue_symbol();
-    let (worker, repaint) = (backend.clone(), ctx.clone());
+    let (worker, repaint) = (backend.clone(), wake.notify());
     backend.submit_older(
         series.instrument.source,
         &series.instrument.symbol,
         Box::new(move || {
             let page = worker.page(&market, timeframe, end);
             let _ = sender.send(page);
-            repaint.request_repaint();
+            repaint.notify();
         }),
     );
     series.older.started();

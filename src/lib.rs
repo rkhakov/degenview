@@ -137,8 +137,8 @@ pub fn run_gui_with(
                 }
                 ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 // Data of the user's own arrives on threads: an idle window draws it at once.
-                let window = creation.egui_ctx.clone();
-                service::custom::changes::set_waker(move || window.request_repaint());
+                let wake = host::waker(&creation.egui_ctx);
+                service::custom::changes::set_waker(move || wake());
                 Ok(Box::new(DegenViewApp::new(creation, store, sync)))
             }),
         );

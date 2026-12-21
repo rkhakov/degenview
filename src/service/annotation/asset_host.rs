@@ -2,14 +2,16 @@
 //!
 //! A drawing names its picture by hash; this holds the decoded pixels of the ones in view. A
 //! picture is read from the store and decoded once, on a worker (never while painting), and kept
-//! until it is not asked for. One that is not in the store (it may be on its way from another Mac)
-//! is asked for again a little later, so it appears by itself when it arrives. One whose bytes are
-//! not what its name says is marked damaged and left alone.
+//! until it is not asked for; the read wakes each window that painted while it ran. One that is not
+//! in the store (it may be on its way from another Mac) is asked for again a little later, so it
+//! appears by itself when it arrives. One whose bytes are not what its name says is marked damaged
+//! and left alone.
 //!
 //! The host lives in the egui context, so painting reaches it from wherever it has the context,
 //! and a snapshot (which paints in a context of its own) finds the pictures it was handed instead.
 
 use super::ingest;
+use crate::service::notify::{Notify, Waiters};
 use crate::service::work_queue;
 use crate::store::SharedStore;
 use eframe::egui::{self, ColorImage};
@@ -35,6 +37,8 @@ pub enum AssetImage {
 struct Slot {
     image: AssetImage,
     since: Instant,
+    /// The windows that painted it while it was loading.
+    waiting: Waiters,
 }
 
 pub struct AssetHost {
@@ -67,19 +71,24 @@ impl AssetHost {
                 Slot {
                     image: AssetImage::Loading,
                     since: Instant::now(),
+                    waiting: Waiters::default(),
                 },
             );
-            let (host, ctx, id) = (Arc::clone(self), ctx.clone(), id.to_owned());
-            work_queue::ASSETS.submit(move || host.load(&id, &ctx));
+            let (host, id) = (Arc::clone(self), id.to_owned());
+            work_queue::ASSETS.submit(move || host.load(&id));
         }
-        let image = slots
-            .get(id)
-            .map_or(AssetImage::Missing, |slot| slot.image.clone());
-        if matches!(image, AssetImage::Loading | AssetImage::Missing) {
-            // Look again: it is on its way, or it may arrive from another Mac.
-            ctx.request_repaint_after(RETRY_AFTER);
+        let Some(slot) = slots.get_mut(id) else {
+            return AssetImage::Missing;
+        };
+        match slot.image {
+            AssetImage::Loading => slot.waiting.add(Notify::from(ctx)),
+            // It may arrive from another Mac: look again then.
+            AssetImage::Missing => {
+                ctx.request_repaint_after(RETRY_AFTER.saturating_sub(slot.since.elapsed()));
+            }
+            AssetImage::Corrupt | AssetImage::Ready(_) => {}
         }
-        image
+        slot.image.clone()
     }
 
     /// The pixels of a picture that is already loaded, without asking for it to be.
@@ -92,18 +101,29 @@ impl AssetHost {
 
     /// Records the pixels of a picture just added, so showing it needs no read and no decode.
     pub fn insert_ready(&self, id: &str, image: ColorImage) {
-        if let Ok(mut slots) = self.slots.lock() {
-            slots.insert(
-                id.to_owned(),
-                Slot {
-                    image: AssetImage::Ready(Arc::new(image)),
-                    since: Instant::now(),
-                },
-            );
-        }
+        self.put(id, AssetImage::Ready(Arc::new(image)));
     }
 
-    fn load(&self, id: &str, ctx: &egui::Context) {
+    /// Sets what the picture is, and wakes the windows that painted it while it was loading.
+    fn put(&self, id: &str, image: AssetImage) {
+        let waiting = {
+            let Ok(mut slots) = self.slots.lock() else {
+                return;
+            };
+            let slot = Slot {
+                image,
+                since: Instant::now(),
+                waiting: Waiters::default(),
+            };
+            slots
+                .insert(id.to_owned(), slot)
+                .map(|old| old.waiting)
+                .unwrap_or_default()
+        };
+        waiting.notify();
+    }
+
+    fn load(&self, id: &str) {
         let found = self
             .store
             .lock()
@@ -118,16 +138,7 @@ impl AssetHost {
                     AssetImage::Ready(Arc::new(pixels))
                 }),
         };
-        if let Ok(mut slots) = self.slots.lock() {
-            slots.insert(
-                id.to_owned(),
-                Slot {
-                    image,
-                    since: Instant::now(),
-                },
-            );
-        }
-        ctx.request_repaint();
+        self.put(id, image);
     }
 }
 
@@ -223,6 +234,46 @@ mod tests {
             panic!();
         };
         assert!(Arc::ptr_eq(&pixels, &again));
+    }
+
+    /// A picture painted while it was read is painted again when the read ends, in the window
+    /// that painted it, however long after that window's frame.
+    #[test]
+    fn a_read_wakes_the_window_that_painted_the_picture() {
+        let store = shared();
+        let asset = stored(5);
+        store.lock().unwrap().put_asset(&asset).unwrap();
+        let host = AssetHost::new(store.clone());
+        let ctx = egui::Context::default();
+        let window = egui::ViewportId::from_hash_of("tab window");
+        let frame = |body: &mut dyn FnMut(&egui::Context)| {
+            let input = egui::RawInput {
+                viewport_id: window,
+                viewports: std::iter::once((window, egui::ViewportInfo::default())).collect(),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| body(ui.ctx()))
+                .textures_delta
+                .clear();
+        };
+        // The read waits for the store until the window has drawn all it wanted to.
+        let held = store.lock().unwrap();
+        frame(&mut |ctx| {
+            assert!(matches!(host.image(&asset.id, ctx), AssetImage::Loading));
+        });
+        for _ in 0..10 {
+            if !ctx.has_requested_repaint_for(&window) {
+                break;
+            }
+            frame(&mut |_| {});
+        }
+        assert!(!ctx.has_requested_repaint_for(&window), "settled");
+        drop(held);
+
+        wait_until("the read never woke the window", || {
+            ctx.has_requested_repaint_for(&window)
+        });
+        assert!(host.ready(&asset.id).is_some());
     }
 
     #[test]

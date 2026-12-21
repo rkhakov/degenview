@@ -4,7 +4,6 @@
 //! renews each frame it draws.
 
 use crate::clock::now_ms;
-use crate::service::notify::Notify;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use crate::service::venues;
@@ -28,8 +27,8 @@ pub struct LiquidationFeed {
 
 impl LiquidationFeed {
     /// Starts every exchange's stream, adding what they announce to `tape`.
-    pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease, repaint: Notify) -> Self {
-        let stream = Stream::new(lease, repaint);
+    pub fn start(tape: Arc<Mutex<Tape>>, lease: Lease) -> Self {
+        let stream = Stream::new(lease);
         for liquidations in venues()
             .filter_map(Venue::exchange)
             .filter_map(ExchangeVenue::liquidations)
@@ -78,6 +77,7 @@ fn add(tape: &Mutex<Tape>, liquidations: Vec<Liquidation>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::notify::Notify;
     use degenview_market_core::exchange::Exchange;
     use degenview_market_core::liquidation::{MinSize, Side};
     use std::time::Duration;
@@ -111,8 +111,8 @@ mod tests {
     fn live_exchanges_announce_liquidations() {
         let tape = Arc::new(Mutex::new(Tape::default()));
         let lease = Lease::default();
-        lease.renew(Duration::from_secs(300));
-        let feed = LiquidationFeed::start(Arc::clone(&tape), lease, Notify::new(|| {}));
+        lease.renew(Duration::from_secs(300), Notify::new(|| {}));
+        let feed = LiquidationFeed::start(Arc::clone(&tape), lease);
         let deadline = std::time::Instant::now() + Duration::from_secs(240);
         let mut seen = std::collections::HashSet::new();
         while std::time::Instant::now() < deadline && seen.len() < 2 {

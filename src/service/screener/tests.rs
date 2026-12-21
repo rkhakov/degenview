@@ -1,4 +1,5 @@
 use super::*;
+use crate::service::notify::Notify;
 use degenview_market::error::ErrorKind;
 use degenview_market::ports::http::Error;
 use degenview_market_core::{DataSource, Listing};
@@ -239,11 +240,10 @@ fn the_feed_stops_when_the_lease_lapses() {
         Ok(Vec::new())
     });
     let lease = Lease::default();
-    lease.renew(Duration::ZERO);
+    lease.renew(Duration::ZERO, Notify::new(|| {}));
     let feed = ScreenerFeed::start(
         Arc::new(Mutex::new(State::new(want(Market::Perpetual)))),
         lease,
-        Notify::new(|| {}),
         offline(fetch),
     );
     crate::service::work_queue::wait_until("the feed kept running", || !feed.is_running());
@@ -631,12 +631,11 @@ fn a_day_socket_brings_the_days_figures() {
         ..want(Market::Perpetual)
     })));
     let lease = Lease::default();
-    lease.renew(Duration::from_secs(60));
+    lease.renew(Duration::from_secs(60), Notify::new(|| {}));
     let fetch: Fetch = Arc::new(|_| Ok(vec![ticker("BTCUSDT.P", 1e9)]));
     let _feed = ScreenerFeed::start(
         Arc::clone(&state),
         lease,
-        Notify::new(|| {}),
         Sources {
             socket,
             ..offline(fetch)

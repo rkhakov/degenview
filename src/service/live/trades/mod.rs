@@ -28,6 +28,7 @@
 //! and reported on stderr; the readers keep polling meanwhile.
 
 use crate::service::notify::Notify;
+use crate::service::stream::REPAINT_WITHIN;
 use crate::service::watchlist_quotes::quote_stream::{Listener, QuoteSocket};
 use degenview_market::venue::streams::{QuoteStream, StreamRefusal, StreamTick};
 use degenview_market_core::lock::lock;
@@ -92,7 +93,7 @@ pub(super) struct Policy {
     /// for it and dials the next one (said once on stderr). Longer than a connect times out.
     pub closing_cap: Duration,
     /// How long a reader's chart wants count as shown after it last renewed them. A workspace
-    /// renews its wants on every frame it draws (at least four a second), so a tab that is not on
+    /// renews its wants on every frame it draws (at least one a second), so a tab that is not on
     /// screen, in this window or another, stops doing so.
     pub shown_within: Duration,
 }
@@ -663,7 +664,7 @@ impl TradeHub {
             }
         }
         for notify in wake {
-            notify.notify();
+            notify.notify_within(REPAINT_WITHIN);
         }
     }
 

@@ -36,6 +36,12 @@ use crate::ui::{
     theme,
 };
 
+/// How often a frame waiting for a broker's answer looks again: its commands answer on a channel
+/// that wakes no window.
+const ANSWER_POLL: Duration = Duration::from_millis(120);
+/// How long the panel's own message stays up.
+const NOTICE_FOR: Duration = Duration::from_secs(12);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BrokerTab {
     Orders,
@@ -239,6 +245,7 @@ pub fn dialogs_only(
     }
     poll_flights(state);
     dialogs(ctx, state, backend);
+    await_answers(ctx, state);
 }
 
 impl BrokerPanelState {
@@ -280,6 +287,17 @@ impl BrokerPanelState {
     #[cfg(test)]
     pub(crate) fn history_len(&self) -> usize {
         self.history.items.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn say_for_test(&mut self, text: &str) {
+        self.say(text, false);
+    }
+
+    /// Asks the broker something it never answers.
+    #[cfg(test)]
+    pub(crate) fn wait_for_an_answer_for_test(&mut self) {
+        self.flights.push(Flight::Retry(Answer::new(|| None)));
     }
 
     #[cfg(test)]
@@ -405,14 +423,15 @@ pub fn ui(
     for note_line in backend.notes() {
         note(ui, &note_line.text, note_line.error);
     }
+    // Before the notice: what an answer says is shown in the frame that takes it.
+    poll_flights(state);
     if let Some((text, error, at)) = &state.notice {
-        if at.elapsed() < Duration::from_secs(12) {
+        if at.elapsed() < NOTICE_FOR {
             note(ui, text, *error);
         } else {
             state.notice = None;
         }
     }
-    poll_flights(state);
     stats_strip::show(ui, stats);
     kit::panel_divider(ui);
 
@@ -434,7 +453,19 @@ pub fn ui(
     }
 
     dialogs_with(ui.ctx(), state, commands, &rows);
+    await_answers(ui.ctx(), state);
+    if let Some((_, _, at)) = &state.notice {
+        ui.ctx()
+            .request_repaint_after(NOTICE_FOR.saturating_sub(at.elapsed()));
+    }
     actions
+}
+
+/// Asks for the next look at the cancels and order checks still waiting for the broker.
+fn await_answers(ctx: &egui::Context, state: &BrokerPanelState) {
+    if !state.flights.is_empty() {
+        ctx.request_repaint_after(ANSWER_POLL);
+    }
 }
 
 fn empty_with_settings(ui: &mut egui::Ui, message: &str) -> bool {
@@ -696,7 +727,7 @@ fn history_tab(
         state.history.pending = Some(commands.history(state.history_choice, None));
     }
     if state.history.pending.is_some() {
-        ui.ctx().request_repaint_after(Duration::from_millis(120));
+        ui.ctx().request_repaint_after(ANSWER_POLL);
     }
     if let Some(error) = &state.history.error {
         note(ui, error, true);
@@ -806,6 +837,9 @@ fn fills_tab(
     recent: Vec<FillRow>,
 ) {
     state.fills_more.poll();
+    if state.fills_more.pending.is_some() {
+        ui.ctx().request_repaint_after(ANSWER_POLL);
+    }
     let mut all: Vec<&FillRow> = recent.iter().chain(state.fills_more.items.iter()).collect();
     all.sort_by_key(|fill| std::cmp::Reverse(fill.time_ms));
     all.dedup_by(|a, b| a.id == b.id);
@@ -844,6 +878,7 @@ fn fills_tab(
     {
         let cursor = state.fills_more.cursor.clone();
         state.fills_more.pending = Some(commands.fills(cursor));
+        ui.ctx().request_repaint_after(ANSWER_POLL);
     }
 }
 
@@ -975,7 +1010,7 @@ fn edit_sheet(
     };
     let mut step = session.update(&frame, Some(venue));
     if matches!(step, Step::Open) {
-        ctx.request_repaint_after(Duration::from_millis(120));
+        ctx.request_repaint_after(ANSWER_POLL);
         #[cfg(test)]
         let mut events = std::mem::take(&mut state.edit_events);
         #[cfg(not(test))]

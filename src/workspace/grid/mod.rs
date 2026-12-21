@@ -636,6 +636,11 @@ impl ChartWorkspace {
 
         self.sync_hub.end_frame();
         self.link_state.end_frame(link_waiting);
+        if !link_waiting && self.link_state.hub.is_zooming() {
+            // The group's zoom reached this tab from another window: no input here draws the frame
+            // after it that ends the burst. A chart still waiting for bars is woken by them.
+            crate::host::repaint_once(&ctx, ctx.viewport_id());
+        }
         if navigated {
             // Charts drawn before the one being navigated hear of it one frame later: ask for it
             // at once.

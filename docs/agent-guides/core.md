@@ -32,6 +32,28 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   without an answer. A test waits for a job with
   `work_queue::wait_until` (or `recv_timeout(JOB_DEADLINE)`), never a fixed number of tries: every
   test shares these queues, so a job that takes no time can still wait its turn for seconds.
+- **Waking a window.** Tab windows draw on no timer: each draws when something wakes it, so whatever
+  changes what one shows must wake it (the hidden root keeps its 250 ms tick). Make a job's or a
+  socket's wake with `Notify::from(ctx)` (or `host::waker(ctx)` for a bare callback) during the frame
+  of the window that wants it: it keeps that window's viewport. A tab's own fetches and sockets take
+  `TabWake::notify` instead, which wakes the window showing the tab now (it may have been dragged to
+  another). What changes in the root's frames or on other threads and shows in the tab windows
+  repaints them from the root (`TabState::tick_quotes`, `repaint_windows`). Never call
+  `ctx.request_repaint()` off the UI thread: it wakes whichever window is mid-frame then, usually the
+  hidden root, and the one that wanted the frame sleeps until something else wakes it. A feed that
+  hears many messages asks with `notify_within` (`stream::Worker::wake`), so a burst is one frame.
+  An answer several windows wait for (a picture, a logo) keeps them in `notify::Waiters`. A frame
+  wanted only if something is still so later (the Pine busy chip) is `Notify::notify_at_if`.
+  Something that asks every window for a frame uses `host::repaint_once`: egui answers a request
+  with no delay with two frames, so neither it nor a `Notify` ever asks with none.
+- **Work that falls due with time.** In a tab window, ask for the frame it is due in, never a
+  steady tick. A chart tab adds its moments (refresh, older-page retry, overlay refresh, a series
+  going quiet, the paper quote flush) to `host::Deadlines`, which `ChartWorkspace::ui` asks of its
+  window. Something kept alive by being asked for each frame (a tab's candle streams, its place on
+  the trade socket, its bars for the alerts, a quote demand) is asked for again before it lapses
+  (`KEPT_EVERY` in `workspace::chart::live`, `watchlist_quotes::RENEW_DEMAND_EVERY`). The root's own
+  timers (price alerts, MCP, sync, saves) run on its 250 ms tick; script alerts have a thread
+  (`host::alert::pine_worker`).
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
   display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
   statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.

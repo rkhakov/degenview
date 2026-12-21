@@ -2,6 +2,7 @@
 
 use super::ChartWorkspace;
 use super::alerts::AlertRequest;
+use crate::host::Deadlines;
 use crate::i18n::tr;
 use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
@@ -159,7 +160,12 @@ impl WatchlistPane {
 
 impl ChartWorkspace {
     /// The sidebar at the right while it is shown; hidden, its quote demand stops.
-    pub(super) fn show_watchlist_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    pub(super) fn show_watchlist_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        deadlines: &mut Deadlines,
+    ) {
         if !self.watchlist_pane.visible {
             self.suspend_watchlist_demand();
             return;
@@ -179,10 +185,15 @@ impl ChartWorkspace {
                     .fill(crate::ui::theme::chrome())
                     .inner_margin(egui::Margin::ZERO),
             )
-            .show(ui, |ui| self.show_watchlist(ui, ctx));
+            .show(ui, |ui| self.show_watchlist(ui, ctx, deadlines));
     }
 
-    fn show_watchlist(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn show_watchlist(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        deadlines: &mut Deadlines,
+    ) {
         if let Some(export) = &mut self.watchlist_pane.file_result {
             if let Some(Err(error)) = export.poll() {
                 self.watchlist_pane.notice = Some(WatchlistNotice::new(tr!("File Error"), error));
@@ -238,14 +249,10 @@ impl ChartWorkspace {
             (actions, selected)
         };
         // Only the rows on screen ask for prices, not every list in the library.
-        self.quote_coordinator.set_sidebar_demand(
-            self.id,
-            self.watchlist_pane.sidebar.quote_demand().to_vec(),
-            true,
-        );
+        let demand = self.watchlist_pane.sidebar.quote_demand().to_vec();
+        self.lease_quotes(self.id, demand, deadlines);
         self.quote_coordinator.set_sidebar_focus(self.id, selected);
-        let repaint = ctx.clone();
-        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let arrived = crate::host::waker(ctx);
         crate::service::month_trends().request(
             self.watchlist_pane.sidebar.trend_demand(),
             Arc::clone(&arrived),
@@ -446,18 +453,14 @@ impl ChartWorkspace {
         }
         for (open, item) in opens {
             if open {
-                self.open_watchlist_instrument(&item, ctx);
+                self.open_watchlist_instrument(&item);
             } else {
-                self.add_chart_from_instrument(&item, ctx);
+                self.add_chart_from_instrument(&item);
             }
         }
     }
 
-    pub(super) fn open_watchlist_instrument(
-        &mut self,
-        item: &WatchlistInstrument,
-        ctx: &egui::Context,
-    ) {
+    pub(super) fn open_watchlist_instrument(&mut self, item: &WatchlistInstrument) {
         // A card is not a market: show the one already here, else add it beside the others
         // (never replace the focused chart's market with it).
         if let Some(card) = item.card {
@@ -483,24 +486,20 @@ impl ChartWorkspace {
         // Only a market chart is given the market: a focused portfolio card keeps its own.
         let focused = self.focused_market_chart().map(|chart| chart.id);
         if let Some(target) = linked.or(focused) {
-            self.replace_chart_market(target, item, None, ctx);
+            self.replace_chart_market(target, item, None);
             self.announce_market(item);
         } else {
-            self.add_chart_from_instrument(item, ctx);
+            self.add_chart_from_instrument(item);
         }
     }
 
-    pub(super) fn add_chart_from_instrument(
-        &mut self,
-        item: &WatchlistInstrument,
-        ctx: &egui::Context,
-    ) {
+    pub(super) fn add_chart_from_instrument(&mut self, item: &WatchlistInstrument) {
         if let Some(card) = item.card {
             self.add_card(card);
             return;
         }
         let was_empty = self.charts.is_empty();
-        let outcome = self.add_chart_for(&item.instrument, ctx);
+        let outcome = self.add_chart_for(&item.instrument);
         if let Some(chart) = self
             .charts
             .iter_mut()
@@ -509,7 +508,7 @@ impl ChartWorkspace {
             chart.apply_watchlist_metadata(item);
         }
         if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
-            self.follow_symbol(outcome.chart_id, ctx);
+            self.follow_symbol(outcome.chart_id);
         }
     }
 }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
 use crate::service::work_queue::wait_until;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 fn candle(open: f64, close: f64) -> Kline {
@@ -168,6 +169,69 @@ fn a_run_restarts_when_any_bar_changes_and_never_for_the_same_bars() {
     inner[5].close += 0.5;
     runs.update(&ctx, &frame(&inner, &symbol), &instances);
     assert_eq!(runs.generation_for_tests(1), Some(requested + 1));
+}
+
+/// Most runs answer in a few milliseconds, and their answer brings the frame that draws them: a
+/// frame drawn while one is going asks for no frame of its own at the moment it would show as busy.
+/// Only a run still going then gets that frame (`Notify::notify_at_if`).
+#[test]
+fn a_frame_drawn_while_a_script_runs_asks_for_no_later_frame() {
+    let ctx = egui::Context::default();
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let heard = Arc::clone(&asked);
+    ctx.set_request_repaint_callback(move |info| {
+        degenview_market_core::lock::lock(&heard).push(info.delay);
+    });
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(30);
+    let chart = frame(&bars, &symbol);
+    runs.update(&ctx, &chart, &instances);
+    runs.update(&ctx, &chart, &instances);
+    let asked = degenview_market_core::lock::lock(&asked);
+    assert!(
+        asked.iter().all(|delay| *delay < SHOWN_AFTER / 4),
+        "asked for {asked:?}"
+    );
+}
+
+/// A tab dragged to another window goes on drawing there: a run's answer wakes the window
+/// that asked for it, not the one the run started in.
+#[test]
+fn an_answer_wakes_the_window_that_asked_for_it() {
+    // Only wakes from another thread are the answer's: the answer can land before `update`
+    // returns, so a count taken after it may already hold the wake being waited for.
+    fn counted() -> (egui::Context, Arc<AtomicUsize>) {
+        let ctx = egui::Context::default();
+        let woken = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&woken);
+        let test = std::thread::current().id();
+        ctx.set_request_repaint_callback(move |_| {
+            if std::thread::current().id() != test {
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        (ctx, woken)
+    }
+    let (first, _) = counted();
+    let (second, second_woken) = counted();
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(30);
+    runs.update(&first, &frame(&bars, &symbol), &instances);
+    wait_until("the first run never answered", || {
+        !runs
+            .update(&first, &frame(&bars, &symbol), &instances)
+            .is_empty()
+    });
+
+    let more = hourly(31);
+    runs.update(&second, &frame(&more, &symbol), &instances);
+    wait_until("the answer never woke the window that asked", || {
+        second_woken.load(Ordering::SeqCst) > 0
+    });
 }
 
 #[test]
@@ -338,6 +402,32 @@ fn the_same_series_keeps_its_output_through_new_bars() {
         "the new bar has nothing on it until the script runs"
     );
     assert!(runs.has_valid_output(1));
+}
+
+/// A script nobody restyled is drawn from its run's own output, not from a copy of it made for
+/// each new bar; a style choice makes the copy it needs, and dropping it gives the run's back.
+#[test]
+fn an_unstyled_output_is_the_runs_own() {
+    use degenview_pine::outputs::style_overrides::{StyleAttribute, StyleKind, StyleOverrides};
+    let ctx = egui::Context::default();
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let mut instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    let bars = hourly(30);
+    let chart = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let own = wait_for_plots(&mut runs, &chart, &instances);
+
+    instances[0].style_overrides.insert(
+        StyleOverrides::key(StyleKind::Plot, own.plots[0].id, StyleAttribute::Width),
+        "3".into(),
+    );
+    let styled = runs.update(&ctx, &chart, &instances).remove(0).0;
+    assert!(!Arc::ptr_eq(&own, &styled));
+    assert_eq!(styled.plots[0].line_width, 3);
+
+    instances[0].style_overrides.clear();
+    let unstyled = runs.update(&ctx, &chart, &instances).remove(0).0;
+    assert!(Arc::ptr_eq(&own, &unstyled));
 }
 
 #[test]
@@ -548,7 +638,7 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
     // Another timeframe: a new run, which this script asks nothing for. Started without bars
     // to run over, since its worker releases the series as soon as it has run.
     let chart = frame_in(&bars, &symbol(), Timeframe::HOUR_1);
-    runs.start(&ctx, &chart, &instances[0]);
+    runs.start(&chart, &instances[0]);
     assert_eq!(cache.live(), 1, "not released before the new run has run");
     wait_until("the replaced run's series was never released", || {
         runs.update(&ctx, &chart, &instances);

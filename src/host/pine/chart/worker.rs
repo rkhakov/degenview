@@ -2,19 +2,20 @@
 //! bars on the work queue, latest request first.
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::logs::LogBatch;
 use degenview_pine::runtime::execution::ExecutionController;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
-use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, Sender},
 };
+use std::time::Instant;
 
 pub(super) struct WorkerRequest {
     pub(super) generation: u64,
@@ -22,6 +23,9 @@ pub(super) struct WorkerRequest {
     pub(super) bars: Arc<Vec<Kline>>,
     pub(super) visible_range: Option<(i64, i64)>,
     pub(super) now_ms: i64,
+    /// Wakes the window that asked, when the answer is in: the one drawing the chart now, which
+    /// is not the one that started the worker once the tab is dragged to another.
+    pub(super) wake: Notify,
 }
 
 pub(super) struct WorkerResult {
@@ -67,12 +71,11 @@ pub(super) struct PineWorker {
     state: Arc<Mutex<WorkerState>>,
     pub(super) results: Receiver<WorkerResult>,
     result_sender: Sender<WorkerResult>,
-    repaint: egui::Context,
     cancellation: Arc<AtomicBool>,
 }
 
 impl PineWorker {
-    pub(super) fn new(config: WorkerConfig, repaint: egui::Context) -> Self {
+    pub(super) fn new(config: WorkerConfig) -> Self {
         let (result_sender, results) = mpsc::channel();
         Self {
             state: Arc::new(Mutex::new(WorkerState {
@@ -83,7 +86,6 @@ impl PineWorker {
             })),
             results,
             result_sender,
-            repaint,
             cancellation: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -109,7 +111,6 @@ impl PineWorker {
         }
         let state = Arc::clone(&self.state);
         let sender = self.result_sender.clone();
-        let repaint = self.repaint.clone();
         let cancellation = Arc::clone(&self.cancellation);
         crate::service::work_queue::SCRIPTS.submit(move || {
             loop {
@@ -192,8 +193,21 @@ impl PineWorker {
                     }
                 }
                 let _ = sender.send(result);
-                repaint.request_repaint();
+                request.wake.notify();
             }
+        });
+    }
+}
+
+impl PineWorker {
+    /// Calls `wake` at `at` if a request is still being run or waiting then.
+    pub(super) fn wake_if_running_at(&self, at: Instant, wake: &Notify) {
+        let state = Arc::downgrade(&self.state);
+        wake.notify_at_if(at, move || {
+            state.upgrade().is_some_and(|state| {
+                let state = degenview_market_core::lock::lock(&state);
+                state.running && !state.cancelled
+            })
         });
     }
 }

@@ -434,11 +434,10 @@ mod tests {
     };
     use crate::workspace::{Chart, ChartWorkspace};
     use degenview_market_core::DataSource;
-    use eframe::egui;
 
     fn show(workspace: &mut ChartWorkspace, chart: u64, source: DataSource, symbol: &str) {
         let item = WatchlistInstrument::from_market(source, symbol, symbol);
-        workspace.switch_chart(chart, &item, &egui::Context::default());
+        workspace.switch_chart(chart, &item);
     }
 
     fn draw(workspace: &mut ChartWorkspace, chart: u64, id: u64) {
@@ -527,7 +526,6 @@ mod tests {
 
     #[test]
     fn the_drawings_of_every_market_are_saved_and_come_back_with_the_chart() {
-        let ctx = egui::Context::default();
         let mut workspace = empty_workspace(6);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
         show(&mut workspace, chart, DataSource::Binance, "ETHUSDT");
@@ -535,7 +533,7 @@ mod tests {
 
         let saved = workspace.persisted().charts.remove(0);
         assert_eq!(saved.drawings.count(), 3);
-        let reopened = Chart::restored(saved, workspace.shared_timeframe, &ctx);
+        let reopened = Chart::restored(saved, workspace.shared_timeframe, &Default::default());
         assert_eq!(
             reopened
                 .drawings

@@ -6,7 +6,6 @@ use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordin
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
-use eframe::egui;
 use std::sync::{Arc, Mutex};
 
 pub(super) fn candle(open_time: i64, close: f64) -> Kline {
@@ -60,9 +59,8 @@ pub(super) fn chart_with_drawings(
     symbol: &str,
     ids: &[u64],
 ) -> u64 {
-    let ctx = egui::Context::default();
     let chart_id = workspace
-        .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol), &ctx)
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, symbol))
         .chart_id;
     let chart = workspace
         .charts

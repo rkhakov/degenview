@@ -401,7 +401,7 @@ impl ChartWorkspace {
     ) -> Vec<WorkspaceAction> {
         let mut actions = self.apply_alert_moves();
         self.apply_scale_requests();
-        actions.extend(self.apply_session_requests(ctx));
+        actions.extend(self.apply_session_requests());
         if let Some(mut open) = self.context.menu.take() {
             match self.context_facts(ctx, &open.context, &open.templates) {
                 // The chart closed while the menu was up: it goes with it.
@@ -531,7 +531,7 @@ impl ChartWorkspace {
                 }
             }
             Command::Paste => self.paste(ctx, &context),
-            Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
+            Command::DuplicateChart => self.duplicate_chart(chart_id),
             Command::RemoveChart => self.removing_chart = Some(chart_id),
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {
@@ -609,7 +609,7 @@ impl ChartWorkspace {
                 self.set_scale_inverted(chart_id, !inverted);
             }
             Command::SetSession(session) => {
-                actions.extend(self.set_session(chart_id, session, ctx));
+                actions.extend(self.set_session(chart_id, session));
             }
             Command::ToggleBarCountdown => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;

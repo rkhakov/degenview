@@ -9,8 +9,6 @@ use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState}
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use eframe::egui;
-use std::sync::Arc;
-use std::time::Duration;
 
 /// The slow inputs of the empty page: the recents setting, every saved layout and whether
 /// Alpaca is configured (a Keychain read). Reloaded when the page first shows and when the
@@ -19,9 +17,10 @@ use std::time::Duration;
 pub(super) struct EmptyPageCache {
     pub(super) data: Option<EmptyPageData>,
     was_focused: bool,
-    /// When the page last drew. A tab behind another in its window is not drawn, so a long gap
-    /// means it was just brought to the front (a frame is requested every 250 ms while it shows).
-    last_drawn: Option<std::time::Instant>,
+    /// The window and the pass of it the page was last drawn in. A tab behind another in its
+    /// window is not drawn, so a pass of the window that did not draw it means the tab was just
+    /// brought to the front, however long the page then sits without a frame.
+    last_drawn: Option<(egui::ViewportId, u64)>,
     /// The tab the person picked, until a chart replaces the page.
     state: EmptyStateState,
     /// The week of closes behind each tile's sparkline.
@@ -51,9 +50,6 @@ impl EmptyPageCache {
     }
 }
 
-/// Longer than the repaint interval, shorter than any deliberate tab switch.
-const EMPTY_PAGE_REVEAL_GAP: Duration = Duration::from_millis(900);
-
 pub(super) struct EmptyPageData {
     recents: Vec<recents::RecentMarket>,
     layouts: Vec<empty_state::LayoutSummary>,
@@ -82,11 +78,12 @@ impl ChartWorkspace {
     pub(super) fn show_empty_state(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
+        let pass = (ctx.viewport_id(), ctx.cumulative_pass_nr());
         let revealed = self
             .empty_page
             .last_drawn
-            .is_none_or(|drawn| drawn.elapsed() > EMPTY_PAGE_REVEAL_GAP);
-        self.empty_page.last_drawn = Some(std::time::Instant::now());
+            .is_none_or(|(window, drawn)| window != pass.0 || pass.1 > drawn + 1);
+        self.empty_page.last_drawn = Some(pass);
         let regained_focus = (focused && !self.empty_page.was_focused) || revealed;
         self.empty_page.was_focused = focused;
         let mut page = match self.empty_page.data.take() {
@@ -127,38 +124,34 @@ impl ChartWorkspace {
             animation_paused,
         };
         let output = empty_state::show(ui, &input, &mut self.empty_page.state);
-        let repaint = ctx.clone();
         self.empty_page
             .trends
-            .request(&output.wanted, Arc::new(move || repaint.request_repaint()));
+            .request(&output.wanted, crate::host::waker(&ctx));
         for action in output.actions {
             match action {
                 EmptyStateAction::AddChart => self.open_add_picker(),
                 EmptyStateAction::OpenFavorite(index) => {
-                    self.add_chart_from_instrument(&favorites[index], &ctx);
+                    self.add_chart_from_instrument(&favorites[index]);
                 }
                 EmptyStateAction::OpenRecent(index) => {
-                    self.add_from_search(&page.recents[index].result(), &ctx);
+                    self.add_from_search(&page.recents[index].result());
                 }
                 EmptyStateAction::OpenLayout(id) => self.request_open_saved_view(id, &ctx),
                 EmptyStateAction::ImportTradingView => {
                     self.open_tradingview_import(Start::Welcome, &ctx)
                 }
                 EmptyStateAction::OpenSuggestion(source, symbol, display) => {
-                    self.add_from_search(
-                        &SearchResult {
-                            etf: false,
-                            symbol: display,
-                            full_symbol: symbol,
-                            source,
-                            price: None,
-                            event: None,
-                            base: None,
-                            quote: None,
-                            names: Default::default(),
-                        },
-                        &ctx,
-                    );
+                    self.add_from_search(&SearchResult {
+                        etf: false,
+                        symbol: display,
+                        full_symbol: symbol,
+                        source,
+                        price: None,
+                        event: None,
+                        base: None,
+                        quote: None,
+                        names: Default::default(),
+                    });
                 }
                 EmptyStateAction::RemoveRecent(index) => {
                     page.recents.remove(index);
@@ -216,3 +209,6 @@ impl ChartWorkspace {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

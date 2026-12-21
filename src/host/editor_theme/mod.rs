@@ -22,6 +22,7 @@ use crate::model::editor_theme::{
 };
 use crate::service::editor_theme::files;
 use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
+use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::editor_theme::Loaded;
@@ -59,6 +60,8 @@ pub type FileSave = Pending<Result<Option<PathBuf>, String>>;
 
 struct Inner {
     ctx: Option<egui::Context>,
+    /// Grows with every change the editors draw.
+    published: u64,
     book: ThemeBook,
     prefs: EditorPrefs,
     /// Why changes to themes are not saved, when a stored row could not be read.
@@ -203,6 +206,7 @@ impl Inner {
                 line_height: typography.line_height,
             },
         );
+        self.published += 1;
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
         }
@@ -281,7 +285,7 @@ impl Inner {
         self.font = FontStatus::Loading(family.clone());
         self.pending = Some(family.clone());
         let reply_to = self.reply_to.clone();
-        let ctx = self.ctx.clone();
+        let wake = self.ctx.as_ref().map(Notify::from);
         let spawned = std::thread::Builder::new()
             .name("font-read".into())
             .spawn(move || {
@@ -294,8 +298,8 @@ impl Inner {
                         Arc::new(data)
                     });
                 let _ = reply_to.send((family, result));
-                if let Some(ctx) = ctx {
-                    ctx.request_repaint();
+                if let Some(wake) = wake {
+                    wake.notify();
                 }
             });
         if let Err(error) = spawned {
@@ -424,6 +428,7 @@ impl EditorThemeHost {
         let (reply_to, replies) = channel();
         let mut inner = Inner {
             ctx: None,
+            published: 0,
             book: loaded.book,
             prefs: loaded.prefs,
             themes_unwritable: loaded.themes_unwritable,
@@ -477,6 +482,11 @@ impl EditorThemeHost {
         {
             inner.flush(store);
         }
+    }
+
+    /// See [`Inner::published`]: the windows that show an editor repaint when it moves.
+    pub fn revision(&self) -> u64 {
+        self.lock().published
     }
 
     /// Reads the themes and choices again, after iCloud Sync changed them. Unsaved changes of this

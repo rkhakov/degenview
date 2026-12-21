@@ -98,15 +98,15 @@ pub(crate) fn account_of(runtime: &BrokerRuntime) -> degenview_brokers::AccountI
 /// Asks the interface for a frame whenever a runtime changes something.
 #[derive(Default)]
 struct AppWaker {
-    context: OnceLock<eframe::egui::Context>,
+    notify: OnceLock<crate::service::notify::Notify>,
     wakes: AtomicU64,
 }
 
 impl Waker for AppWaker {
     fn wake(&self) {
         self.wakes.fetch_add(1, Ordering::AcqRel);
-        if let Some(context) = self.context.get() {
-            context.request_repaint();
+        if let Some(notify) = self.notify.get() {
+            notify.notify();
         }
     }
 }
@@ -274,7 +274,7 @@ impl BrokerHost {
 
     /// Lets runtimes ask for a frame. Called once, with the application's context.
     pub fn attach(&self, context: &eframe::egui::Context) {
-        let _ = self.waker.context.set(context.clone());
+        let _ = self.waker.notify.set(context.into());
     }
 
     /// Rises whenever anything a window draws from a broker may have changed.
@@ -391,15 +391,12 @@ impl BrokerHost {
     ) -> Pending<Result<Session, BrokerError>> {
         let env = self.env.clone();
         let broker = degenview_brokers::registry::by_id(id);
-        work_queue::start(
-            self.waker.context.get().map(Into::into),
-            move || match broker {
-                Some(broker) => broker
-                    .connect(&credentials, &env)
-                    .map(|connection| connection.session().clone()),
-                None => Err(BrokerError::invalid(tr!("That broker is not available."))),
-            },
-        )
+        work_queue::start(self.waker.notify.get().cloned(), move || match broker {
+            Some(broker) => broker
+                .connect(&credentials, &env)
+                .map(|connection| connection.session().clone()),
+            None => Err(BrokerError::invalid(tr!("That broker is not available."))),
+        })
     }
 
     /// Replaces the record of unconfirmed orders with something that is not one, as a damaged

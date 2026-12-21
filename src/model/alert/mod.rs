@@ -804,6 +804,20 @@ pub struct AlertRuntimeHealth {
     pub build: String,
 }
 
+impl AlertRuntimeHealth {
+    /// What a person sees of it: who runs the alerts, the background service's state and whether
+    /// notifications are allowed. The rest moves every second (the heartbeat, quote times).
+    pub fn visible(
+        &self,
+    ) -> (
+        AlertRuntimeOwner,
+        AlertServiceState,
+        AlertNotificationPermission,
+    ) {
+        (self.owner, self.service_state, self.notification_permission)
+    }
+}
+
 /// Everything the alert runtime persists, written whole with a rising revision.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -817,6 +831,23 @@ pub struct AlertPersistenceSnapshot {
     /// ids are also in `processed_command_ids`; this says why nothing happened.
     pub rejected_commands: Vec<AlertCommandRejection>,
     pub health: AlertRuntimeHealth,
+}
+
+impl AlertPersistenceSnapshot {
+    /// Whether `other` looks the same to a person: the same alerts as they were defined, in the
+    /// same states, the same history with its deliveries, and the same visible health. Not what
+    /// the runtime moves by itself (last prices, the heartbeat, command ids), which the background
+    /// agent writes every second.
+    pub fn looks_like(&self, other: &Self) -> bool {
+        self.alerts.len() == other.alerts.len()
+            && self
+                .alerts
+                .iter()
+                .zip(&other.alerts)
+                .all(|(alert, other)| alert.same_definition(other))
+            && self.history == other.history
+            && self.health.visible() == other.health.visible()
+    }
 }
 
 /// What must still be true when the runtime applies a command. The planner checked it against a

@@ -265,6 +265,42 @@ fn every_live_trading_surface_draws() {
     assert!(shapes(&output) > 5);
 }
 
+/// With no input to draw it, the panel is drawn again to look at an answer it is waiting for, and
+/// to take its message down when it is due; with neither, it asks for no frame.
+#[test]
+fn a_panel_asks_for_the_frames_that_change_it_without_input() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = live_rig();
+    let mut screen = Screen::new(Vec2::new(1_100.0, 420.0));
+    let mut state = BrokerPanelState::default();
+    let mut next_frame = |state: &mut BrokerPanelState| {
+        let mut output = None;
+        for _ in 0..4 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                theme::sync(ui.ctx());
+                egui::Panel::bottom(egui::Id::unique("broker-wakes"))
+                    .exact_size(380.0)
+                    .show(ui, |ui| {
+                        draw(ui, state, &rig.host);
+                    });
+            }));
+        }
+        output.expect("drawn").viewport_output[&egui::ViewportId::ROOT].repaint_delay
+    };
+
+    assert_eq!(next_frame(&mut state), Duration::MAX, "idle");
+
+    state.say_for_test("Cancelled.");
+    let delay = next_frame(&mut state);
+    assert!(
+        delay > Duration::from_secs(10) && delay <= Duration::from_secs(12),
+        "the message comes down on time: {delay:?}"
+    );
+
+    state.wait_for_an_answer_for_test();
+    assert!(next_frame(&mut state) <= Duration::from_millis(120));
+}
+
 fn key(key: egui::Key) -> Vec<egui::Event> {
     [true, false]
         .into_iter()
