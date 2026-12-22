@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "On Windows, charts and text are no longer slightly blurred: thin lines such as the last price line are sharp.",
+      "de": "Unter Windows sind Charts und Text nicht mehr leicht verschwommen: Dünne Linien wie die Linie des letzten Preises sind scharf.",
+      "es": "En Windows, los gráficos y el texto ya no se ven ligeramente borrosos: las líneas finas, como la del último precio, son nítidas.",
+      "hi": "Windows पर चार्ट और टेक्स्ट अब हल्के धुंधले नहीं दिखते: अंतिम कीमत की रेखा जैसी पतली रेखाएँ साफ़ दिखती हैं।",
+      "pl": "W systemie Windows wykresy i tekst nie są już lekko rozmyte: cienkie linie, takie jak linia ostatniej ceny, są ostre.",
+      "ru": "В Windows графики и текст больше не размыты: тонкие линии, например линия последней цены, чёткие.",
+      "zh": "在 Windows 上，图表和文字不再略显模糊：最新价线等细线清晰锐利。",
+      "zh-Hant": "在 Windows 上，圖表和文字不再略顯模糊：最新價線等細線清晰銳利。"
+    }
+  }
+]

@@ -91,9 +91,15 @@
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
   of the raw input by an egui plugin: egui routes a press by the pointer's last place in the frame
-  and the previous frame's widgets, so no widget over the content can own it. winit leaves
-  an undecorated Windows window no native border but one row at the top.
-  `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
+  and the previous frame's widgets, so no widget over the content can own it. An undecorated
+  Windows window has no native border: its client area is the whole window.
+  `TabBarOutput::strip` excludes both insets.
+- Windows: winit gives an undecorated window its drop shadow by moving the client area down a row
+  (`WM_NCCALCSIZE`), so it ends a row below the window while the surface is made its full height,
+  and DWM squeezes every frame into the rows it shows: each row lands a fraction of a pixel off and
+  one-pixel lines blur over two. `native_bridge::fit_client_areas`, called each frame beside the
+  rounded corners, subclasses each of winit's windows once and undoes the move; the shadow stays.
+  Its test fails, and says so, once winit stops moving it. Empty strip drags; double-click maximizes. Strip height
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.
 - Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows 11 uses
