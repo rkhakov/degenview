@@ -34,8 +34,12 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   that same frame (`ChartPointer::crosshair`, taken in `body_inner` after navigation and before the
   paint), on the scale it is about to draw. The shared `CrosshairInfo` the workspace keeps is the
   last frame's report: read by its owner, the lines would trail the hand and jump off a still
-  pointer on every zoom, since the price under it then is at another height now. A chart drawn after
-  the pointer's takes the new report too; one drawn before it follows a frame later. How long a frame
+  pointer on every zoom, since the price under it then is at another height now. A control over the
+  plot (a header button, the legend, the compared markets' card, the navigation or pane buttons)
+  takes the pointer from it; the controls are drawn after the plot, so the report asks where they
+  stood last frame, and one found only in this frame's still withholds it from the workspace. A
+  chart drawn after the pointer's takes the new report too; one drawn before it follows a frame
+  later. How long a frame
   then takes to reach the screen is the frame queue's: `graphics::prefs`, Settings ▸ Graphics.
 - **Level.** The horizontal line and its tag are read on the scale of the part under the pointer
   (`HoverLevel`): the price on the price chart, a script's value in its pane. A price is shared by
