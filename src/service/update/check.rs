@@ -705,7 +705,7 @@ mod tests {
     #[test]
     fn the_workflow_publishes_every_asset_the_updater_picks() {
         let workflow = include_str!("../../../.github/workflows/release.yml");
-        for suffix in ["windows-x64.zip", "notes.json"] {
+        for suffix in ["windows-x64.zip", "macos-arm64.zip", "notes.json"] {
             assert!(
                 workflow.contains(suffix),
                 "release.yml does not list {suffix}"
