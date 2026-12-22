@@ -996,6 +996,14 @@ pub fn round_window_corners() {
     round_corners::apply();
 }
 
+/// Keeps each window's client area inside its frame on Windows (see `client_area`); a no-op
+/// elsewhere. Runs every frame, since a window is created after the app starts, and changes each
+/// window once.
+pub fn fit_client_areas() {
+    #[cfg(windows)]
+    client_area::fit();
+}
+
 /// Gives the active window the keyboard on Windows when no window has it; a no-op elsewhere.
 /// Runs every frame, since a window is shown after its first one.
 pub fn restore_keyboard_focus() {
@@ -1227,6 +1235,323 @@ mod round_corners {
         fn the_corner_preference_is_the_documented_attribute() {
             // dwmapi.h: DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2.
             assert_eq!((WINDOW_CORNER_PREFERENCE, ROUND), (33, 2));
+        }
+    }
+}
+
+/// winit gives a window without decorations (every tab window, `ui::window::chrome::apply`)
+/// the drop shadow egui-winit asks for by moving its client area down one pixel in
+/// `WM_NCCALCSIZE` (`top + 1`, `bottom + 1`): the row left at the top is frame, and DWM draws a
+/// shadow around a window that has one. The client area then ends a row below the window, where
+/// it is never shown, while winit still reports its full height and the surface is made that
+/// tall. DWM squeezes the surface into the rows the window shows, so every row of the picture
+/// lands a fraction of a pixel off and blends with the next: a chart's one-pixel dotted line
+/// comes out on two rows. egui has no hook for a deferred viewport's handle, so each of winit's
+/// windows on this thread is subclassed once, in front of winit's own procedure, to undo that
+/// shift. `comctl32`'s `SetWindowSubclass` is not used: without a common-controls 6 manifest the
+/// system's version 5 exports it by ordinal only, and the app would not start.
+#[cfg(windows)]
+mod client_area {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::ffi::c_void;
+    use std::ptr::null_mut;
+
+    type Hwnd = *mut c_void;
+    type WindowProcedure = unsafe extern "system" fn(Hwnd, u32, usize, isize) -> isize;
+
+    const WM_NCDESTROY: u32 = 0x0082;
+    const WM_NCCALCSIZE: u32 = 0x0083;
+    const GWLP_WNDPROC: i32 = -4;
+    /// `SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+    /// SWP_NOOWNERZORDER`: the frame is worked out again and nothing else changes.
+    const RECOMPUTE_FRAME: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020 | 0x0200;
+    /// The class winit registers its windows under (`with_class_name`, which egui-winit leaves
+    /// alone); the thread's other windows (the input method's, winit's message-only one) are not
+    /// touched.
+    const WINIT_CLASS: &str = "Window Class";
+
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(super) struct Rect {
+        pub(super) left: i32,
+        pub(super) top: i32,
+        pub(super) right: i32,
+        pub(super) bottom: i32,
+    }
+
+    /// The head of `NCCALCSIZE_PARAMS`: its first rectangle is the window's new frame on the way
+    /// in, and its client area on the way out.
+    #[repr(C)]
+    struct NcCalcSizeParams {
+        frame: Rect,
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn EnumThreadWindows(
+            thread: u32,
+            callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
+            data: isize,
+        ) -> i32;
+        fn GetClassNameW(window: Hwnd, name: *mut u16, capacity: i32) -> i32;
+        fn GetWindowLongPtrW(window: Hwnd, index: i32) -> isize;
+        fn SetWindowLongPtrW(window: Hwnd, index: i32, value: isize) -> isize;
+        fn CallWindowProcW(
+            procedure: isize,
+            window: Hwnd,
+            message: u32,
+            wparam: usize,
+            lparam: isize,
+        ) -> isize;
+        fn DefWindowProcW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
+        fn SetWindowPos(
+            window: Hwnd,
+            after: Hwnd,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            flags: u32,
+        ) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+
+    thread_local! {
+        /// The procedure each subclassed window had, winit's, by handle. A window leaves when it
+        /// is destroyed, so a later one given the same handle is subclassed afresh.
+        static WINIT_PROCEDURES: RefCell<HashMap<isize, isize>> = RefCell::new(HashMap::new());
+    }
+
+    /// Subclasses each of winit's windows on this thread that is not yet.
+    pub fn fit() {
+        // SAFETY: the callback takes no data and only gets live windows of this thread.
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), fit_window, 0) };
+    }
+
+    unsafe extern "system" fn fit_window(window: Hwnd, _data: isize) -> i32 {
+        let handle = window as isize;
+        if WINIT_PROCEDURES.with_borrow(|procedures| procedures.contains_key(&handle))
+            || !is_winit(window)
+        {
+            return 1;
+        }
+        // SAFETY: `window` is a live window of this thread, so its procedure may be replaced
+        // here; winit's is recorded first, as `keep_inside` passes everything on to it.
+        unsafe {
+            let winit = GetWindowLongPtrW(window, GWLP_WNDPROC);
+            WINIT_PROCEDURES.with_borrow_mut(|procedures| procedures.insert(handle, winit));
+            let ours: WindowProcedure = keep_inside;
+            SetWindowLongPtrW(window, GWLP_WNDPROC, ours as usize as isize);
+            // winit framed the window when it made it: have that done again, through here.
+            SetWindowPos(window, null_mut(), 0, 0, 0, 0, RECOMPUTE_FRAME);
+        }
+        1
+    }
+
+    fn is_winit(window: Hwnd) -> bool {
+        let mut name = [0u16; 32];
+        // SAFETY: the buffer's length is the capacity given.
+        let length = unsafe { GetClassNameW(window, name.as_mut_ptr(), name.len() as i32) };
+        usize::try_from(length).is_ok_and(|length| {
+            name[..length]
+                .iter()
+                .copied()
+                .eq(WINIT_CLASS.encode_utf16())
+        })
+    }
+
+    unsafe extern "system" fn keep_inside(
+        window: Hwnd,
+        message: u32,
+        wparam: usize,
+        lparam: isize,
+    ) -> isize {
+        let handle = window as isize;
+        let Some(winit) =
+            WINIT_PROCEDURES.with_borrow(|procedures| procedures.get(&handle).copied())
+        else {
+            // SAFETY: the arguments are the message as the system sent it.
+            return unsafe { DefWindowProcW(window, message, wparam, lparam) };
+        };
+        // SAFETY: `winit` is the window's own procedure, given the message as the system sent
+        // it; with a nonzero `wparam`, `WM_NCCALCSIZE`'s `lparam` points at an
+        // `NCCALCSIZE_PARAMS` the system owns for the length of the call.
+        unsafe {
+            match message {
+                WM_NCCALCSIZE if wparam != 0 => {
+                    let params = lparam as *mut NcCalcSizeParams;
+                    let frame = (*params).frame;
+                    let result = CallWindowProcW(winit, window, message, wparam, lparam);
+                    (*params).frame = client_area(frame, (*params).frame);
+                    result
+                }
+                WM_NCDESTROY => {
+                    WINIT_PROCEDURES.with_borrow_mut(|procedures| procedures.remove(&handle));
+                    CallWindowProcW(winit, window, message, wparam, lparam)
+                }
+                _ => CallWindowProcW(winit, window, message, wparam, lparam),
+            }
+        }
+    }
+
+    /// The client area of a window with this `frame`, given the one winit chose: its drop-shadow
+    /// shift is undone, so the client area is the whole window, as winit counts it when it sizes
+    /// one (`WindowFlags::adjust_rect` adds no frame to a window without decorations). Any other
+    /// choice stands: a native frame's borders, a maximized window's work area.
+    pub(super) fn client_area(frame: Rect, winit: Rect) -> Rect {
+        let shadow = Rect {
+            top: frame.top + 1,
+            bottom: frame.bottom + 1,
+            ..frame
+        };
+        if winit == shadow { frame } else { winit }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::ptr::null;
+        use winit::application::ApplicationHandler;
+        use winit::dpi::{PhysicalPosition, PhysicalSize};
+        use winit::event::WindowEvent;
+        use winit::event_loop::{ActiveEventLoop, EventLoop};
+        use winit::platform::windows::{EventLoopBuilderExtWindows, WindowAttributesExtWindows};
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use winit::window::{Window, WindowId};
+
+        const GENERIC_ALL: u32 = 0x1000_0000;
+
+        #[repr(C)]
+        struct Point {
+            x: i32,
+            y: i32,
+        }
+
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn CreateDesktopW(
+                name: *const u16,
+                device: *const u16,
+                mode: *const c_void,
+                flags: u32,
+                access: u32,
+                security: *const c_void,
+            ) -> *mut c_void;
+            fn SetThreadDesktop(desktop: *mut c_void) -> i32;
+            fn GetWindowRect(window: Hwnd, rect: *mut Rect) -> i32;
+            fn GetClientRect(window: Hwnd, rect: *mut Rect) -> i32;
+            fn ClientToScreen(window: Hwnd, point: *mut Point) -> i32;
+        }
+
+        fn rect(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
+            Rect {
+                left,
+                top,
+                right,
+                bottom,
+            }
+        }
+
+        /// The window's frame and its client area, both on the screen.
+        fn geometry(window: Hwnd) -> (Rect, Rect) {
+            let (mut frame, mut client) = (rect(0, 0, 0, 0), rect(0, 0, 0, 0));
+            let mut origin = Point { x: 0, y: 0 };
+            // SAFETY: `window` is live and every pointer is to a local of the right type.
+            unsafe {
+                GetWindowRect(window, &raw mut frame);
+                GetClientRect(window, &raw mut client);
+                ClientToScreen(window, &raw mut origin);
+            }
+            let on_screen = rect(
+                origin.x,
+                origin.y,
+                origin.x + client.right,
+                origin.y + client.bottom,
+            );
+            (frame, on_screen)
+        }
+
+        #[test]
+        fn the_shadow_shift_is_undone_and_nothing_else() {
+            let frame = rect(100, 100, 500, 400);
+            assert_eq!(client_area(frame, rect(100, 101, 500, 401)), frame);
+            let bordered = rect(108, 131, 492, 392);
+            assert_eq!(client_area(frame, bordered), bordered);
+            let work_area = rect(0, 0, 1920, 1032);
+            assert_eq!(client_area(frame, work_area), work_area);
+            assert_eq!(client_area(frame, frame), frame);
+        }
+
+        /// Opens the window, fits the client area and closes.
+        struct Probe {
+            seen: Option<[(Rect, Rect); 2]>,
+        }
+
+        impl ApplicationHandler for Probe {
+            fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+                // As a tab window is: no decorations, and the shadow egui-winit then asks for.
+                let attributes = Window::default_attributes()
+                    .with_decorations(false)
+                    .with_undecorated_shadow(true)
+                    .with_position(PhysicalPosition::new(100, 100))
+                    .with_inner_size(PhysicalSize::new(400, 300));
+                let window = event_loop.create_window(attributes).expect("a window");
+                let Ok(RawWindowHandle::Win32(handle)) =
+                    window.window_handle().map(|handle| handle.as_raw())
+                else {
+                    panic!("a Win32 window");
+                };
+                let window = handle.hwnd.get() as Hwnd;
+                let made = geometry(window);
+                fit();
+                self.seen = Some([made, geometry(window)]);
+                event_loop.exit();
+            }
+
+            fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+        }
+
+        /// On a desktop of its own: nothing flashes on the developer's.
+        #[test]
+        fn a_window_without_decorations_shows_all_of_its_client_area() {
+            std::thread::spawn(|| {
+                let desktop: Vec<u16> =
+                    format!("degenview-client-area-test-{}", std::process::id())
+                        .encode_utf16()
+                        .chain([0])
+                        .collect();
+                // SAFETY: the name ends in a zero and outlives the call; the thread has no
+                // window yet, so it may change desktops.
+                unsafe {
+                    let desktop =
+                        CreateDesktopW(desktop.as_ptr(), null(), null(), 0, GENERIC_ALL, null());
+                    assert!(!desktop.is_null());
+                    assert_ne!(SetThreadDesktop(desktop), 0);
+                }
+                let event_loop = EventLoop::builder()
+                    .with_any_thread(true)
+                    .build()
+                    .expect("winit's event loop");
+                let mut probe = Probe { seen: None };
+                event_loop.run_app(&mut probe).expect("the event loop");
+                let [(frame, client), (fitted_frame, fitted)] = probe.seen.expect("a window");
+
+                assert_eq!(
+                    client,
+                    rect(frame.left, frame.top + 1, frame.right, frame.bottom + 1),
+                    "winit no longer moves the client area of a window with a shadow: \
+                     `client_area` can go"
+                );
+                assert_eq!(fitted_frame, frame);
+                assert_eq!(fitted, frame);
+            })
+            .join()
+            .expect("the window's thread");
         }
     }
 }
