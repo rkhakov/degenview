@@ -211,7 +211,10 @@ fn a_template_that_does_not_exist_cannot_become_the_default() {
     let store = shared();
     let mut templates = ChartTemplateStore::new(store.clone());
     assert!(templates.set_default(Some(424_242)).is_err());
-    assert_eq!(lock(&store).default_chart_template().id, None);
+    assert_eq!(
+        lock(&store).default_chart_template().id,
+        Some(DEFAULT_PRESET)
+    );
     // A preset can.
     let preset = BUILT_INS[2].id;
     templates.set_default(Some(preset)).expect("chosen");
