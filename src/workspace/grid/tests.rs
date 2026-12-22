@@ -10,7 +10,7 @@ use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
 use crate::workspace::test_support::{empty_workspace, rectangle};
 use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{PointerButton, Pos2, pos2, vec2};
+use eframe::egui::{Event, PointerButton, Pos2, pos2, vec2};
 
 /// A drawn grid that a screen reader can be asked about.
 fn rig(symbols: &[&str]) -> Rig {
@@ -362,6 +362,25 @@ fn only_a_chart_with_company_has_a_cross_to_remove_it() {
     beside.press(cross);
     beside.release(cross);
     assert!(beside.workspace.removing_chart.is_some());
+}
+
+/// The card under the pointer reads it as it draws, so a chart drawn after it hears of the new
+/// place in that same frame, not one late.
+#[test]
+fn the_shared_crosshair_reaches_the_next_chart_in_the_frame_the_pointer_moves() {
+    let mut rig = rig(&["BTCUSDT", "ETHUSDT"]);
+    // The crosshair's date on each time axis, the only words that name the day of the week.
+    let times = |rig: &Rig| -> Vec<String> {
+        let days = ["Mon ", "Tue ", "Wed ", "Thu ", "Fri ", "Sat ", "Sun "];
+        let dated = |word: &&String| days.iter().any(|day| word.starts_with(day));
+        rig.words.iter().filter(dated).cloned().collect()
+    };
+    assert_eq!(times(&rig), Vec::<String>::new());
+    let at = rig.frame_of(0).center();
+    rig.frame(vec![Event::PointerMoved(at)]);
+    let shown = times(&rig);
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert_eq!(shown[0], shown[1]);
 }
 
 /// The legend lies over the plot, so the way to a drawing's second point often crosses it.

@@ -1515,6 +1515,46 @@ fn the_crosshair_column_jumps_from_the_middle_of_a_bar_to_the_next() {
     }
 }
 
+/// The workspace hands a card the crosshair its frame before reported. Read from that, the lines
+/// trail a moving pointer by a frame and jump off a still one whenever the scale under it changes:
+/// the chart the pointer is on draws its crosshair from the frame's own pointer, on its own scale.
+#[test]
+fn the_crosshair_is_under_the_pointer_in_the_very_frame_either_moves() {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    let mut harness = zoomed(40, 0.0);
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    let plot = harness.card.probe.expect("a frame was drawn").plot;
+    let at = |x: f32, y: f32| plot.lerp_inside(Vec2::new(x, y));
+    for (visible, pointer) in [
+        (40, at(0.3, 0.4)),
+        (40, at(0.7, 0.6)),
+        (150, at(0.7, 0.6)),
+        (20, at(0.7, 0.6)),
+        (90, at(0.4, 0.3)),
+    ] {
+        harness.card.viewport.horizontal.visible = visible;
+        harness.pointer = Some(pointer);
+        let (shapes, report) = harness.frame();
+        harness.crosshair = report.crosshair(1);
+        let drawn = gather(&shapes);
+        let step = format!("{visible} bars, pointer at {pointer:?}");
+        let levels = level_lines(&drawn);
+        assert_eq!(levels.len(), 1, "{step}: {levels:?}");
+        assert!((levels[0] - pointer.y).abs() <= 1.0, "{step}: {levels:?}");
+        let column = drawn
+            .segments
+            .iter()
+            .find(|(points, stroke)| stroke.color == colour && points[0].x == points[1].x)
+            .map(|(points, _)| points[0].x)
+            .expect("a column");
+        let half = harness.card.probe.expect("a frame was drawn").slot_width / 2.0;
+        assert!((column - pointer.x).abs() <= half + 1.0, "{step}: {column}");
+    }
+}
+
 #[test]
 fn charts_of_any_zoom_draw_the_shared_crosshair_at_the_same_time() {
     let shared = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
@@ -1904,14 +1944,17 @@ fn the_navigation_buttons_follow_their_visibility() {
             harness.frame();
         }
         let (shapes, _) = harness.frame();
-        // The group is a rounded pill with a border, in the middle of the plot's foot.
+        // The group is a rounded pill with a border, in the middle of the plot's foot; the
+        // crosshair's time tag, of the same size, is on the axis below.
         let body = harness.card.body_rect;
+        let plot = harness.card.probe.expect("a frame was drawn").plot;
         shapes.iter().any(|clipped| {
             matches!(&clipped.shape, Shape::Rect(rect)
                 if rect.rect.width() > 100.0 && rect.rect.width() < 140.0
                     && rect.rect.height() > 20.0 && rect.rect.height() < 30.0
                     && (rect.rect.center().x - body.center().x).abs() < 100.0
-                    && rect.rect.bottom() > body.center().y)
+                    && rect.rect.bottom() > body.center().y
+                    && plot.contains_rect(rect.rect))
         })
     };
     let over = Some(Pos2::new(300.0, 200.0));
@@ -2378,13 +2421,7 @@ fn the_crosshair_is_level_with_the_pointer_in_a_script_pane() {
         );
         assert_eq!(pointer.hover_anchor, None, "no price under the pointer");
 
-        harness.crosshair = Some(CrosshairInfo {
-            frozen: false,
-            owner_id: 1,
-            x_fraction: pointer.hover_x_fraction.expect("a column"),
-            time: pointer.hover_time,
-            level: pointer.hover_level,
-        });
+        harness.crosshair = pointer.crosshair(1);
         let (drawn, _) = harness.draw();
         let horizontal: Vec<_> = drawn
             .segments
@@ -2428,19 +2465,13 @@ pub(super) fn value_tags(drawn: &Drawn, left: f32, y: f32, value: f64) -> Vec<(P
 }
 
 /// A chart with the RSI and MACD panes, hovered at `y` in the middle of the plot's width. Returns
-/// the pointer's report and the frame drawn with the crosshair it made, `owner` holding it.
-fn hovered_panes(harness: &mut Harness, y: f32, owner: u64) -> (ChartPointer, Drawn) {
+/// the pointer's report and the frame drawn with the crosshair it made.
+fn hovered_panes(harness: &mut Harness, y: f32) -> (ChartPointer, Drawn) {
     let x = harness.card.probe.expect("a plot").plot.center().x;
     harness.crosshair = None;
     harness.pointer = Some(Pos2::new(x, y));
     let (_, pointer) = harness.draw();
-    harness.crosshair = pointer.hover_x_fraction.map(|x_fraction| CrosshairInfo {
-        frozen: false,
-        owner_id: owner,
-        x_fraction,
-        time: pointer.hover_time,
-        level: pointer.hover_level,
-    });
+    harness.crosshair = pointer.crosshair(1);
     let (drawn, _) = harness.draw();
     (pointer, drawn)
 }
@@ -2475,7 +2506,7 @@ fn every_pane_gives_one_level_at_the_pointer_on_its_own_scale() {
     let mut panes = std::collections::BTreeSet::new();
     let mut y = plot.bottom() + 1.0;
     while y < harness.size.y {
-        let (pointer, drawn) = hovered_panes(&mut harness, y, 1);
+        let (pointer, drawn) = hovered_panes(&mut harness, y);
         if let Some(HoverLevel::Pane { id, value }) = pointer.hover_level {
             panes.insert(id);
             let lines = level_lines(&drawn);
@@ -2577,20 +2608,23 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
     let mut harness = two_panes();
     let plot = harness.card.probe.expect("a plot").plot;
     let y = plot.bottom() + 60.0;
-    let (pointer, _) = hovered_panes(&mut harness, y, 1);
+    let (pointer, _) = hovered_panes(&mut harness, y);
     let Some(HoverLevel::Pane { id, .. }) = pointer.hover_level else {
         panic!("{:?}", pointer.hover_level);
     };
 
-    // Another chart's crosshair does not share a value read in this chart's pane.
-    let (_, drawn) = hovered_panes(&mut harness, y, 99);
+    // Another chart's crosshair, the pointer being over there, does not share a value read in a
+    // pane.
+    harness.crosshair = pointer.crosshair(99);
+    harness.pointer = Some(Pos2::new(-10.0, -10.0));
+    let (drawn, _) = harness.draw();
     assert!(level_lines(&drawn).is_empty());
 
     // Maximized, the pane covers the price chart and still has its level.
     harness.pane_button(id, PaneAction::ToggleMaximize);
     harness.draw();
     let middle = harness.size.y / 2.0;
-    let (pointer, drawn) = hovered_panes(&mut harness, middle, 1);
+    let (pointer, drawn) = hovered_panes(&mut harness, middle);
     assert!(
         matches!(pointer.hover_level, Some(HoverLevel::Pane { id: pane, .. }) if pane == id),
         "{:?}",
@@ -2605,7 +2639,7 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
     let plot = harness.card.probe.expect("a plot").plot;
     let mut y = plot.bottom() + 1.0;
     while y < harness.size.y {
-        let (pointer, _) = hovered_panes(&mut harness, y, 1);
+        let (pointer, _) = hovered_panes(&mut harness, y);
         assert!(
             !matches!(pointer.hover_level, Some(HoverLevel::Pane { id: pane, .. }) if pane == id),
             "at {y}"

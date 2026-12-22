@@ -66,6 +66,16 @@ pub(super) fn remember(ctx: &Context, chart_id: u64, index: usize, top: f32) {
     });
 }
 
+/// Whether the pointer is on the card where it was last drawn on `chart_id`, as the card judges
+/// it when it is drawn.
+pub(super) fn has_pointer(ctx: &Context, chart_id: u64) -> bool {
+    let rect = ctx
+        .data(|data| data.get_temp::<Memo>(memo_id(chart_id)))
+        .and_then(|memo| memo.rect);
+    ctx.pointer_latest_pos()
+        .is_some_and(|at| rect.is_some_and(|rect| rect.contains(at)))
+}
+
 /// Where the card was last drawn on `chart_id`, for the tests that put the pointer around it.
 #[cfg(test)]
 pub(super) fn card_rect(ctx: &Context, chart_id: u64) -> Option<Rect> {

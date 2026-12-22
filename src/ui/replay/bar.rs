@@ -479,7 +479,7 @@ fn loading_sweep(ui: &egui::Ui, bar: Rect) {
     if sweep.width() > 0.0 {
         ui.painter().rect_filled(sweep, 1.0, theme::REPLAY);
     }
-    ui.ctx().request_repaint();
+    kit::animate(ui.ctx());
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1185,7 +1185,7 @@ fn primary_button(
             Stroke::new(1.5, theme::REPLAY.gamma_multiply(0.35 + 0.5 * breath)),
             egui::StrokeKind::Inside,
         );
-        ui.ctx().request_repaint();
+        kit::animate(ui.ctx());
     }
     paint_glyph(
         painter,

@@ -450,9 +450,17 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   `host::settings::graphics`) holds the present mode, the frame queue and a preferred API. The
   surface fields apply to the live surface (`graphics::apply_surface`, from the root's `logic`); the
   API is only the first rung of the ladder (`ladder::preferring`), so a choice the GPU cannot honour
-  fails and is skipped like any rung, and never keeps the app from opening. Defaults are what the
-  app always did (vsync, two frames): VSync off asks for `AutoNoVsync`, and any code that calls
-  `request_repaint()` every frame then runs unpaced, so keep animations on `request_repaint_after`.
+  fails and is skipped like any rung, and never keeps the app from opening. eframe takes the
+  input of a frame before it waits for the surface to come free, so under `Fifo` every frame shows
+  the pointer one refresh late and every queued one another. Windows therefore defaults to the short
+  queue (`FrameQueue::One`, "Snappy"), which on DX12 presents with `Mailbox`: no tearing, and the
+  newest finished frame replaces the one waiting. Elsewhere the default is egui-wgpu's (`Fifo`, two
+  frames). Measured on a Radeon 780M at 60 Hz, from the pointer to the crosshair's line on the
+  screen: 53 ms with `Fifo` and two frames, 37 ms with one, 2 to 11 ms with `Mailbox` (14 with six
+  charts). The price is a frame for every move of the mouse: about a core of CPU and 20 to 56% of
+  the GPU instead of 10% while it moves, the same as before at rest. With `Mailbox` or VSync off
+  nothing holds back a frame asked for with `request_repaint()`, so an animation that runs for as
+  long as it is shown asks with `kit::animate`.
 
 ### Windows installer
 

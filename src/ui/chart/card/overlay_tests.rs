@@ -293,16 +293,7 @@ fn grid_frame(chart: &mut Harness) -> (Vec<String>, ChartPointer) {
             ..crosshair
         });
     }
-    if let Some(x_fraction) = pointer.hover_x_fraction {
-        next = Some(CrosshairInfo {
-            frozen: false,
-            owner_id: 1,
-            x_fraction,
-            time: pointer.hover_time,
-            level: pointer.hover_level,
-        });
-    }
-    chart.crosshair = next;
+    chart.crosshair = pointer.crosshair(1).or(next);
     (texts, pointer)
 }
 

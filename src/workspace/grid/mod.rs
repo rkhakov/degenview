@@ -481,7 +481,8 @@ impl ChartWorkspace {
                             chart.scale_mode,
                             chart.source,
                             &chart.indicators,
-                            crosshair.as_ref(),
+                            // A chart drawn before the pointer's has only what the last frame said.
+                            crosshair_update.or(crosshair).as_ref(),
                             chart_id,
                             &mut frame,
                             &mut replay_frame,

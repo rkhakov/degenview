@@ -263,7 +263,7 @@ impl LoadingIndicator {
         }
         let tint = Tint::resolve(rect.width().min(rect.height()), self.color);
         paint(ui.painter(), rect, ui.input(|input| input.time), tint);
-        ui.ctx().request_repaint();
+        kit::animate(ui.ctx());
     }
 }
 
@@ -345,8 +345,13 @@ mod tests {
     }
 
     #[test]
-    fn it_keeps_the_window_painting_only_while_shown() {
-        assert!(settled_repaint(true) < std::time::Duration::from_millis(100));
+    fn it_keeps_the_window_painting_only_while_shown_and_at_a_pace_of_its_own() {
+        let shown = settled_repaint(true);
+        assert!(shown < std::time::Duration::from_millis(100));
+        assert!(
+            !shown.is_zero(),
+            "no display holds back a frame asked for at once"
+        );
         assert!(settled_repaint(false) >= std::time::Duration::from_millis(100));
     }
 

@@ -6,14 +6,14 @@
 
 use super::ladder::Rung;
 use eframe::egui_wgpu::SurfaceConfig;
-use eframe::wgpu::{Backends, PresentMode};
+use eframe::wgpu::{Backend, Backends, PresentMode};
 use serde::{Deserialize, Serialize};
 
 /// How presents wait on the display.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DisplaySync {
-    /// Wait for the refresh (`Fifo`). No tearing, and what the app has always done.
+    /// Show whole frames only, so nothing tears.
     #[default]
     Vsync,
     /// Prefer no wait (`Immediate`, then `Mailbox`, then `Fifo`). The mouse can feel snappier on a
@@ -31,25 +31,19 @@ impl DisplaySync {
     pub fn from_vsync(on: bool) -> Self {
         if on { Self::Vsync } else { Self::Off }
     }
-
-    /// Always an `Auto` mode: wgpu falls back to one the surface supports, where a fixed
-    /// `Immediate` would be a validation error on a surface that has none.
-    fn present_mode(self) -> PresentMode {
-        match self {
-            Self::Vsync => PresentMode::AutoVsync,
-            Self::Off => PresentMode::AutoNoVsync,
-        }
-    }
 }
 
-/// How many frames the GPU may queue ahead.
+/// How many frames the GPU may queue ahead. eframe reads the mouse before it waits for a free frame,
+/// so each queued one shows the pointer a whole refresh late.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FrameQueue {
-    /// One frame in flight: least input lag.
+    /// Least input lag. Where the API can replace a waiting frame with a newer one, none waits at
+    /// all. The default on Windows, where this was measured.
+    #[cfg_attr(windows, default)]
     One,
-    /// Two frames: higher throughput, more lag (egui-wgpu's default, and the app's).
-    #[default]
+    /// Two frames: higher throughput, more lag (egui-wgpu's default).
+    #[cfg_attr(not(windows), default)]
     Two,
 }
 
@@ -122,10 +116,19 @@ pub struct GraphicsPrefs {
 }
 
 impl GraphicsPrefs {
-    /// The egui-wgpu surface config these prefs ask for.
-    pub fn surface_config(self) -> SurfaceConfig {
+    /// The egui-wgpu surface config these prefs ask for on `backend`, `None` until one has started.
+    pub fn surface_config(self, backend: Option<Backend>) -> SurfaceConfig {
+        // A fixed mode is a validation error on a surface without it, so only DX12, which always has
+        // `Mailbox`, gets one; the `Auto` modes fall back by themselves.
+        let present_mode = match (self.display_sync, self.frame_queue) {
+            (DisplaySync::Off, _) => PresentMode::AutoNoVsync,
+            (DisplaySync::Vsync, FrameQueue::One) if backend == Some(Backend::Dx12) => {
+                PresentMode::Mailbox
+            }
+            (DisplaySync::Vsync, _) => PresentMode::AutoVsync,
+        };
         SurfaceConfig {
-            present_mode: self.display_sync.present_mode(),
+            present_mode,
             desired_maximum_frame_latency: Some(self.frame_queue.latency()),
         }
     }
@@ -136,10 +139,39 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_keep_what_the_app_always_did() {
-        let surface = GraphicsPrefs::default().surface_config();
-        assert_eq!(surface, eframe::egui_wgpu::SurfaceConfig::HIGH_THROUGHPUT);
-        assert_eq!(GraphicsPrefs::default().backend, BackendChoice::Automatic);
+    fn the_default_queues_no_frame_on_windows_and_is_egui_wgpus_elsewhere() {
+        let prefs = GraphicsPrefs::default();
+        assert_eq!(prefs.backend, BackendChoice::Automatic);
+        let surface = prefs.surface_config(Some(Backend::Dx12));
+        if cfg!(windows) {
+            assert_eq!(surface.present_mode, PresentMode::Mailbox);
+            assert_eq!(surface.desired_maximum_frame_latency, Some(1));
+        } else {
+            assert_eq!(surface, SurfaceConfig::HIGH_THROUGHPUT);
+        }
+    }
+
+    /// A fixed present mode the surface lacks is a validation error, which ends the app.
+    #[test]
+    fn only_dx12_is_asked_for_a_fixed_present_mode_and_only_to_queue_nothing() {
+        let modes = |frame_queue, backend| {
+            let prefs = GraphicsPrefs {
+                frame_queue,
+                ..GraphicsPrefs::default()
+            };
+            prefs.surface_config(backend).present_mode
+        };
+        let dx12 = Some(Backend::Dx12);
+        assert_eq!(modes(FrameQueue::One, dx12), PresentMode::Mailbox);
+        assert_eq!(modes(FrameQueue::Two, dx12), PresentMode::AutoVsync);
+        for other in [
+            None,
+            Some(Backend::Gl),
+            Some(Backend::Vulkan),
+            Some(Backend::Metal),
+        ] {
+            assert_eq!(modes(FrameQueue::One, other), PresentMode::AutoVsync);
+        }
     }
 
     #[test]
@@ -149,7 +181,7 @@ mod tests {
             frame_queue: FrameQueue::One,
             ..GraphicsPrefs::default()
         };
-        let surface = prefs.surface_config();
+        let surface = prefs.surface_config(Some(Backend::Dx12));
         assert_eq!(surface.present_mode, PresentMode::AutoNoVsync);
         assert_eq!(surface.desired_maximum_frame_latency, Some(1));
         assert!(DisplaySync::from_vsync(true).vsync_on());

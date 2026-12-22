@@ -129,7 +129,8 @@ pub struct WatchlistMembership {
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
 /// other chart puts its column at the same instant and its horizontal line at the shared price,
-/// each on its own scales.
+/// each on its own scales. The owner draws the one it reports this frame
+/// ([`ChartPointer::crosshair`]), never the one the workspace kept.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
