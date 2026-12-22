@@ -1,6 +1,6 @@
 # Flatpak
 
-Every upstream release carries `DegenView-<tag>-linux-x64.flatpak` and `DegenView-<tag>-linux-arm64.flatpak` next to the Linux tarballs; this fork's releases are Windows x64 only. The app id is
+Every upstream release carries `DegenView-<tag>-linux-x64.flatpak` and `DegenView-<tag>-linux-arm64.flatpak` next to the Linux tarballs; this fork's releases have none, only Windows x64 and an unsigned macOS app. The app id is
 `es.nico.degenview`, the same as the window's `app_id` in `src/lib.rs`; it is permanent once
 published, so do not rename it.
 

@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag like `v0.1.0` to build the Windows x64 installer and publish it as a GitHub release.
+# Push a tag like `v0.1.0` to build the Windows x64 installer and the unsigned macOS app, and publish
+# them as a GitHub release.
 # Tags containing a hyphen (v0.2.0-rc.1) are published as pre-releases.
 on:
   push:
@@ -118,12 +119,20 @@ jobs:
       contents: read
     env:
       RELEASE_SHA: ${{ needs.verify.outputs.sha }}
-    # This fork releases Windows x64 only. The macOS and Linux steps below are upstream's and never
-    # run here (`runner.os`); they stay as they are so that rebasing on upstream does not conflict.
+    # This fork releases Windows x64 and an unsigned macOS arm64 app. The Linux steps below are
+    # upstream's and never run here (`runner.os`), nor do its macOS signing, notarization and disk
+    # image steps (`matrix.signed`); they stay as they are so that rebasing on upstream does not
+    # conflict.
     strategy:
       fail-fast: false
       matrix:
         include:
+          # Unsigned: this fork has no Apple Developer ID. `signed: true` turns upstream's signing
+          # steps back on, which also need its secrets and an App ID of this fork's own.
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            signed: false
           - name: windows-x64
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -163,7 +172,7 @@ jobs:
       # Homebrew's Python refuses a global pip install, so dmgbuild gets a venv. Every package is
       # pinned with its hash (tools/requirements/dmgbuild.txt), so a new upload to PyPI changes nothing.
       - name: Install dmgbuild
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.signed
         run: |
           python3 -m venv "$RUNNER_TEMP/dmgvenv"
           "$RUNNER_TEMP/dmgvenv/bin/pip" install --quiet --require-hashes -r tools/requirements/dmgbuild.txt
@@ -183,7 +192,7 @@ jobs:
       # Developer ID signing needs the certificate in a keychain codesign can read unattended, so
       # import it into a throwaway one (deleted at the end of the job).
       - name: Import the Developer ID certificate
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.signed
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
@@ -201,7 +210,7 @@ jobs:
           rm "$RUNNER_TEMP/cert.p12"
 
       - name: Build and sign macOS app bundle
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.signed
         env:
           DEGENVIEW_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
           DEGENVIEW_KEYCHAIN_ACCESS_GROUP: ${{ secrets.MACOS_KEYCHAIN_ACCESS_GROUP }}
@@ -220,10 +229,25 @@ jobs:
           export DEGENVIEW_HELPER_PROFILE="$RUNNER_TEMP/helper.provisionprofile"
           ./tools/bundle.sh
 
+      # Without a Developer ID the bundle gets an ad-hoc signature. The linker's alone covers only
+      # the executable, and `codesign --verify` rejects such a bundle ("code has no resources but
+      # signature indicates they must be present"). macOS asks once before opening it (Privacy &
+      # Security > Open Anyway), and the updater, finding no Team ID, offers new versions as a
+      # manual download.
+      - name: Build the unsigned macOS app bundle
+        if: runner.os == 'macOS' && !matrix.signed
+        env:
+          DEGENVIEW_SKIP_BUILD: "1"
+        run: |
+          ./tools/bundle.sh
+          codesign --force --sign - target/DegenView.app/Contents/Library/LoginItems/DegenViewAlertAgent.app
+          codesign --force --sign - target/DegenView.app
+          codesign --verify --deep --strict --verbose=2 target/DegenView.app
+
       # Notarize the signed app, then staple the ticket to it so Gatekeeper accepts it offline.
       # The zip is only the upload; the shipped zip is made after stapling.
       - name: Notarize and staple macOS app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.signed
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -279,7 +303,7 @@ jobs:
       # downloads the zip above, whose name the image's `.dmg` can never match. The App Store Connect
       # key the notarize step wrote is still in RUNNER_TEMP and is removed below.
       - name: Build, sign and notarize the macOS disk image
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.signed
         env:
           DEGENVIEW_CODESIGN_IDENTITY: ${{ secrets.MACOS_CODESIGN_IDENTITY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -332,7 +356,7 @@ jobs:
           [ "$verified" = 1 ] || { echo "::error::the app inside the disk image failed verification"; exit 1; }
 
       - name: Remove signing material
-        if: always() && runner.os == 'macOS'
+        if: always() && runner.os == 'macOS' && matrix.signed
         run: |
           security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
           rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notarize.zip" \
@@ -457,8 +481,11 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| Windows (installer) | x64 | [DegenView-${RELEASE_TAG}-windows-x64-setup.exe](${base}/DegenView-${RELEASE_TAG}-windows-x64-setup.exe) |"
             echo "| Windows (portable) | x64 | [DegenView-${RELEASE_TAG}-windows-x64.zip](${base}/DegenView-${RELEASE_TAG}-windows-x64.zip) |"
+            echo "| macOS 14+ (Apple silicon) | arm64 | [DegenView-${RELEASE_TAG}-macos-arm64.zip](${base}/DegenView-${RELEASE_TAG}-macos-arm64.zip) |"
             echo
             echo "The installer and executable are unsigned; Windows SmartScreen may ask you to approve them on first launch."
+            echo
+            echo "The macOS app is not signed or notarized. Unzip it and move DegenView to Applications. macOS refuses to open it the first time: then click Open Anyway in System Settings > Privacy & Security. It cannot update itself; download each new version from this page."
           } > notes.md
           cat notes.md
           # GitHub refuses a longer body, and only once the release is being published.
@@ -474,12 +501,12 @@ jobs:
         run: tools/changelog.sh asset "$RELEASE_TAG" > "dist/DegenView-${RELEASE_TAG}-notes.json"
 
       # An immutable release cannot be amended, so check the whole set while it is still only files:
-      # exactly these three names (the updater picks its zip by exact name, see
+      # exactly these names (the updater picks its zip by exact name, see
       # `update::check::select_asset`), nothing missing, nothing stray, nothing empty.
       - name: Check the asset set
         run: |
           expected=$(for suffix in \
-            windows-x64.zip windows-x64-setup.exe notes.json; do
+            windows-x64.zip windows-x64-setup.exe macos-arm64.zip notes.json; do
             echo "DegenView-${RELEASE_TAG}-${suffix}"
           done | sort)
           actual=$(ls dist | sort)
