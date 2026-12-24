@@ -420,6 +420,16 @@ fn volume_threshold_parses_suffixes_and_rejects_junk() {
 }
 
 #[test]
+fn a_saved_volume_is_written_the_way_it_is_typed() {
+    for text in ["0", "750", "1.5K", "50M", "999.5M", "1.5B", "2000B"] {
+        let volume = parse_volume(text).expect("a volume");
+        assert_eq!(volume_text(volume), text);
+    }
+    let odd = 1_234_567.0;
+    assert_eq!(parse_volume(&volume_text(odd)), Some(odd));
+}
+
+#[test]
 fn from_daily_change_maps_both_choices() {
     use crate::model::watchlist::daily_change::DailyChange;
     assert_eq!(

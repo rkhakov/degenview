@@ -3180,3 +3180,43 @@ fn live_binance_screener_days_come_in_bulk() {
     });
     assert_eq!(seen, perpetual.into_iter().collect());
 }
+
+/// The feed reads the busiest books of both markets and finds walls in them.
+#[test]
+#[ignore = "needs the network"]
+fn live_binance_walls_are_found_in_the_busiest_books() {
+    use crate::model::walls::MarketWalls;
+    use crate::service::notify::Notify;
+    use crate::service::stream::Lease;
+    use crate::service::walls::{Walls, WallsFeed, Want, binance};
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::walls::SPAN_PERCENT;
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    let lease = Lease::default();
+    lease.renew(Duration::from_secs(120), Notify::new(|| {}));
+    let feeds = [(Market::Perpetual, 1e9), (Market::Spot, 300e6)].map(|(market, floor)| {
+        let walls = Arc::new(Walls::new(market, None));
+        let feed = WallsFeed::start(&walls, lease.clone(), binance());
+        (floor, walls, feed)
+    });
+    let until = Instant::now() + Duration::from_secs(100);
+    let shown = loop {
+        let now_ms = crate::clock::now_ms();
+        let shown = [0, 1].map(|of| feeds[of].1.ask(Want::Scan(feeds[of].0), now_ms));
+        let is_read = |market: &MarketWalls| market.settled && !market.walls.is_empty();
+        if shown.iter().all(|seen| seen.markets.iter().any(is_read)) {
+            break shown;
+        }
+        assert!(Instant::now() < until, "{shown:?}");
+        std::thread::sleep(Duration::from_millis(500));
+    };
+    for seen in shown {
+        assert_eq!(seen.error, None);
+        for wall in seen.markets.iter().flat_map(|market| &market.walls) {
+            assert!(wall.notional > 0.0 && wall.strength > 0.0, "{wall:?}");
+            assert!(wall.distance <= f64::from(SPAN_PERCENT), "{wall:?}");
+        }
+    }
+}

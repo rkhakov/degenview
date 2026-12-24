@@ -28920,3 +28920,180 @@ msgid ""
 "Tints a stock's bars outside the regular session while its chart shows the "
 "extended hours."
 msgstr "Подкрашивает бары акции вне основной сессии, когда график показывает расширенные торги."
+
+#: src/ui/chart/settings/walls.rs
+msgid "A line starts where its order was first seen. The thicker it is, the stronger the order."
+msgstr "Линия начинается там, где ордер был впервые замечен. Чем она толще, тем сильнее ордер."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr "Продажа"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
+msgstr "Покупка"
+
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr "Закрыть плотности"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr "Скрыть плотности"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr "Скрывает ордера дальше этого расстояния от цены, не больше 5%."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders less than this many times the usual large order of their side of the book."
+msgstr "Скрывает ордера, которые меньше обычного крупного ордера своей стороны стакана, умноженного на это число."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders placed less than this many minutes ago: most of those are quotes that follow the price. Write 0 to see every order at once."
+msgstr "Скрывает ордера, выставленные меньше этого числа минут назад: чаще всего это котировки, которые следуют за ценой. Введите 0, чтобы сразу видеть каждый ордер."
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
+msgstr "Скрывает ордера меньше этого размера, в долларах. Введите 100K, 1.5M или 0, чтобы показать все."
+
+#: src/ui/walls/mod.rs
+msgid "How far the order is from the price: below it for a bid, above it for an ask."
+msgstr "Насколько ордер далёк от цены: ниже неё ордер на покупку, выше на продажу."
+
+#: src/ui/walls/mod.rs
+msgid "How long the market takes to trade as much, at its average pace of the last 24 hours."
+msgstr "За сколько рынок наторгует столько же при среднем темпе последних 24 часов."
+
+#: src/ui/walls/mod.rs
+msgid "How long the order has stood. With a plus it already stood when its book was first read, so it is older."
+msgstr "Сколько ордер стоит в стакане. Плюс значит, что он уже стоял при первом чтении стакана, то есть он старше."
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
+msgstr "Во сколько раз ордер больше обычного крупного ордера своей стороны стакана."
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
+msgstr "Уменьшите размер или силу либо ищите дальше от цены."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
+msgstr "Сейчас плотностей нет"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr "Плотности"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Orders far larger than the others near the price, as lines at their prices. The price scale does not change."
+msgstr "Ордера рядом с ценой, которые намного крупнее остальных, линиями на их ценах. Шкала цен не меняется."
+
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr "Чтение стаканов…"
+
+#: src/ui/walls/mod.rs
+msgid "Reads the books of markets that traded at least this much over 24 hours, in dollars, up to 200 of them. A lower volume takes longer to read."
+msgstr "Читает стаканы рынков, оборот которых за 24 часа не меньше этого, в долларах, но не более 200 рынков. Чем ниже объём, тем дольше чтение."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr "Показать плотности"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
+msgstr "Показывать плотности"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr "Размеры"
+
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr "Стоимость каждого ордера в конце его линии."
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
+msgstr "Стоимость ордера в долларах."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] "{count} плотность"
+msgstr[1] "{count} плотности"
+msgstr[2] "{count} плотностей"
+
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr "Прочитано стаканов: {read} из {all}"
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
+msgstr "{seconds}с"
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
+msgstr "Плотности"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr "Расст."
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr "Возраст"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr "Разъест за"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr "Сила"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr "Размер"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr "Не дальше"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr "Стоит от, мин"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr "Мин. размер"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr "Мин. сила"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr "Все"

@@ -1,10 +1,9 @@
 use super::ChartWorkspace;
 use crate::host::screener::ScreenerHost;
-use crate::model::screener::Basis;
+use crate::model::screener::{Basis, Filters};
 use crate::model::watchlist::daily_change::{self, day_of};
 use crate::service::screener::Want;
 use crate::ui::screener::{self, ScreenerAction, ScreenerState};
-use crate::ui::watchlist::sidebar::WatchlistAction;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
 use eframe::egui;
@@ -49,9 +48,9 @@ impl ChartWorkspace {
         let snapshot = host.watch(
             ctx,
             Want {
-                market: state.market,
-                basis: state.basis,
-                min_volume: state.min_volume,
+                market: state.filters.market,
+                basis: state.filters.basis,
+                min_volume: state.filters.min_volume,
             },
         );
         let today = day_of(Grid::Utc, crate::clock::now_ms());
@@ -74,12 +73,16 @@ impl ChartWorkspace {
         self.apply_screener_actions(actions, ctx);
     }
 
-    /// The hidden columns are read again whenever the panel opens: another tab may have changed
-    /// them since.
+    /// A tab starts with the filters last chosen in any tab and then keeps its own, so two tabs can
+    /// show two lists. The hidden columns are read again whenever the panel opens: another tab may
+    /// have changed them since.
     fn prepare_screener(&mut self, id: egui::Id, frame: u64) {
         let pane = &mut self.screener;
         let state = pane.state.get_or_insert_with(|| {
-            ScreenerState::new(Basis::from_daily_change(daily_change::active())).with_id(id)
+            let filters = lock(&self.store)
+                .screener_filters()
+                .unwrap_or_else(|| Filters::new(Basis::from_daily_change(daily_change::active())));
+            ScreenerState::new(filters).with_id(id)
         });
         if opens(pane.drawn_in, frame) {
             state.hidden = lock(&self.store).screener_hidden_columns();
@@ -92,21 +95,12 @@ impl ChartWorkspace {
         for action in actions {
             match action {
                 ScreenerAction::Close => self.screener.visible = false,
-                ScreenerAction::Open(item) => watchlist_actions.push(WatchlistAction::Open(item)),
-                ScreenerAction::AddChart(item) => {
-                    watchlist_actions.push(WatchlistAction::AddChart(item));
-                }
-                ScreenerAction::OpenInNewTab(item) => {
-                    watchlist_actions.push(WatchlistAction::OpenInNewTab(item));
-                }
-                ScreenerAction::CreateAlert(item) => {
-                    watchlist_actions.push(WatchlistAction::CreateAlert(item));
-                }
-                ScreenerAction::AddToList { list, item } => {
-                    watchlist_actions.push(WatchlistAction::AddToList { list, item });
-                }
+                ScreenerAction::Market(action) => watchlist_actions.push(action),
                 ScreenerAction::SetHiddenColumns(hidden) => {
                     let _ = lock(&self.store).set_screener_hidden_columns(&hidden);
+                }
+                ScreenerAction::SetFilters(filters) => {
+                    let _ = lock(&self.store).set_screener_filters(&filters);
                 }
             }
         }
@@ -123,6 +117,7 @@ mod tests {
     use super::*;
     use crate::model::screener::Column;
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::exchange::Market;
 
     fn hidden(tab: &ChartWorkspace) -> &[Column] {
         &tab.screener.state.as_ref().expect("shown").hidden
@@ -159,6 +154,31 @@ mod tests {
             [Column::Trades],
             "a panel that opens again reads the saved set"
         );
+    }
+
+    #[test]
+    fn a_new_tab_starts_with_the_filters_last_chosen_and_an_open_one_keeps_its_own() {
+        let ctx = egui::Context::default();
+        let filters = |tab: &ChartWorkspace| tab.screener.state.as_ref().expect("shown").filters;
+        let mut first = empty_workspace(1);
+        let mut second = empty_workspace(2);
+        let mut third = empty_workspace(3);
+        second.store = first.store.clone();
+        third.store = first.store.clone();
+        first.prepare_screener(egui::Id::unique("first"), 10);
+        second.prepare_screener(egui::Id::unique("second"), 10);
+        let untouched = filters(&second);
+
+        let chosen = Filters {
+            market: Market::Spot,
+            min_volume: 1e6,
+            ..untouched
+        };
+        first.apply_screener_actions(vec![ScreenerAction::SetFilters(chosen)], &ctx);
+        second.prepare_screener(egui::Id::unique("second"), 20);
+        assert_eq!(filters(&second), untouched, "its panel opened again");
+        third.prepare_screener(egui::Id::unique("third"), 20);
+        assert_eq!(filters(&third), chosen);
     }
 
     #[test]

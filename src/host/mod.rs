@@ -25,6 +25,7 @@ pub mod taker_flow;
 pub mod trading;
 pub mod tradingview;
 pub mod update;
+pub mod walls;
 
 use crate::service::notify::Notify;
 use degenview_market_core::lock::lock;

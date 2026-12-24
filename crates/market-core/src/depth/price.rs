@@ -14,6 +14,7 @@ pub struct Price(i128);
 
 impl Price {
     pub const ZERO: Self = Self(0);
+    pub const MAX: Self = Self(i128::MAX);
 
     /// Exactly the decimal `text` says (`"58884.13000000"`). `None` for anything that is not a
     /// plain non-negative decimal, that needs more than twelve places, or that does not fit.

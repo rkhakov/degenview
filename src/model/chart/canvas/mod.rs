@@ -21,6 +21,7 @@ use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::chart::viewport::BarWidths;
 use crate::model::pine::instance::PaneLayout;
+use crate::model::walls::WallLines;
 use serde::{Deserialize, Serialize};
 
 // MARK: Background
@@ -341,6 +342,10 @@ pub struct ChartCanvas {
     /// The tints behind a stock's bars outside its regular session. Written only when changed.
     #[serde(skip_serializing_if = "SessionShading::is_default")]
     pub sessions: SessionShading,
+    /// The large orders of the market's book, on a market whose book is read. Written only when
+    /// changed.
+    #[serde(skip_serializing_if = "is_default_walls")]
+    pub walls: WallLines,
 }
 
 /// The tints behind the bars a stock's chart of extended hours draws outside the regular session,
@@ -462,6 +467,10 @@ fn is_default_events(events: &EventMarkers) -> bool {
     *events == EventMarkers::default()
 }
 
+fn is_default_walls(walls: &WallLines) -> bool {
+    *walls == WallLines::default()
+}
+
 fn is_off(on: &bool) -> bool {
     !*on
 }
@@ -489,6 +498,7 @@ impl Default for ChartCanvas {
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
             sessions: SessionShading::default(),
+            walls: WallLines::default(),
         }
     }
 }

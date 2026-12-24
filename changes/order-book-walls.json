@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "A new panel searches Binance futures and spot for order book walls, orders near the price that are far larger than the others, and lists their size, strength and age. Charts of Binance markets can show them as lines, above the limits you choose.",
+      "de": "Ein neues Panel durchsucht Binance-Futures und -Spot nach Orderbuch-Wänden, also Orders nahe am Preis, die viel größer sind als die anderen, und listet Größe, Stärke und Alter auf. Charts von Binance-Märkten können sie ab den von dir gewählten Grenzen als Linien zeigen.",
+      "es": "Un panel nuevo busca en los futuros y el spot de Binance muros de órdenes, órdenes cercanas al precio mucho mayores que las demás, y muestra su tamaño, fuerza y edad. Los gráficos de mercados de Binance pueden mostrarlos como líneas, a partir de los límites que elijas.",
+      "hi": "नया पैनल Binance फ़्यूचर्स और स्पॉट में ऑर्डर बुक वॉल खोजता है, यानी कीमत के पास के वे ऑर्डर जो बाकी से कहीं बड़े हैं, और उनका साइज़, मज़बूती और उम्र दिखाता है। Binance मार्केट के चार्ट इन्हें आपकी चुनी सीमाओं के अनुसार लाइनों के रूप में दिखा सकते हैं।",
+      "pl": "Nowy panel szuka na rynkach kontraktów terminowych i spot Binance ścian zleceń, czyli zleceń blisko ceny znacznie większych od pozostałych, i pokazuje ich rozmiar, siłę i wiek. Wykresy rynków Binance mogą pokazywać je jako linie, powyżej wybranych progów.",
+      "ru": "Новая панель ищет плотности на фьючерсах и споте Binance: ордера рядом с ценой, которые намного крупнее остальных. Для каждой видны размер, сила и возраст. На графиках рынков Binance плотности можно показать линиями, с порогами на ваш выбор.",
+      "zh": "新面板可在 Binance 期货和现货中搜索挂单墙，即价格附近远大于其他挂单的大单，并列出其金额、强度和时长。Binance 市场的图表可以按你设定的门槛用线条显示它们。",
+      "zh-Hant": "新面板可在 Binance 期貨和現貨中搜尋掛單牆，也就是價格附近遠大於其他掛單的大單，並列出其金額、強度和時長。Binance 市場的圖表可以依你設定的門檻用線條顯示它們。"
+    }
+  }
+]

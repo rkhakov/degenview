@@ -248,8 +248,8 @@ pub(super) trait Overlays {
     /// That indicator.
     fn clicked_indicator(&mut self, _key: IndicatorKey, _click: Click) {}
 
-    /// The tooltip a script gave the label or table cell under the pointer.
-    fn pine_tooltip(&mut self, _target: &HoverTarget) {}
+    /// The tooltip of what is under the pointer: a script's label or table cell, or a wall's size.
+    fn tooltip(&mut self, _target: &HoverTarget) {}
 
     /// Last, over the whole plot: alert lines, trading markers, the navigation pill.
     fn finish(
@@ -740,6 +740,12 @@ impl ChartCard {
             Vec::new()
         };
         self.paint_release_breaks(&clipped, &event_markers, plot);
+        let walls = if main_visible {
+            self.placed_walls(&clipped, bars, view, layout)
+        } else {
+            Vec::new()
+        };
+        self.paint_wall_lines(&clipped, &walls);
         stack.paint(&clipped);
         // A strategy's trades stay in front, wherever its plots are.
         for (pine_layer, _, _) in &pine_layers {
@@ -786,6 +792,14 @@ impl ChartCard {
             layer.paint(&clipped, &projection, drawing);
             self.paint_event_markers(&clipped, &event_markers, style.fill.foot());
         }
+        let foot = plot.bottom() - super::events::strip_height(&event_markers);
+        let wall_sizes = self.paint_wall_sizes(
+            &clipped,
+            &walls,
+            layout,
+            &view.scale,
+            egui::Rangef::new(projection.header_bottom, foot),
+        );
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers
             .iter()
@@ -807,7 +821,8 @@ impl ChartCard {
                     })
                     .collect();
                 let targets = hover_targets_in_order(&painted, &main_painter);
-                target_at(&targets, pointer).cloned()
+                let target = target_at(&targets, pointer);
+                target.or_else(|| target_at(&wall_sizes, pointer)).cloned()
             });
 
         let last_price_tag = self.draw_last_price(
@@ -968,7 +983,7 @@ impl ChartCard {
         }
 
         if let Some(target) = &tooltip {
-            overlays.pine_tooltip(target);
+            overlays.tooltip(target);
         }
 
         if decor.time_lock {

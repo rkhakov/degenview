@@ -33,12 +33,6 @@ fn rate_limited() -> ProviderError {
     )
 }
 
-#[test]
-fn backoff_grows_and_resets() {
-    let waits: Vec<u64> = (0..=5).map(|n| backoff(n, false).as_secs()).collect();
-    assert_eq!(waits, [5, 30, 60, 120, 300, 300]);
-}
-
 fn blocked() -> ProviderError {
     ProviderError::new(
         Listing::new(DataSource::Binance, Market::Perpetual),
@@ -298,9 +292,9 @@ fn a_failed_lookup_backs_off() {
     let state = utc_day_state(&["BTCUSDT.P"]);
     let (failing, calls) = counted(|| Err(transport(502)));
     let mut now = NOON;
-    for failures in 1..=3 {
+    for expected in [30, 60, 120] {
         let wait = day_step(&state, &*failing, now).wait;
-        assert_eq!(wait, backoff(failures, false));
+        assert_eq!(wait.as_secs(), expected);
         now += wait.as_millis() as i64;
     }
     assert_eq!(calls.load(Ordering::SeqCst), 3);

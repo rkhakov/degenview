@@ -458,11 +458,30 @@ pub(in crate::ui) fn number_field_sized(
         kit::StepDirection::Up => value + step,
         kit::StepDirection::Down => value - step,
     });
-    let edit_id = id.with("edit");
     let shown = format!("{value:.decimals$}");
+    let typed = typed_field(ui, id, &shown, width, |text| {
+        text.trim().parse::<f64>().ok()
+    });
+    result = result.or(typed);
+    result
+        .filter(|next| next.is_finite())
+        .map(|next| next.clamp(*range.start(), *range.end()))
+        .filter(|next| (*next - value).abs() > f64::EPSILON)
+}
+
+/// A field that shows `shown` and reads what is typed over it with `parse` once Return is pressed
+/// or the field is left, its text area `width` points wide.
+pub(in crate::ui) fn typed_field<T>(
+    ui: &mut Ui,
+    id: Id,
+    shown: &str,
+    width: f32,
+    parse: impl FnOnce(&str) -> Option<T>,
+) -> Option<T> {
+    let edit_id = id.with("edit");
     let mut text = ui
         .data(|data| data.get_temp::<String>(id))
-        .unwrap_or_else(|| shown.clone());
+        .unwrap_or_else(|| shown.to_owned());
     // The same 24-point height and corner as the menu pickers and buttons beside it: the frame's
     // one-point border plus a 22-point row the text is centred in.
     let frame = kit::field_frame(ui.memory(|memory| memory.has_focus(edit_id)))
@@ -481,18 +500,14 @@ pub(in crate::ui) fn number_field_sized(
     let cancelled = kit::focus::left_by_escape(&response);
     // Only text the user changed is a new value: the shown one is rounded, and leaving the
     // field must not round the value to it.
-    if response.lost_focus() && !cancelled && result.is_none() && text.trim() != shown.trim() {
-        result = text.trim().parse::<f64>().ok();
-    }
+    let changed = response.lost_focus() && !cancelled && text.trim() != shown.trim();
+    let typed = changed.then(|| parse(&text)).flatten();
     if response.has_focus() {
         ui.data_mut(|data| data.insert_temp(id, text));
     } else {
         ui.data_mut(|data| data.remove::<String>(id));
     }
-    result
-        .filter(|next| next.is_finite())
-        .map(|next| next.clamp(*range.start(), *range.end()))
-        .filter(|next| (*next - value).abs() > f64::EPSILON)
+    typed
 }
 
 #[allow(clippy::too_many_arguments)]

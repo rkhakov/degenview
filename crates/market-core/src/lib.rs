@@ -12,6 +12,7 @@ pub mod lock;
 pub mod market;
 pub mod screener;
 pub mod taker_flow;
+pub mod walls;
 
 pub use market::grammar::symbol::VenueSymbol;
 pub use market::instrument::InstrumentId;

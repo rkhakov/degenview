@@ -49,6 +49,7 @@ pub enum Icon {
     Pin,
     Sliders,
     Filter,
+    Walls,
     CircleDashed,
     Key,
     Books,
@@ -2090,6 +2091,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(2.6, 3.0), p(2.6, 13.6)]);
             circle(p(2.6, 11.4), 1.4, true);
         }
+        Icon::Walls => {
+            // One order far longer than the others in a book.
+            for (y, width) in [
+                (2.6, 3.4),
+                (5.3, 5.0),
+                (8.0, 12.0),
+                (10.7, 4.2),
+                (13.4, 2.8),
+            ] {
+                let bar = rect_of(p(2.0, y - 0.9), p(2.0 + width, y + 0.9));
+                painter.rect_filled(bar, round(0.4), color);
+            }
+        }
         Icon::ProfileFixed => {
             line(&[p(2.4, 2.0), p(2.4, 14.0)]);
             line(&[p(14.4, 2.0), p(14.4, 14.0)]);
@@ -2832,6 +2846,7 @@ mod tests {
             Xmark,
             Sliders,
             Filter,
+            Walls,
             CircleDashed,
             Key,
             Books,

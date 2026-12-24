@@ -100,15 +100,12 @@ impl Worker {
         &self,
         session: &Session,
         changes: &ws::Changes,
+        on_link: impl FnMut(bool),
         mut on_text: impl FnMut(&str) -> bool,
     ) {
-        ws::run_changing(
-            session,
-            changes,
-            &self.shutdown,
-            |_| {},
-            |text| self.is_wanted() && on_text(text),
-        );
+        ws::run_changing(session, changes, &self.shutdown, on_link, |text| {
+            self.is_wanted() && on_text(text)
+        });
     }
 
     /// Like [`Self::run`], and `on_link` hears when the socket is up or down; see
@@ -234,13 +231,14 @@ const WAIT_SLICE: Duration = Duration::from_millis(250);
 
 /// Waits `span` in slices; `false` when `shutdown` was set meanwhile.
 fn sleep_unless_stopped(shutdown: &AtomicBool, span: Duration) -> bool {
-    let mut waited = Duration::ZERO;
-    while waited < span {
+    let mut left = span;
+    while !left.is_zero() {
         if shutdown.load(Ordering::Acquire) {
             return false;
         }
-        std::thread::sleep(WAIT_SLICE);
-        waited += WAIT_SLICE;
+        let slice = left.min(WAIT_SLICE);
+        std::thread::sleep(slice);
+        left -= slice;
     }
     !shutdown.load(Ordering::Acquire)
 }

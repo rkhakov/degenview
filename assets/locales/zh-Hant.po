@@ -27163,3 +27163,178 @@ msgstr "版權所有 © 2026 Nico Oelgart，© 2026 Ruslan Khakov。"
 #: src/ui/settings/about.rs
 msgid "Licensed under GPL-3.0-only."
 msgstr "依 GPL-3.0-only 授權。"
+
+#: src/ui/chart/settings/walls.rs
+msgid "A line starts where its order was first seen. The thicker it is, the stronger the order."
+msgstr "線條從首次發現該掛單的位置開始。線條越粗，掛單越強。"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr "賣單"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
+msgstr "買單"
+
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr "關閉掛單牆"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr "隱藏掛單牆"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr "隱藏離價格比此距離更遠的掛單，最多 5%。"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders less than this many times the usual large order of their side of the book."
+msgstr "隱藏金額不足委託簿同側常見大單此倍數的掛單。"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders placed less than this many minutes ago: most of those are quotes that follow the price. Write 0 to see every order at once."
+msgstr "隱藏掛出不足此分鐘數的掛單：它們大多是跟隨價格的報價。輸入 0 可立即看到每筆掛單。"
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
+msgstr "隱藏金額（美元）低於此值的掛單。可輸入 100K、1.5M，輸入 0 則顯示全部。"
+
+#: src/ui/walls/mod.rs
+msgid "How far the order is from the price: below it for a bid, above it for an ask."
+msgstr "掛單離價格多遠：買單在價格下方，賣單在價格上方。"
+
+#: src/ui/walls/mod.rs
+msgid "How long the market takes to trade as much, at its average pace of the last 24 hours."
+msgstr "按最近 24 小時的平均速度，市場成交同等金額需要多久。"
+
+#: src/ui/walls/mod.rs
+msgid "How long the order has stood. With a plus it already stood when its book was first read, so it is older."
+msgstr "掛單已存在多久。帶加號表示首次讀取委託簿時它就已存在，因此實際更久。"
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
+msgstr "是委託簿同側常見大單的多少倍。"
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
+msgstr "降低金額或強度，或查看離價格更遠的範圍。"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
+msgstr "目前沒有掛單牆"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr "掛單牆"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Orders far larger than the others near the price, as lines at their prices. The price scale does not change."
+msgstr "價格附近遠大於其他掛單的大單，以線條標在各自的價位上。價格刻度不會改變。"
+
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr "正在讀取委託簿…"
+
+#: src/ui/walls/mod.rs
+msgid "Reads the books of markets that traded at least this much over 24 hours, in dollars, up to 200 of them. A lower volume takes longer to read."
+msgstr "讀取 24 小時成交金額（美元）不低於此值的市場的委託簿，最多 200 個。數值越低，讀取越久。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr "顯示掛單牆"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
+msgstr "顯示掛單牆"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr "金額"
+
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr "每筆掛單的金額，顯示在線條末端。"
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
+msgstr "掛單的金額，以美元計。"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] "{count} 個掛單牆"
+
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr "已讀取 {read}/{all} 個委託簿"
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
+msgstr "{seconds} 秒"
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
+msgstr "掛單牆"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr "距離"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr "時長"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr "吃完需時"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr "強度"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr "金額"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr "最遠距離"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr "最短時長，分鐘"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr "最低金額"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr "最低強度"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr "全部"

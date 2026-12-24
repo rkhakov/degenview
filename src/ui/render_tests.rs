@@ -45,6 +45,11 @@ impl Screen {
         self.run_in(egui::ViewportId::ROOT, events, body)
     }
 
+    /// Lets `seconds` pass before the next frame.
+    pub(crate) fn wait(&mut self, seconds: f64) {
+        self.time += seconds;
+    }
+
     /// Runs one frame of the window `viewport`. Every window of the app draws with one context.
     pub(crate) fn run_in(
         &mut self,

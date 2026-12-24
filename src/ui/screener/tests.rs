@@ -41,7 +41,7 @@ impl Rig {
     fn new() -> Self {
         Self {
             screen: Screen::new(egui::vec2(420.0, 600.0)),
-            state: ScreenerState::new(Basis::Rolling24h),
+            state: ScreenerState::new(Filters::new(Basis::Rolling24h)),
             snapshot: snapshot(),
             lists: Vec::new(),
         }
@@ -111,7 +111,7 @@ fn a_row_click_opens_its_market() {
         .read_response(row_id(rig.state.id, "BTCUSDT.P"))
         .expect("the row of the market that moved most is drawn");
     let actions = rig.click(row.rect.center());
-    let [ScreenerAction::Open(item)] = actions.as_slice() else {
+    let [ScreenerAction::Market(WatchlistAction::Open(item))] = actions.as_slice() else {
         panic!("a click opens the row's market, and only that: {actions:?}");
     };
     assert_eq!(
@@ -130,7 +130,7 @@ fn junk_volume_keeps_the_last_floor() {
         "the field shows what was typed"
     );
     assert_eq!(
-        rig.state.min_volume, 50e6,
+        rig.state.filters.min_volume, 50e6,
         "the filter keeps its last floor"
     );
 }
@@ -140,20 +140,63 @@ fn a_decimal_comma_sets_the_floor() {
     let mut rig = Rig::new();
     rig.frame(Vec::new());
     rig.type_volume("1,5M");
-    assert_eq!(rig.state.min_volume, 1.5e6);
+    assert_eq!(rig.state.filters.min_volume, 1.5e6);
 }
 
 #[test]
 fn the_highlight_threshold_is_typed_and_junk_keeps_the_last() {
     let mut rig = Rig::new();
     rig.frame(Vec::new());
-    assert_eq!(rig.state.highlight, 5.0, "moves of 5% stand out at first");
+    assert_eq!(
+        rig.state.filters.highlight, 5.0,
+        "moves of 5% stand out at first"
+    );
     let field = highlight_field_id(rig.state.id);
     rig.type_into(field, "2,5%");
-    assert_eq!(rig.state.highlight, 2.5);
+    assert_eq!(rig.state.filters.highlight, 2.5);
     rig.type_into(field, "abc");
     assert_eq!(rig.state.highlight_text, "abc");
-    assert_eq!(rig.state.highlight, 2.5, "junk keeps the last threshold");
+    assert_eq!(
+        rig.state.filters.highlight, 2.5,
+        "junk keeps the last threshold"
+    );
+}
+
+#[test]
+fn a_changed_filter_is_handed_out_to_be_saved_once() {
+    let mut rig = Rig::new();
+    for _ in 0..3 {
+        rig.frame(Vec::new());
+    }
+    let spot = rig
+        .screen
+        .ctx
+        .read_response(rig.state.id.with("market").with(1))
+        .expect("the Spot segment")
+        .rect
+        .center();
+    let chosen = Filters {
+        market: Market::Spot,
+        ..Filters::new(Basis::Rolling24h)
+    };
+    assert_eq!(rig.click(spot), [ScreenerAction::SetFilters(chosen)]);
+    assert_eq!(rig.frame(Vec::new()), [], "nothing changed since");
+}
+
+#[test]
+fn a_panel_opens_on_the_filters_it_is_given() {
+    let mut rig = Rig::new();
+    rig.state = ScreenerState::new(Filters {
+        min_volume: 1.5e9,
+        highlight: 2.5,
+        ..Filters::new(Basis::UtcDay)
+    });
+    assert_eq!(rig.frame(Vec::new()), [], "drawing them changes nothing");
+    let words = rig.words();
+    for text in ["1.5B", "2.5%", "BTC"] {
+        assert!(words.contains(&text.to_owned()), "{text}: {words:?}");
+    }
+    assert!(!words.contains(&"ETH".to_owned()), "under the floor");
 }
 
 fn drawn(rig: &Rig, symbol: &str) -> bool {
@@ -199,7 +242,7 @@ fn the_list_is_back_at_the_top_once_the_other_market_arrives() {
         .rect
         .center();
     rig.click(spot);
-    assert_eq!(rig.state.market, Market::Spot);
+    assert_eq!(rig.state.filters.market, Market::Spot);
     // The spot rows are still on their way: the panel says so, and holds no rows.
     for _ in 0..3 {
         rig.frame(Vec::new());
@@ -222,8 +265,8 @@ fn the_list_is_back_at_the_top_once_the_other_market_arrives() {
 fn two_panels_keep_their_own_volume_field() {
     let mut screen = Screen::new(egui::vec2(840.0, 600.0));
     let mut panels = [
-        ScreenerState::new(Basis::Rolling24h).with_id(Id::unique(("screener", 1))),
-        ScreenerState::new(Basis::Rolling24h).with_id(Id::unique(("screener", 2))),
+        ScreenerState::new(Filters::new(Basis::Rolling24h)).with_id(Id::unique(("screener", 1))),
+        ScreenerState::new(Filters::new(Basis::Rolling24h)).with_id(Id::unique(("screener", 2))),
     ];
     let shown = snapshot();
     let frame = |screen: &mut Screen, panels: &mut [ScreenerState; 2], events| {
@@ -258,14 +301,14 @@ fn two_panels_keep_their_own_volume_field() {
     );
     frame(&mut screen, &mut panels, Vec::new());
     assert_eq!(
-        panels[0].min_volume, 1e9,
+        panels[0].filters.min_volume, 1e9,
         "the field typed in sets its floor"
     );
     assert_eq!(
         panels[1].volume_text, "50M",
         "the other tab's field is untouched"
     );
-    assert_eq!(panels[1].min_volume, 50e6);
+    assert_eq!(panels[1].filters.min_volume, 50e6);
 }
 
 fn busy() -> Snapshot {
@@ -366,8 +409,8 @@ fn gallery_of_the_panel() {
                     let width = if wide { 420.0 } else { narrowest() };
                     let mut screen = Screen::new(egui::vec2(width, 640.0));
                     theme::apply(&screen.ctx, app_theme);
-                    let mut state = ScreenerState::new(*basis);
-                    state.min_volume = *floor;
+                    let mut state = ScreenerState::new(Filters::new(*basis));
+                    state.filters.min_volume = *floor;
                     let mut last = None;
                     for _ in 0..3 {
                         last = Some(screen.run(Vec::new(), |ui| {
@@ -498,7 +541,7 @@ fn the_gear_menu_toggles_a_column() {
     let gear = rig
         .screen
         .ctx
-        .read_response(columns_button_id(rig.state.id))
+        .read_response(market_table::columns_button_id(rig.state.id))
         .expect("the columns button is drawn");
     let menu = egui::Popup::default_response_id(&gear);
     rig.click(gear.rect.center());
@@ -561,13 +604,16 @@ fn sorting_survives_hiding_its_column() {
         column: Column::Volume,
         descending: true,
     };
-    rig.state.sort = by_volume;
-    rig.state.min_volume = 0.0;
+    rig.state.filters.sort = by_volume;
+    rig.state.filters.min_volume = 0.0;
     rig.state.hidden = vec![Column::Volume];
     for _ in 0..3 {
         rig.frame(Vec::new());
     }
-    assert_eq!(rig.state.sort, by_volume, "the sort stays as it was");
+    assert_eq!(
+        rig.state.filters.sort, by_volume,
+        "the sort stays as it was"
+    );
     let volume = |symbol: &str| {
         rig.snapshot
             .tickers
@@ -616,7 +662,7 @@ fn gallery_of_the_columns_menu() {
                 let gear = rig
                     .screen
                     .ctx
-                    .read_response(columns_button_id(rig.state.id))
+                    .read_response(market_table::columns_button_id(rig.state.id))
                     .expect("drawn")
                     .rect
                     .center();
@@ -696,7 +742,7 @@ fn right_click_on_change_offers_the_four_orders() {
     }
     let row = sort_row(&mut rig, ChangeSort::FallFirst);
     rig.click(row);
-    assert_eq!(rig.state.sort, Sort::Change(ChangeSort::FallFirst));
+    assert_eq!(rig.state.filters.sort, Sort::Change(ChangeSort::FallFirst));
     rig.frame(Vec::new());
     assert!(
         !egui::Popup::is_id_open(&rig.screen.ctx, menu),

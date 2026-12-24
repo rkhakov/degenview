@@ -71,8 +71,8 @@ fn coinmarketcap_charts_offer_only_the_pages_that_apply_to_them() {
 
 #[test]
 fn the_events_page_is_offered_to_us_stocks_and_to_markets_of_currencies() {
-    assert_eq!(Tab::for_market(DataSource::Alpaca, "AAPL"), &Tab::ALL);
     for (source, symbol, offered) in [
+        (DataSource::Alpaca, "AAPL", true),
         (DataSource::Binance, "BTCUSDT", true),
         (DataSource::Oanda, "SPX500_USD", true),
         (DataSource::CryptoCap, "TOTAL", true),
@@ -82,6 +82,17 @@ fn the_events_page_is_offered_to_us_stocks_and_to_markets_of_currencies() {
     ] {
         let tabs = Tab::for_market(source, symbol);
         assert_eq!(tabs.contains(&Tab::Events), offered, "{source:?} {symbol}");
+    }
+}
+
+#[test]
+fn the_walls_page_is_offered_where_the_book_is_read() {
+    assert_eq!(Tab::for_market(DataSource::Binance, "BTCUSDT"), Tab::ALL);
+    for (source, symbol) in [
+        (DataSource::Binance, "ETHBTC"),
+        (DataSource::Bybit, "BTCUSDT"),
+    ] {
+        assert!(!Tab::for_market(source, symbol).contains(&Tab::Walls));
     }
 }
 
@@ -569,6 +580,43 @@ fn card_with_overlays(count: usize) -> ChartCard {
     card
 }
 
+/// A crypto chart has every page, and their names are longest in German and Russian.
+#[test]
+fn the_names_of_all_pages_fit_the_sheet_in_every_language() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::Clicker;
+    let store = test_store();
+    for locale in Locale::all().filter(|locale| locale.is_natural()) {
+        with_locale(locale, || {
+            let mut state = ChartSettingsState::default();
+            let mut card = ChartCard::default();
+            let mut indicators = IndicatorConfig::default();
+            let mut screen = Clicker::new(egui::vec2(960.0, 640.0));
+            for _ in 0..2 {
+                screen.frame(Vec::new(), &mut |ui| {
+                    let context = ChartSettingsContext {
+                        title: "BTC/USDT",
+                        symbol: "BTCUSDT",
+                        source: DataSource::Binance,
+                        indicators: &mut indicators,
+                        card: &mut card,
+                        scale_mode: PriceScaleMode::Regular,
+                        scale_inverted: false,
+                        store: &store,
+                        events_errors: &[],
+                        calendar_failed: false,
+                    };
+                    let _ = show(ui.ctx(), &mut state, context);
+                });
+            }
+            let [first, .., last] = Tab::ALL.map(|tab| screen.rect_of(tab.title()));
+            let room = WIDTH - 2.0 * f32::from(sheet::INSET);
+            let taken = last.right() - first.left();
+            assert!(taken <= room, "{}: {taken} of {room}", locale.tag());
+        });
+    }
+}
+
 /// The Compare page as a picture. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
 #[test]
 #[ignore = "writes images for a person to look at"]
@@ -636,6 +684,7 @@ fn every_page_draws_in_the_pseudo_locale() {
             ("compare", Tab::Overlays),
             ("appearance", Tab::Appearance),
             ("canvas", Tab::Canvas),
+            ("walls", Tab::Walls),
         ] {
             let mut screen = Screen::new(egui::vec2(820.0, 900.0));
             crate::ui::theme::apply(&screen.ctx, app_theme);
@@ -645,6 +694,7 @@ fn every_page_draws_in_the_pseudo_locale() {
                 ..ChartSettingsState::default()
             };
             let mut card = card_with_overlays(if tab == Tab::Overlays { 3 } else { 0 });
+            card.appearance_mut().canvas.walls.visible = tab == Tab::Walls;
             let mut indicators = IndicatorConfig::default();
             let store = test_store();
             let mut last = None;

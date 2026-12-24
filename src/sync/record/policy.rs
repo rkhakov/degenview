@@ -432,8 +432,11 @@ mod tests {
             "window.frame",
             // How dense the script inputs read depends on this computer's screen.
             "scriptSettings.compact",
-            // Which screener columns show suits this computer's screen, like the panel's width.
+            // Which screener columns show suits this computer's screen, like the panel's width; what
+            // the panel was last set to list goes with them. The walls panel keeps both in one.
             "screener.hiddenColumns",
+            "screener.filters",
+            "walls.filters",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }

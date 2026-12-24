@@ -3,8 +3,7 @@
 A docked panel on the right of a tab (toolbar button, next to the Market Flow and watchlist
 toggles) that lists every crypto dollar pair of one Binance market, **perpetuals** or **spot**,
 with its price, daily change, trades and volume over 24 hours or the UTC day so far. It asks Binance only while a
-panel is drawn. A tab starts with the panel closed and its choices at their defaults; only the
-hidden columns are stored (below).
+panel is drawn. A tab starts with the panel closed and with the filters chosen last (below).
 
 - **Rows**: crypto only, quoted in USDT on both markets. Perpetuals have
   `contractType == "PERPETUAL"`; `TRADIFI_PERPETUAL` (stock and metal perpetuals) never appears
@@ -24,7 +23,7 @@ hidden columns are stored (below).
 - **Highlight**: "Highlight from", default 5%, typed as `5`, `2.5` or `5%`. A change of at least
   that much either way (`stands_out`) is drawn semibold in the up or down colour on a faint wash of
   it; smaller ones are grey, so the big moves read down the column. `0` colours every move; junk
-  keeps the last valid threshold. Not saved, like the floor.
+  keeps the last valid threshold.
 - **Sort**: a click on a header sorts by that column; the change column steps through four orders:
   moved most (`|↓|`, the default), moved least, biggest gain first, biggest loss first.
   A right click on the Chg% header opens a menu with the four orders (the current one checked);
@@ -33,6 +32,11 @@ hidden columns are stored (below).
   mean no floor; junk is shown while typed and the last valid floor stays in force. It is of the
   window's volume: under `UtcDay` a pair whose day is not read yet stays while its 24 h volume
   (never less than the day's) reaches the floor. Early in the UTC day few pairs reach it.
+- **What is kept**: the market, the window, the floor, the highlight and the sort (`Filters`) are one
+  app setting, `screener.filters` (`store::screener`, local to this computer), written on every
+  change. A new tab, and every tab after a restart, starts with the ones chosen last in any tab; an
+  open one keeps its own, so two tabs can show two lists. Before the first choice, and when the saved
+  value cannot be read, the defaults above stand.
 - **Columns**: the gear in the title row, beside the close button, opens a menu with a checked
   row for Price, Chg%, Trades and Volume (the ticker always shows). A hidden column is neither
   drawn nor counted in the panel's minimum width; sorting by it goes on. The set is one app
@@ -48,10 +52,13 @@ hidden columns are stored (below).
 | --- | --- |
 | `ScreenerTicker`: one pair's 24 h ticker; `DayCandle`: a daily candle with its quote volume and trades; `ScreenerDay`: one pair's UTC day so far, as a bulk request or a socket reports it | `crates/market-core/src/screener.rs` |
 | The Binance requests: `Binance::screener_tickers(market)`, crypto USDT pairs only; `Binance::screener_days(symbol)`, a pair's two newest daily candles; `Binance::screener_trading_days(symbols)`, spot's UTC day of many pairs; `screener_day_socket`, `screener_day_subscription` and `parse_screener_day`, the daily-candle socket | `crates/market/src/binance/screener.rs` |
-| Rows under a `Basis` (`Row::new`), `DayStats` (`day_stats`, `tallied`, merged by `record`), filtering (`parse_volume`), the highlight (`parse_threshold`, `stands_out`), sorting (`arrange`, `keep_order`); pure | `src/model/screener/mod.rs` (tests in `tests.rs`) |
-| The poll, the references, the spot rounds, the perpetuals' socket, backoff, the lease | `src/service/screener/mod.rs` (`ScreenerFeed`, `Sources`, `State`, `Snapshot`), on `service/stream` |
+| Rows under a `Basis` (`Row::new`), `DayStats` (`day_stats`, `tallied`, merged by `record`), what a panel lists (`Filters`), the typed floor (`parse_volume`, and `volume_text` back), the highlight (`parse_threshold`, `stands_out`), sorting (`arrange`, `keep_order`); pure | `src/model/screener/mod.rs` (tests in `tests.rs`) |
+| The poll, the references, the spot rounds, the perpetuals' socket, the lease | `src/service/screener/mod.rs` (`ScreenerFeed`, `Sources`, `State`, `Snapshot`), on `service/stream` |
+| How long a feed waits after a failure | `src/service/backoff.rs`, shared with the [order book walls](order-book-walls.md) |
 | Owning the feeds, merging what panels want, the per-frame snapshot | `src/host/screener/mod.rs` (`ScreenerHost`, one for the app, in `WindowEnv`) |
 | The panel: a pure view that returns `ScreenerAction`s | `src/ui/screener/mod.rs` (`show`, `ScreenerState`) |
+| The table it is drawn with: title row, typed fields, headers, rows, their menu, footer | `src/ui/market_table/mod.rs`, shared with the walls panel |
+| The saved filters and hidden columns | `src/store/screener.rs` |
 | The tab's side of it, docking, mapping actions onto `WatchlistAction` | `src/workspace/screener.rs`; the button is in `src/ui/workspace/toolbar.rs` |
 
 ## How it runs
@@ -71,7 +78,7 @@ hidden columns are stored (below).
 - **Pair list.** The tickers are matched against the market's pair list (`exchangeInfo`, the
   symbol picker's `Catalog`), which the screener downloads again once it is more than an hour old
   (`Catalog::get_within`), so a new listing shows within the hour rather than the picker's day.
-- **Backoff** (`service::screener::backoff`). After 1, 2, 3 and 4 or more failed polls in a row
+- **Backoff** (`service::backoff`). After 1, 2, 3 and 4 or more failed polls in a row
   the wait is 30 s, 60 s, 120 s and 300 s (the cap). When the last failure was a rate limit or a
   ban (429; 418 or 403, read as `Blocked`) it is 2, 5, 15 and 30 minutes instead. A success resets
   it to 5 s. The time before which the next poll may be made is kept in the feed's `State`, which
@@ -114,7 +121,8 @@ hidden columns are stored (below).
   after none does, so spot costs nothing until a panel is switched to it.
 - The 24 h basis needs no lookups.
 - While the pointer is over the rows their order is kept between polls, so a table being read does
-  not reshuffle (`keep_order`).
+  not reshuffle (`keep_order`), until the pointer has not moved for ten seconds
+  (`market_table::list_room`).
 
 ## Limits
 

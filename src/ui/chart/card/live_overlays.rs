@@ -48,7 +48,7 @@ pub(super) struct LiveOverlays<'a> {
 }
 
 /// The widest a script tooltip gets before it wraps (inferred: TradingView does not document it).
-const PINE_TOOLTIP_WIDTH: f32 = 320.0;
+const TOOLTIP_WIDTH: f32 = 320.0;
 
 impl Overlays for LiveOverlays<'_> {
     fn after_drawings(
@@ -128,14 +128,14 @@ impl Overlays for LiveOverlays<'_> {
         });
     }
 
-    fn pine_tooltip(&mut self, target: &HoverTarget) {
+    fn tooltip(&mut self, target: &HoverTarget) {
         // The canvas is one response; the tooltip is asked of a copy that covers the label or
         // cell, so egui places it there and keeps its own delay and "only when still" rules.
         let mut over = self.response.clone();
         over.rect = target.rect;
         over.interact_rect = target.rect;
         over.on_hover_ui(|ui| {
-            ui.set_max_width(PINE_TOOLTIP_WIDTH);
+            ui.set_max_width(TOOLTIP_WIDTH);
             ui.label(kit::text(
                 target.text.clone(),
                 12.0,
@@ -215,6 +215,10 @@ impl Overlays for LiveOverlays<'_> {
         );
         if alerts.menu.is_some() {
             self.alert_menu = alerts.menu;
+        }
+        if layout.main_visible {
+            let painter = self.ui.painter().with_clip_rect(plot);
+            self.card.paint_wall_status(&painter, layout);
         }
         self.alert_moves.extend(alerts.moves);
         self.alert_toggled.extend(alerts.toggled);

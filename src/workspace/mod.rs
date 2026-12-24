@@ -75,6 +75,7 @@ mod toolbar;
 mod trade;
 mod tradingview;
 mod undo;
+mod walls;
 mod watchlist;
 
 pub use chart::collection::{ChartSummary, ChartTypeError};
@@ -313,6 +314,8 @@ pub struct ChartWorkspace {
     market_flow: market_flow::MarketFlowPane,
     /// The screener panel: shown or not and its controls. A tab starts without it.
     screener: screener::ScreenerPane,
+    /// The walls panel: shown or not and its controls. A tab starts without it.
+    walls: walls::WallsPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
     /// Where charts read economic releases; set by the window that draws this tab.
@@ -463,6 +466,7 @@ impl ChartWorkspace {
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
             screener: screener::ScreenerPane::default(),
+            walls: walls::WallsPane::default(),
             fundamentals: None,
             calendar: None,
             calendar_panel: None,
@@ -752,6 +756,7 @@ impl ChartWorkspace {
         self.show_watchlist_panel(ui, &ctx, &mut deadlines);
         self.show_calendar_panel(ui);
         self.show_screener_panel(ui, &ctx);
+        self.show_walls_panel(ui, &ctx);
         self.show_market_flow_panel(ui, &ctx);
 
         actions.extend(self.show_trade_panels(ui, paper));

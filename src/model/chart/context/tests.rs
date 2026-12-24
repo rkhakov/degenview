@@ -308,6 +308,18 @@ fn panels_show_whether_they_are_open() {
     assert!(find(&menu, &Command::ToggleSessionStats).unwrap().checked);
 }
 
+#[test]
+fn walls_are_offered_where_the_book_is_read_and_checked_while_they_show() {
+    let entry = |walls| {
+        let facts = Facts { walls, ..facts() };
+        let menu = menu(&context(Some(1.0)), &facts);
+        find(&menu, &Command::ToggleWalls).map(|item| item.checked)
+    };
+    assert_eq!(entry(None), None);
+    assert_eq!(entry(Some(false)), Some(false));
+    assert_eq!(entry(Some(true)), Some(true));
+}
+
 fn template(id: u64, name: &str, built_in: bool, current: bool) -> TemplateRow {
     TemplateRow {
         id,

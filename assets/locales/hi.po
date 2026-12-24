@@ -27314,3 +27314,179 @@ msgid ""
 "Tints a stock's bars outside the regular session while its chart shows the "
 "extended hours."
 msgstr "जब चार्ट विस्तारित घंटे दिखाता है, तब नियमित सेशन के बाहर स्टॉक के बार हल्के रंग से रंगता है।"
+
+#: src/ui/chart/settings/walls.rs
+msgid "A line starts where its order was first seen. The thicker it is, the stronger the order."
+msgstr "लाइन वहाँ से शुरू होती है जहाँ उसका ऑर्डर पहली बार दिखा था। लाइन जितनी मोटी, ऑर्डर उतना मज़बूत।"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr "आस्क"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
+msgstr "बिड"
+
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr "ऑर्डर बुक वॉल बंद करें"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr "ऑर्डर बुक वॉल छिपाएँ"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr "कीमत से इससे ज़्यादा दूर के ऑर्डर छिपाता है, अधिकतम 5%।"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders less than this many times the usual large order of their side of the book."
+msgstr "वे ऑर्डर छिपाता है जो बुक में अपनी तरफ़ के सामान्य बड़े ऑर्डर के इतने गुना से छोटे हैं।"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders placed less than this many minutes ago: most of those are quotes that follow the price. Write 0 to see every order at once."
+msgstr "इतने मिनट से कम पहले लगाए गए ऑर्डर छिपाता है: उनमें से ज़्यादातर कीमत के साथ चलने वाले कोट होते हैं। हर ऑर्डर तुरंत देखने के लिए 0 लिखें।"
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
+msgstr "इससे छोटे ऑर्डर (डॉलर में) छिपाता है। 100K, 1.5M लिखें, या सभी के लिए 0।"
+
+#: src/ui/walls/mod.rs
+msgid "How far the order is from the price: below it for a bid, above it for an ask."
+msgstr "ऑर्डर कीमत से कितनी दूर है: बिड हो तो नीचे, आस्क हो तो ऊपर।"
+
+#: src/ui/walls/mod.rs
+msgid "How long the market takes to trade as much, at its average pace of the last 24 hours."
+msgstr "पिछले 24 घंटों की औसत रफ़्तार से मार्केट को इतना ही कारोबार करने में कितना समय लगता है।"
+
+#: src/ui/walls/mod.rs
+msgid "How long the order has stood. With a plus it already stood when its book was first read, so it is older."
+msgstr "ऑर्डर कितने समय से लगा है। प्लस का मतलब है कि बुक पहली बार पढ़ते समय वह पहले से लगा था, यानी वह इससे पुराना है।"
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
+msgstr "बुक में अपनी तरफ़ के सामान्य बड़े ऑर्डर का कितने गुना।"
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
+msgstr "साइज़ या मज़बूती घटाएँ, या कीमत से और दूर देखें।"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
+msgstr "अभी कोई वॉल नहीं"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr "ऑर्डर बुक वॉल"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Orders far larger than the others near the price, as lines at their prices. The price scale does not change."
+msgstr "कीमत के पास के वे ऑर्डर जो बाकी से कहीं बड़े हैं, उनकी कीमतों पर लाइनों के रूप में। कीमत स्केल नहीं बदलता।"
+
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr "ऑर्डर बुक पढ़ी जा रही हैं…"
+
+#: src/ui/walls/mod.rs
+msgid "Reads the books of markets that traded at least this much over 24 hours, in dollars, up to 200 of them. A lower volume takes longer to read."
+msgstr "24 घंटों में कम से कम इतना कारोबार (डॉलर में) करने वाले मार्केट की ऑर्डर बुक पढ़ता है, ज़्यादा से ज़्यादा 200 की। कम वॉल्यूम रखने पर पढ़ने में ज़्यादा समय लगता है।"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr "ऑर्डर बुक वॉल दिखाएँ"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
+msgstr "वॉल दिखाएँ"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr "साइज़"
+
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr "हर ऑर्डर का मूल्य, उसकी लाइन के अंत में।"
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
+msgstr "ऑर्डर का मूल्य, डॉलर में।"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] "{count} वॉल"
+msgstr[1] "{count} वॉल"
+
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr "{all} में से {read} ऑर्डर बुक पढ़ी गईं"
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
+msgstr "वॉल"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr "दूरी"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr "उम्र"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr "खपने में"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr "मज़बूती"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr "साइज़"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr "दायरा"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr "न्यूनतम उम्र, मिनट"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr "न्यूनतम साइज़"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr "न्यूनतम मज़बूती"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr "सभी"

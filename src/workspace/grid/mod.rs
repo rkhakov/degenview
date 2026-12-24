@@ -378,6 +378,13 @@ impl ChartWorkspace {
                         &mut chart.chart,
                         &instrument,
                     );
+                    super::walls::feed(
+                        self.walls.host.as_ref(),
+                        ui.ctx(),
+                        &mut chart.chart,
+                        &instrument,
+                        replay_ms.is_some(),
+                    );
                     let memberships: Vec<crate::ui::WatchlistMembership> = watchlist_memberships
                         .iter()
                         .map(|(id, name, instruments)| crate::ui::WatchlistMembership {

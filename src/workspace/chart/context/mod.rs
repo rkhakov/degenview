@@ -27,6 +27,7 @@ use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
+use crate::model::walls::market_of;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey};
 use crate::ui::ContextRequest;
 use crate::ui::PlotMap;
@@ -296,6 +297,7 @@ impl ChartWorkspace {
             table_open: self.context.table_chart == Some(chart.id),
             tree_open: self.context.tree_chart == Some(chart.id),
             stats_open: self.context.stats_chart == Some(chart.id),
+            walls: market_of(chart.source, &chart.symbol).map(|_| appearance.canvas.walls.visible),
             scale_mode: chart.scale_mode,
             scale_inverted: chart.scale_inverted,
             scale_auto: chart.chart.prices_are_autoscaled(),
@@ -570,6 +572,10 @@ impl ChartWorkspace {
             }
             Command::ToggleSessionStats => {
                 self.context.stats_chart = toggled(self.context.stats_chart, chart_id);
+            }
+            Command::ToggleWalls => {
+                let walls = &mut self.charts[index].chart.appearance_mut().canvas.walls;
+                walls.visible = !walls.visible;
             }
             Command::ApplyTemplate(id) => {
                 let store = self.store.clone();

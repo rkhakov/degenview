@@ -50,6 +50,7 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |
 | Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |
+| Order Book Walls ✓ | Shows or hides the large resting orders of the chart's market as lines. Only where its book is read (Binance, dollar quotes). See [Order book walls](order-book-walls.md). | `ChartCanvas::walls`, `ui::chart::card::walls` |
 | Chart template ▸ | Applies a preset or saved appearance template, saves the current look, manages templates, resets. | `ChartTemplateStore`, `ChartCard::apply_template`, the settings sheet's dialogs |
 | Remove *N* drawings | Asks, then removes the chart's drawings as one undo step. | `confirm_drawings_removal`, `apply_drawing_commands` |
 | Remove *N* indicators | Asks, then removes built-in indicators, scripts and the compared markets (counted in *N*) as one undoable step. | `remove_all_indicators`, `Snapshot::Indicators` + `Snapshot::Overlays` in a `Snapshot::All` |

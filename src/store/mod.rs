@@ -43,6 +43,7 @@ pub mod sync;
 pub mod synced_drawing;
 pub mod timeframe_picker;
 pub mod timezone;
+pub mod walls;
 pub mod watchlist;
 pub mod webhook;
 

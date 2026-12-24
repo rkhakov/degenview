@@ -1,12 +1,13 @@
 use crate::model::watchlist::daily_change::{DailyChange, day_of, day_reference};
 use degenview_market_core::Kline;
+use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::screener::{DayCandle, ScreenerDay, ScreenerTicker};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Basis {
     Rolling24h,
     UtcDay,
@@ -135,7 +136,7 @@ pub fn stands_out(percent: f64, threshold: f64) -> bool {
     percent != 0.0 && percent.abs() >= threshold
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ChangeSort {
     MovedMost,
     MovedLeast,
@@ -183,7 +184,7 @@ impl Column {
     pub const HIDEABLE: [Column; 4] = [Self::Price, Self::Change, Self::Trades, Self::Volume];
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Sort {
     Change(ChangeSort),
     Other { column: Column, descending: bool },
@@ -215,6 +216,28 @@ impl Sort {
                 column,
                 descending: column != Column::Ticker,
             },
+        }
+    }
+}
+
+/// What a panel lists and how, as it is saved.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Filters {
+    pub market: Market,
+    pub basis: Basis,
+    pub min_volume: f64,
+    pub highlight: f64,
+    pub sort: Sort,
+}
+
+impl Filters {
+    pub fn new(basis: Basis) -> Self {
+        Self {
+            market: Market::Perpetual,
+            basis,
+            min_volume: 50e6,
+            highlight: 5.0,
+            sort: Sort::default(),
         }
     }
 }
@@ -312,6 +335,17 @@ pub fn parse_volume(text: &str) -> Option<f64> {
     }
     let value = digits.parse::<f64>().ok()? * scale;
     value.is_finite().then_some(value)
+}
+
+/// The text a volume field starts with; [`parse_volume`] reads it back.
+pub fn volume_text(volume: f64) -> String {
+    let (scale, unit) = match volume {
+        v if v >= 1e9 => (1e9, "B"),
+        v if v >= 1e6 => (1e6, "M"),
+        v if v >= 1e3 => (1e3, "K"),
+        _ => (1.0, ""),
+    };
+    format!("{}{unit}", volume / scale)
 }
 
 pub fn parse_threshold(text: &str) -> Option<f64> {

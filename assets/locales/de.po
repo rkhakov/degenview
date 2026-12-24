@@ -27278,3 +27278,179 @@ msgid ""
 "Tints a stock's bars outside the regular session while its chart shows the "
 "extended hours."
 msgstr "Färbt die Balken einer Aktie außerhalb der regulären Handelssitzung ein, wenn ihr Chart die erweiterten Handelszeiten zeigt."
+
+#: src/ui/chart/settings/walls.rs
+msgid "A line starts where its order was first seen. The thicker it is, the stronger the order."
+msgstr "Eine Linie beginnt dort, wo ihre Order zuerst gesehen wurde. Je dicker sie ist, desto stärker ist die Order."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr "Asks"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
+msgstr "Bids"
+
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr "Orderbuch-Wände schließen"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr "Orderbuch-Wände ausblenden"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr "Blendet Orders aus, die weiter als das vom Preis entfernt sind, höchstens 5%."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders less than this many times the usual large order of their side of the book."
+msgstr "Blendet Orders aus, die kleiner sind als die übliche große Order ihrer Seite des Orderbuchs mal diese Zahl."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders placed less than this many minutes ago: most of those are quotes that follow the price. Write 0 to see every order at once."
+msgstr "Blendet Orders aus, die vor weniger als so vielen Minuten platziert wurden: Die meisten davon sind Quotes, die dem Preis folgen. Schreibe 0, um jede Order sofort zu sehen."
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
+msgstr "Blendet kleinere Orders aus, in Dollar. Schreibe 100K, 1.5M oder 0 für alle."
+
+#: src/ui/walls/mod.rs
+msgid "How far the order is from the price: below it for a bid, above it for an ask."
+msgstr "Wie weit die Order vom Preis entfernt ist: darunter bei einem Bid, darüber bei einem Ask."
+
+#: src/ui/walls/mod.rs
+msgid "How long the market takes to trade as much, at its average pace of the last 24 hours."
+msgstr "Wie lange der Markt braucht, um so viel zu handeln, im Durchschnittstempo der letzten 24 Stunden."
+
+#: src/ui/walls/mod.rs
+msgid "How long the order has stood. With a plus it already stood when its book was first read, so it is older."
+msgstr "Wie lange die Order schon steht. Mit einem Plus stand sie schon, als ihr Orderbuch zum ersten Mal gelesen wurde, sie ist also älter."
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
+msgstr "Wievielmal so groß wie die übliche große Order ihrer Seite des Orderbuchs."
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
+msgstr "Senke die Größe oder die Stärke oder suche weiter weg vom Preis."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
+msgstr "Gerade keine Wände"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr "Orderbuch-Wände"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Orders far larger than the others near the price, as lines at their prices. The price scale does not change."
+msgstr "Orders nahe am Preis, die viel größer sind als die anderen, als Linien auf ihren Preisen. Die Preisskala ändert sich nicht."
+
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr "Orderbücher werden gelesen …"
+
+#: src/ui/walls/mod.rs
+msgid "Reads the books of markets that traded at least this much over 24 hours, in dollars, up to 200 of them. A lower volume takes longer to read."
+msgstr "Liest die Orderbücher von Märkten, die in 24 Stunden mindestens so viel umgesetzt haben, in Dollar, bis zu 200 davon. Ein niedrigeres Volumen zu lesen dauert länger."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr "Orderbuch-Wände anzeigen"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
+msgstr "Wände anzeigen"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr "Größen"
+
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr "Was jede Order wert ist, am Ende ihrer Linie."
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
+msgstr "Was die Order wert ist, in Dollar."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] "{count} Wand"
+msgstr[1] "{count} Wände"
+
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr "{read} von {all} Orderbüchern gelesen"
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
+msgstr "Wände"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr "Abst."
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr "Alter"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr "Abbau in"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr "Stärke"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr "Größe"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr "Abstand bis"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr "Alter ab, Min."
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr "Min. Größe"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr "Min. Stärke"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr "Alle"

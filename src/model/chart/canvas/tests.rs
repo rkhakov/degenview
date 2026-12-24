@@ -139,6 +139,25 @@ fn session_tints_are_written_only_when_changed_and_default_to_shown() {
 }
 
 #[test]
+fn walls_are_off_by_default_and_written_only_when_changed() {
+    let key = |canvas: ChartCanvas| {
+        serde_json::to_value(canvas)
+            .expect("serialize")
+            .get("walls")
+            .cloned()
+    };
+    assert!(!ChartCanvas::default().walls.visible);
+    assert_eq!(key(ChartCanvas::default()), None);
+    let mut changed = ChartCanvas::default();
+    changed.walls.visible = true;
+    changed.walls.threshold.size = 2.5e6;
+    changed.walls.ask = Some([255, 152, 0, 200]);
+    let written = serde_json::to_value(changed).expect("serialize");
+    let back: ChartCanvas = serde_json::from_value(written).expect("decode");
+    assert_eq!(back.walls, changed.walls);
+}
+
+#[test]
 fn event_markers_are_written_only_when_changed_and_default_to_shown() {
     let key = |canvas: ChartCanvas| {
         serde_json::to_value(canvas)
