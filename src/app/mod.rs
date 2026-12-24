@@ -164,6 +164,8 @@ pub struct DegenViewApp {
     liquidations: crate::host::liquidation::LiquidationHost,
     /// The Binance screener feed every window's panel reads.
     screener: crate::host::screener::ScreenerHost,
+    /// The order books looked through for walls, for every window's panel and charts.
+    walls: crate::host::walls::WallsHost,
     /// The Financials window.
     financials: financials::FinancialsWindow,
     /// Corporate events for every window's stock charts; absent without a cache folder.
@@ -482,6 +484,7 @@ impl DegenViewApp {
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             screener: crate::host::screener::ScreenerHost::default(),
+            walls: crate::host::walls::WallsHost::default(),
             fundamentals,
             calendar: Default::default(),
             financials: Default::default(),

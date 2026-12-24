@@ -47,6 +47,7 @@ pub struct ToolbarInput<'a> {
     pub market_flow_visible: bool,
     /// Doji's window is open.
     pub doji_visible: bool,
+    pub walls_visible: bool,
     pub screener_visible: bool,
     pub object_tree_visible: bool,
     /// There is a chart to list the objects of (or a tree to close).
@@ -120,6 +121,7 @@ pub enum ToolbarAction {
     ToggleWatchlist,
     ToggleMarketFlow,
     ToggleDoji,
+    ToggleWalls,
     ToggleScreener,
     ToggleObjectTree,
     OpenPortfolio,
@@ -413,6 +415,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Market Flow")
     };
+    let walls_tip = if input.walls_visible {
+        tr!("Hide Order Book Walls")
+    } else {
+        tr!("Show Order Book Walls")
+    };
     let screener_tip = if input.screener_visible {
         tr!("Hide Screener")
     } else {
@@ -460,6 +467,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .active(input.object_tree_visible)
                 .enabled(input.can_list_objects)
                 .on_click(ToolbarAction::ToggleObjectTree),
+        ),
+        Item::Button(
+            Button::new("walls", walls_tip)
+                .icon(Icon::Walls)
+                .active(input.walls_visible)
+                .on_click(ToolbarAction::ToggleWalls),
         ),
         Item::Button(
             Button::new("screener", screener_tip)
@@ -746,6 +759,7 @@ mod tests {
             watchlist_visible: true,
             market_flow_visible: false,
             doji_visible: false,
+            walls_visible: false,
             screener_visible: false,
             object_tree_visible: false,
             can_list_objects: focused,
@@ -1278,7 +1292,8 @@ mod tests {
         }
     }
 
-    /// The screener's button stands just before the watchlist's and toggles the panel.
+    /// The screener's button stands just before the watchlist's and toggles the panel; the walls'
+    /// is there too, as wide as the window has to be.
     #[test]
     fn the_screener_button_comes_before_the_watchlist_and_toggles_the_panel() {
         let layouts = Vec::new();
@@ -1303,6 +1318,10 @@ mod tests {
             assert_eq!(
                 click_on(&input, width, ToolbarAction::ToggleScreener),
                 vec![ToolbarAction::ToggleScreener]
+            );
+            assert_eq!(
+                click_on(&input, width, ToolbarAction::ToggleWalls),
+                vec![ToolbarAction::ToggleWalls]
             );
         }
     }

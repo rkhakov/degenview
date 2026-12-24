@@ -177,6 +177,7 @@ use time_axis::{TimeAxisCache, TimeLabel};
 use view::Probe;
 pub use view::ViewGeometry;
 use view::{Framing, View};
+pub use walls::{ChartWalls, wall_color};
 
 /// What a chart reports back while drawing, plus whether its plot was clicked.
 #[derive(Clone, Debug, Default)]
@@ -400,6 +401,8 @@ pub struct ChartCard {
     /// frame.
     releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
     release_countries: Vec<&'static str>,
+    /// The large orders of the market's book. Set each frame.
+    walls: ChartWalls,
     /// A marker's menu asked for the Events page of the settings.
     events_settings_requested: bool,
     /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
@@ -627,6 +630,7 @@ impl Default for ChartCard {
             event_pin: None,
             releases: None,
             release_countries: Vec::new(),
+            walls: ChartWalls::Off,
             events_settings_requested: false,
             calendar_requested: None,
             event_hits: Vec::new(),
@@ -1253,6 +1257,9 @@ mod table;
 mod values_line;
 mod values_tooltip;
 mod view;
+mod walls;
+#[cfg(test)]
+mod walls_tests;
 mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;

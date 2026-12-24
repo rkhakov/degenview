@@ -32,6 +32,8 @@ const MARGIN: f32 = 6.0;
 const HANDLE_WIDTH: f32 = 16.0;
 /// The gap between the pill and the arrow.
 const PILL_GAP: f32 = 4.0;
+/// What a line's arrow takes at the right edge of the plot, for what else is written there.
+pub const HANDLE_ROOM: f32 = MARGIN + HANDLE_WIDTH + PILL_GAP;
 const PAD: f32 = 9.0;
 const ICON: f32 = 16.0;
 const ICON_GAP: f32 = 6.0;

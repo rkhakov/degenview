@@ -23,6 +23,7 @@ pub mod search;
 pub mod socket;
 pub mod streams;
 pub(crate) mod ticker;
+pub mod walls;
 
 #[cfg(test)]
 mod tests;

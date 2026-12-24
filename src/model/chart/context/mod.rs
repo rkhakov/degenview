@@ -187,6 +187,8 @@ pub struct Facts {
     pub table_open: bool,
     pub tree_open: bool,
     pub stats_open: bool,
+    /// Whether the chart shows the walls of its market's book; `None` where that book is not read.
+    pub walls: Option<bool>,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
     pub scale_inverted: bool,
@@ -235,6 +237,7 @@ impl Default for Facts {
             table_open: false,
             tree_open: false,
             stats_open: false,
+            walls: None,
             scale_mode: PriceScaleMode::Regular,
             scale_inverted: false,
             scale_auto: true,
@@ -280,6 +283,8 @@ pub enum Command {
     ToggleTable,
     ToggleObjectTree,
     ToggleSessionStats,
+    /// Show or hide the walls of the market's order book.
+    ToggleWalls,
     ApplyTemplate(u64),
     SaveTemplate,
     ManageTemplates,
@@ -976,6 +981,11 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         Item::new(Command::ToggleSessionStats, tr!("Session statistics")).checked(facts.stats_open),
         template_submenu(facts),
     ]);
+    utilities.extend(
+        facts
+            .walls
+            .map(|shown| Item::new(Command::ToggleWalls, tr!("Order Book Walls")).checked(shown)),
+    );
     utilities.extend(financials);
     utilities.extend(session_submenu(facts));
 

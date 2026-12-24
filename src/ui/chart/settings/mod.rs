@@ -13,14 +13,16 @@ mod status_line;
 pub(in crate::ui) mod style;
 pub(in crate::ui) mod style_preview;
 pub mod templates;
+mod walls;
 
 use super::card::ChartCard;
 use super::settings::compare::CompareInput;
 use super::settings::templates::{TemplateAction, TemplateState};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
+use crate::model::walls::market_of;
 use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
@@ -59,10 +61,12 @@ pub enum Tab {
     Events,
     /// What the status line and the indicator legend write.
     StatusLine,
+    /// The large orders of the market's book.
+    Walls,
 }
 
 impl Tab {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Indicators,
         Self::Scripts,
         Self::StatusLine,
@@ -70,34 +74,26 @@ impl Tab {
         Self::Appearance,
         Self::Canvas,
         Self::Events,
+        Self::Walls,
     ];
 
     /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
-    /// indicators or compared markets, a line chart takes no scripts, and events are a US
-    /// stock's own or, on a market of currencies, its economies' releases.
-    fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
-        if source == DataSource::CoinMarketCap {
-            &[Self::Appearance, Self::Canvas]
-        } else if !source.takes_indicators() {
-            &[
-                Self::Indicators,
-                Self::StatusLine,
-                Self::Overlays,
-                Self::Appearance,
-                Self::Canvas,
-            ]
-        } else if source.is_us_stock(symbol) || concern::offered(source, symbol).is_some() {
-            &Self::ALL
-        } else {
-            &[
-                Self::Indicators,
-                Self::Scripts,
-                Self::StatusLine,
-                Self::Overlays,
-                Self::Appearance,
-                Self::Canvas,
-            ]
-        }
+    /// indicators or compared markets, a line chart takes no scripts, events are a US stock's own
+    /// or, on a market of currencies, its economies' releases, and walls need the market's book.
+    fn for_market(source: DataSource, symbol: &str) -> Vec<Self> {
+        let offers = |tab: &Self| match tab {
+            Self::Appearance | Self::Canvas => true,
+            Self::Indicators | Self::StatusLine | Self::Overlays => {
+                source != DataSource::CoinMarketCap
+            }
+            Self::Scripts => source.takes_indicators(),
+            Self::Events => {
+                source.takes_indicators()
+                    && (source.is_us_stock(symbol) || concern::offered(source, symbol).is_some())
+            }
+            Self::Walls => market_of(source, symbol).is_some(),
+        };
+        Self::ALL.into_iter().filter(offers).collect()
     }
 
     fn title(self) -> &'static str {
@@ -109,6 +105,7 @@ impl Tab {
             Self::Overlays => tr!("Compare"),
             Self::Events => tr!("Events"),
             Self::StatusLine => tr!("Status line"),
+            Self::Walls => tr_c!("chart settings page, order book walls", "Walls"),
         }
     }
 
@@ -121,6 +118,7 @@ impl Tab {
             Self::Overlays => Icon::Compare,
             Self::Events => Icon::Calendar,
             Self::StatusLine => Icon::List,
+            Self::Walls => Icon::Walls,
         }
     }
 }
@@ -205,7 +203,7 @@ pub fn show(
             sheet::inset(ui, |ui| header(ui, &c));
             ui.add_space(16.0);
             if tabs.len() > 1 {
-                tab_bar(ui, state, tabs);
+                tab_bar(ui, state, &tabs);
                 ui.add_space(16.0);
             }
             rule(ui);
@@ -223,6 +221,7 @@ pub fn show(
                                 Tab::Indicators => indicators_page(ui, &mut c),
                                 Tab::Events => events::events_page(ui, &mut c),
                                 Tab::StatusLine => status_line::page(ui, c.card),
+                                Tab::Walls => walls::walls_page(ui, &mut c),
                                 Tab::Scripts => {
                                     if let Some(next) = scripts_page(ui, state, &mut c) {
                                         action = Some(next);
@@ -308,7 +307,7 @@ fn header(ui: &mut Ui, c: &ChartSettingsContext) {
 }
 
 /// The icon tab bar, centred under the header and shrunk to the sheet's width when its tabs
-/// (seven on a stock chart) would not fit at the regular size.
+/// (eight on a crypto chart) would not fit at the regular size.
 fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
     let items: Vec<TabItem<Tab>> = tabs
         .iter()

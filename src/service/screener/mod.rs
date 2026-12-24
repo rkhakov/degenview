@@ -1,11 +1,11 @@
 use crate::clock::now_ms;
 use crate::model::screener::{Basis, DayStats, day_stats, record, tallied};
 use crate::model::watchlist::daily_change::day_of;
+use crate::service::backoff::{Backoff, is_ban};
 use crate::service::net::ws::Changes;
 pub use crate::service::stream::Lease;
 use crate::service::stream::{Stream, Worker};
 use degenview_market::error::{ErrorKind, ProviderError};
-use degenview_market::ports::http;
 use degenview_market::venue::socket::Session;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
@@ -16,21 +16,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const POLL_EVERY: Duration = Duration::from_secs(5);
-const BACKOFF: [Duration; 4] = [
-    Duration::from_secs(30),
-    Duration::from_secs(60),
-    Duration::from_secs(120),
-    Duration::from_secs(300),
-];
-/// Binance bans an address that keeps asking through 429s for minutes, then days. The transport
-/// sends nothing to the host while a refusal's `Retry-After` lasts; this ladder is how often the
-/// feed looks again.
-const BAN_BACKOFF: [Duration; 4] = [
-    Duration::from_secs(2 * 60),
-    Duration::from_secs(5 * 60),
-    Duration::from_secs(15 * 60),
-    Duration::from_secs(30 * 60),
-];
 const LOOKUP_EVERY: Duration = Duration::from_millis(250);
 /// A spot round costs 4 weight a pair, 200 a hundred pairs: every pair of the market twice a
 /// minute is about a quarter of the spot weight.
@@ -99,55 +84,6 @@ pub fn binance() -> Sources {
             parse: Arc::new(move |market, text| binance().parse_screener_day(market, text)),
             capacity: binance().screener_day_capacity(),
         },
-    }
-}
-
-pub fn backoff(failures: u32, banned: bool) -> Duration {
-    let ladder = if banned { &BAN_BACKOFF } else { &BACKOFF };
-    match failures {
-        0 => POLL_EVERY,
-        n => ladder[(n as usize - 1).min(ladder.len() - 1)],
-    }
-}
-
-fn is_ban(error: &ProviderError) -> bool {
-    error.is_rate_limited()
-        || matches!(
-            error.kind,
-            ErrorKind::Blocked | ErrorKind::Transport(http::Error::Status(403 | 418))
-        )
-}
-
-#[derive(Debug, Default)]
-struct Backoff {
-    failures: u32,
-    not_before_ms: i64,
-}
-
-impl Backoff {
-    fn failed(&mut self, error: &ProviderError, now_ms: i64) -> Duration {
-        self.failures = self.failures.saturating_add(1);
-        let wait = backoff(self.failures, is_ban(error));
-        self.wait(now_ms, wait);
-        wait
-    }
-
-    fn succeeded(&mut self) {
-        self.failures = 0;
-    }
-
-    fn wait(&mut self, now_ms: i64, wait: Duration) {
-        self.not_before_ms = now_ms + wait.as_millis() as i64;
-    }
-
-    /// A remainder longer than any step of the ladders can only come from a clock set back: the
-    /// wait is treated as over.
-    fn remaining(&self, now_ms: i64) -> Option<Duration> {
-        let longest = BAN_BACKOFF[BAN_BACKOFF.len() - 1].max(BACKOFF[BACKOFF.len() - 1]);
-        let left = Duration::from_millis(u64::try_from(self.not_before_ms - now_ms).ok()?);
-        (left <= longest)
-            .then_some(left)
-            .filter(|left| !left.is_zero())
     }
 }
 
@@ -547,7 +483,7 @@ pub(super) fn stream_days(worker: &Worker, state: &Mutex<State>, socket: &DaySoc
         let mut pending: Vec<ScreenerDay> = Vec::new();
         let mut flushed_at = now_ms();
         let mut checked_at = flushed_at;
-        worker.run_changing(&session, &changes, |text| {
+        let on_text = |text: &str| {
             pending.extend((socket.parse)(market, text));
             let now = now_ms();
             if now - flushed_at >= FLUSH_EVERY_MS {
@@ -575,7 +511,8 @@ pub(super) fn stream_days(worker: &Worker, state: &Mutex<State>, socket: &DaySoc
                 }
             }
             true
-        });
+        };
+        worker.run_changing(&session, &changes, |_| {}, on_text);
     }
 }
 

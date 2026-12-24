@@ -257,6 +257,7 @@ msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
 #: src/ui/portfolio/statistics/hero.rs
+#: src/ui/screener/mod.rs
 msgid "24h"
 msgstr ""
 
@@ -595,6 +596,12 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "A line between the gutter and the code. Fully transparent draws none."
+msgstr ""
+
+#: src/ui/chart/settings/walls.rs
+msgid ""
+"A line starts where its order was first seen. The thicker it is, the stronger "
+"the order."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -1178,6 +1185,7 @@ msgstr ""
 msgid "Add another copy"
 msgstr ""
 
+#: src/ui/market_table/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add as New Chart"
 msgstr ""
@@ -1314,6 +1322,7 @@ msgid "Add to Watches"
 msgstr ""
 
 #: src/ui/chart/card/header_buttons.rs
+#: src/ui/market_table/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add to Watchlist"
 msgstr ""
@@ -2490,6 +2499,11 @@ msgstr ""
 msgid "Asking the broker to check this change…"
 msgstr ""
 
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 #: src/ui/portfolio/charts.rs
 #: src/ui/portfolio/holdings.rs
@@ -2969,6 +2983,11 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid {size} ({worth})"
+msgstr ""
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -4150,6 +4169,7 @@ msgid "Chg"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Chg%"
 msgstr ""
 
@@ -4670,6 +4690,10 @@ msgstr ""
 msgid "Close object tree"
 msgstr ""
 
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr ""
+
 #: src/ui/paper/chart_trading.rs
 msgid "Close paper long position, {size}"
 msgstr ""
@@ -4689,6 +4713,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Close position"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Close screener"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -4855,6 +4883,12 @@ msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
 msgid "Colour {hex}"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Colours moves of at least this many percent either way; smaller ones stay "
+"grey. Write 0 to colour every move."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -5475,6 +5509,10 @@ msgstr ""
 msgid "Copy with time"
 msgstr ""
 
+#: src/ui/settings/about.rs
+msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
@@ -5936,6 +5974,7 @@ msgstr ""
 msgid "Create Price Alert"
 msgstr ""
 
+#: src/ui/market_table/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Create Price Alert…"
 msgstr ""
@@ -8577,6 +8616,10 @@ msgstr ""
 msgid "Extended hours"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "Extended hours background"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr ""
@@ -8607,6 +8650,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Falling columns."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Falling first"
 msgstr ""
 
 #: src/ui/chart/settings/indicators.rs
@@ -9359,7 +9406,9 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/walls/mod.rs
 msgid "Futures"
 msgstr ""
 
@@ -9752,6 +9801,10 @@ msgstr ""
 msgid "Hide Market Flow"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr ""
+
 #: src/native_bridge.rs
 msgid "Hide Others"
 msgstr ""
@@ -9858,6 +9911,38 @@ msgstr ""
 
 #: src/ui/kit/field.rs
 msgid "Hide {title}"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
+"0 for all."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid ""
+"Hides markets that traded less since UTC midnight, in dollars. Write 50M, "
+"1.5B, or 0 for all."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid ""
+"Hides orders less than this many times the usual large order of their side of "
+"the book."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid ""
+"Hides orders placed less than this many minutes ago: most of those are quotes "
+"that follow the price. Write 0 to see every order at once."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -10112,6 +10197,11 @@ msgstr ""
 msgid "How far the bar moved, beside the chart's title."
 msgstr ""
 
+#: src/ui/walls/mod.rs
+msgid ""
+"How far the order is from the price: below it for a bid, above it for an ask."
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "How it was measured"
 msgstr ""
@@ -10124,6 +10214,18 @@ msgstr ""
 msgid "How long the arrow spans."
 msgstr ""
 
+#: src/ui/walls/mod.rs
+msgid ""
+"How long the market takes to trade as much, at its average pace of the last 24"
+" hours."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid ""
+"How long the order has stood. With a plus it already stood when its book was "
+"first read, so it is older."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "How many bars the arrow spans."
 msgstr ""
@@ -10134,6 +10236,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How many rows the range is cut into."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
 msgstr ""
 
 #: src/pine_studio/bar.rs
@@ -11371,6 +11477,10 @@ msgstr ""
 msgid "License"
 msgstr ""
 
+#: src/ui/settings/about.rs
+msgid "Licensed under GPL-3.0-only."
+msgstr ""
+
 #: src/model/app_theme/builtin.rs
 #: src/model/app_theme/mode.rs
 msgid "Light"
@@ -11872,6 +11982,9 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
 msgid "Loading…"
 msgstr ""
 
@@ -12042,6 +12155,15 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Lower line"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
+msgid "Lower the minimum volume to see more."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -12260,6 +12382,12 @@ msgid ""
 "prices only line up as a change. Read them on a relative axis:"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Markets unavailable"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Markets you open will show up here."
 msgstr ""
@@ -12471,6 +12599,11 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Midline averages and a projected cloud that frames the trend."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
+msgid "Min. volume"
 msgstr ""
 
 #: src/model/paper/ticket.rs
@@ -12711,6 +12844,14 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Move, collapse, maximize and remove, on each script pane."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved least"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Moved most"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -13457,6 +13598,12 @@ msgid ""
 "Bitcoin or the Fed."
 msgstr ""
 
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No markets above this volume"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -13650,6 +13797,12 @@ msgstr ""
 
 #: src/ui/drawing/layer/volume_shapes.rs
 msgid "No volume data"
+msgstr ""
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -14635,6 +14788,7 @@ msgstr ""
 msgid "Open in Focused Chart"
 msgstr ""
 
+#: src/ui/market_table/mod.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
 msgstr ""
@@ -14772,6 +14926,12 @@ msgstr ""
 msgid "Order"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Order cancelled"
 msgstr ""
@@ -14829,6 +14989,12 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/chart/settings/walls.rs
+msgid ""
+"Orders far larger than the others near the price, as lines at their prices. "
+"The price scale does not change."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -15937,8 +16103,10 @@ msgstr ""
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/import_preview.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/tables.rs
+#: src/ui/walls/mod.rs
 msgid "Price"
 msgstr ""
 
@@ -16594,6 +16762,13 @@ msgstr ""
 msgid "Reading lines {start}–{end}"
 msgstr ""
 
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr ""
+
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Reading price history…"
 msgstr ""
@@ -16612,6 +16787,12 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid ""
+"Reads the books of markets that traded at least this much over 24 hours, in "
+"dollars, up to 200 of them. A lower volume takes longer to read."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -17342,7 +17523,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -17820,6 +18000,10 @@ msgstr ""
 msgid "Rising columns."
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "Rising first"
+msgstr ""
+
 #: src/ui/chart/settings/indicators.rs
 msgid "Rising volume"
 msgstr ""
@@ -18263,6 +18447,10 @@ msgstr ""
 msgid "Schiff pitchfork"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "Screener"
+msgstr ""
+
 #: src/model/chart/object_tree/mod.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/card/table.rs
@@ -18418,6 +18606,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -19081,6 +19270,10 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr ""
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Show Paper Trading panel"
 msgstr ""
@@ -19257,6 +19450,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Show trading on charts"
+msgstr ""
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -19529,6 +19726,10 @@ msgstr ""
 msgid "Size in price units"
 msgstr ""
 
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr ""
+
 #: src/ui/kit/matching.rs
 #: src/ui/setup/mod.rs
 msgid "Skip"
@@ -19714,6 +19915,8 @@ msgid "Splits not loaded"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/screener/mod.rs
+#: src/ui/walls/mod.rs
 msgid "Spot"
 msgstr ""
 
@@ -20298,8 +20501,10 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/paper/tables.rs
+#: src/ui/screener/mod.rs
 #: src/ui/settings/data_sources/detail.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/walls/mod.rs
 #: src/ui/watchlist/rows.rs
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
@@ -22913,6 +23118,12 @@ msgstr ""
 msgid "Times shorter than this are estimates"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"Tints a stock's bars outside the regular session while its chart shows the "
+"extended hours."
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Tints and hairlines"
 msgstr ""
@@ -23507,6 +23718,10 @@ msgstr ""
 msgid "US stocks and ETFs"
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "UTC day"
+msgstr ""
+
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr ""
@@ -23723,6 +23938,7 @@ msgid "Update “{name}”?"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Updated {time}"
 msgstr ""
 
@@ -24222,6 +24438,7 @@ msgid "Visual order"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/screener/mod.rs
 msgid "Vol"
 msgstr ""
 
@@ -24592,6 +24809,10 @@ msgstr ""
 msgid "What could go wrong with this logic?"
 msgstr ""
 
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "What goes through the proxy"
 msgstr ""
@@ -24610,6 +24831,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "What syncs"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -26354,6 +26579,7 @@ msgid "{count} live"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
+#: src/ui/screener/mod.rs
 #: src/ui/tradingview/words.rs
 msgid "{count} market"
 msgid_plural "{count} markets"
@@ -26757,6 +26983,14 @@ msgid_plural "{count} unreconciled data gaps"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/pine_studio/drawer/mod.rs
 #: src/pine_studio/editor/status.rs
 #: src/ui/portfolio/import_preview.rs
@@ -26866,6 +27100,7 @@ msgid "{days}D HISTORY"
 msgstr ""
 
 #: src/ui/drawing/render.rs
+#: src/ui/walls/mod.rs
 msgid "{days}d"
 msgstr ""
 
@@ -27020,6 +27255,7 @@ msgid "{hours} h ago"
 msgstr ""
 
 #: src/ui/drawing/render.rs
+#: src/ui/walls/mod.rs
 msgid "{hours}h"
 msgstr ""
 
@@ -27190,6 +27426,7 @@ msgid "{minutes} min {seconds} s"
 msgstr ""
 
 #: src/ui/drawing/render.rs
+#: src/ui/walls/mod.rs
 msgid "{minutes}m"
 msgstr ""
 
@@ -27547,6 +27784,10 @@ msgstr ""
 msgid "{question} on {filter}"
 msgstr ""
 
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr ""
+
 #: src/service/update/archive.rs
 msgid "{relative} links outside the app"
 msgstr ""
@@ -27581,6 +27822,10 @@ msgstr ""
 
 #: src/ui/market_flow/flow.rs
 msgid "{seconds} s"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
 msgstr ""
 
 #: src/ui/webhook/settings.rs
@@ -28317,6 +28562,11 @@ msgstr ""
 #: src/pine_studio/menu_bar/edit.rs
 msgctxt "changed lines of the script"
 msgid "Change"
+msgstr ""
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
 msgstr ""
 
 #: src/model/labels.rs
@@ -29168,9 +29418,14 @@ msgctxt "screener column, number of trades"
 msgid "Trades"
 msgstr ""
 
-#: src/ui/screener/mod.rs
+#: src/ui/market_table/mod.rs
 msgctxt "screener columns"
 msgid "Columns"
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgctxt "screener, colour moves of at least"
+msgid "Highlight from"
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -29320,6 +29575,56 @@ msgctxt "venue kind"
 msgid "Test"
 msgstr ""
 
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr ""
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr ""
+
 #: src/trading/confirm.rs
 msgctxt "warning row"
 msgid "Note"
@@ -29369,89 +29674,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Close screener"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Falling first"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid ""
-"Hides markets that traded less over 24 hours, in dollars. Write 50M, 1.5B, or "
-"0 for all."
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Lower the minimum volume to see more."
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Markets unavailable"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Min. volume"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Moved least"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Moved most"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "No markets above this volume"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Rising first"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "Screener"
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid "UTC day"
-msgstr ""
-
-#: src/ui/settings/about.rs
-msgid "Copyright © 2026 Nico Oelgart, © 2026 Ruslan Khakov."
-msgstr ""
-
-#: src/ui/settings/about.rs
-msgid "Licensed under GPL-3.0-only."
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid ""
-"Colours moves of at least this many percent either way; smaller ones stay "
-"grey. Write 0 to colour every move."
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgid ""
-"Hides markets that traded less since UTC midnight, in dollars. Write 50M, "
-"1.5B, or 0 for all."
-msgstr ""
-
-#: src/ui/screener/mod.rs
-msgctxt "screener, colour moves of at least"
-msgid "Highlight from"
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "Extended hours background"
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid ""
-"Tints a stock's bars outside the regular session while its chart shows the "
-"extended hours."
 msgstr ""

@@ -187,6 +187,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ToggleTable => Icon::List,
         Command::ToggleObjectTree => Icon::Layers,
         Command::ToggleSessionStats => Icon::ChartUptrend,
+        Command::ToggleWalls => Icon::Walls,
         Command::OpenFinancials => Icon::BarChart,
         Command::ApplyTemplate(_) => Icon::Palette,
         Command::SaveTemplate => Icon::Plus,

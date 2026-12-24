@@ -117,7 +117,7 @@ fn release_card(ui: &mut Ui, events: &mut EventMarkers, offer: Offer) {
     );
 }
 
-fn note(ui: &mut Ui, text: impl Into<String>) {
+pub(super) fn note(ui: &mut Ui, text: impl Into<String>) {
     ui.add_space(6.0);
     ui.add(
         eframe::egui::Label::new(kit::text(

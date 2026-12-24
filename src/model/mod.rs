@@ -28,6 +28,7 @@ pub mod setup;
 pub mod tab;
 pub mod timezone;
 pub mod tradingview;
+pub mod walls;
 pub mod watchlist;
 pub mod webhook;
 

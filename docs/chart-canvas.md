@@ -147,6 +147,10 @@ those colours writes.
   first two measured on the user's TradingView chart (2026-12-17), the purple recalled. The tint
   spans the price chart and every script pane, under the grid. Kept in the canvas as `sessions`,
   written only when changed, so templates and layouts carry it.
+- **Order book walls.** On/off, the limits an order has to pass, whether sizes are written, and a
+  colour a side (`walls`, a `WallLines`), on a page of their own that only a market whose book is read
+  has ([Order book walls](order-book-walls.md)). Off by default and written only when changed. The
+  lines lie under the bars and never move the price scale.
 - **Watermark.** Hidden, Symbol (market and timeframe, with the source) or Replay mode. Centred in
   the plot, sized to the plot (at most 72 pt, never above 70 % of its width or 24 % of its height
   for the title) and left out when it would be under 16 pt. It is painted behind everything the

@@ -19,11 +19,11 @@ use degenview_market_core::taker_flow::Taker;
 use serde_json::Value;
 use std::time::Duration;
 
-const HOST: &str = "stream.binance.com";
-const REST: &str = "https://api.binance.com/api/v3";
+pub(super) const HOST: &str = "stream.binance.com";
+pub(super) const REST: &str = "https://api.binance.com/api/v3";
 const SNAPSHOT_LEVELS: u32 = 5_000;
-const FUTURES_HOST: &str = "fstream.binance.com";
-const FUTURES_REST: &str = "https://fapi.binance.com/fapi/v1";
+pub(super) const FUTURES_HOST: &str = "fstream.binance.com";
+pub(super) const FUTURES_REST: &str = "https://fapi.binance.com/fapi/v1";
 /// The most the futures API gives.
 const FUTURES_SNAPSHOT_LEVELS: u32 = 1_000;
 
@@ -106,7 +106,7 @@ fn parse_tick_size(body: &str) -> Result<Price, DepthError> {
 }
 
 /// `{"lastUpdateId":103300538249,"bids":[["59090.00000000","0.28354000"],…],"asks":[…]}`.
-fn parse_snapshot(body: &str) -> Result<Snapshot, DepthError> {
+pub(super) fn parse_snapshot(body: &str) -> Result<Snapshot, DepthError> {
     let value: Value = serde_json::from_str(body).map_err(|_| DepthError::Parse("depth"))?;
     let side = |key| value.get(key).and_then(parse_levels);
     Ok(Snapshot {
@@ -131,15 +131,7 @@ fn parse_message(text: &str) -> Option<Event> {
     let value: Value = serde_json::from_str(text).ok()?;
     let data = value.get("data").unwrap_or(&value);
     match data.get("e")?.as_str()? {
-        "depthUpdate" => Some(Event::Book(BookEvent::Delta(Delta {
-            previous: data.get("pu").and_then(Value::as_u64),
-            first: data.get("U")?.as_u64()?,
-            last: data.get("u")?.as_u64()?,
-            levels: Levels {
-                bids: parse_levels(data.get("b")?)?,
-                asks: parse_levels(data.get("a")?)?,
-            },
-        }))),
+        "depthUpdate" => Some(Event::Book(BookEvent::Delta(parse_delta(data)?))),
         "aggTrade" => {
             let size = data.get("q")?.as_str()?.parse::<f64>().ok()?;
             let taker = if data.get("m")?.as_bool()? {
@@ -156,6 +148,18 @@ fn parse_message(text: &str) -> Option<Event> {
         }
         _ => None,
     }
+}
+
+pub(super) fn parse_delta(data: &Value) -> Option<Delta> {
+    Some(Delta {
+        previous: data.get("pu").and_then(Value::as_u64),
+        first: data.get("U")?.as_u64()?,
+        last: data.get("u")?.as_u64()?,
+        levels: Levels {
+            bids: parse_levels(data.get("b")?)?,
+            asks: parse_levels(data.get("a")?)?,
+        },
+    })
 }
 
 /// The USDⓈ-M futures book, whose tick size comes from the venue's list of perpetuals.
@@ -201,7 +205,7 @@ impl DepthVenue for Futures<'_> {
     }
 }
 
-fn socket(host: &str, path: String) -> Session {
+pub(super) fn socket(host: &str, path: String) -> Session {
     Session {
         url: format!("wss://{host}{path}"),
         host: host.to_owned(),

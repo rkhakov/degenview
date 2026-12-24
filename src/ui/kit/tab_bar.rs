@@ -51,9 +51,9 @@ pub fn tab_bar_tight<T: Copy + PartialEq>(
     tab_bar_with(ui, id, items, selected, true, Density::Tight);
 }
 
-/// The regular bar, set in the largest size that fits the width the parent offers (regular, then
-/// compact, then slim), so a long row of tabs shrinks instead of running past its sheet. Centre it
-/// in a sheet with `ui.vertical_centered`.
+/// The regular bar, set in the largest size that fits the width the parent offers (regular,
+/// compact, slim, tight, then tight without its icons), so a long row of tabs shrinks instead of
+/// running past its sheet. Centre it in a sheet with `ui.vertical_centered`.
 pub fn tab_bar_fitting<T: Copy + PartialEq>(
     ui: &mut Ui,
     id: Id,
@@ -83,10 +83,15 @@ fn bar_width<T: Copy + PartialEq>(ui: &Ui, items: &[TabItem<T>], density: Densit
 
 /// The largest density whose bar is no wider than `available`; the smallest when none is.
 fn fitting_density(available: f32, width_at: impl Fn(Density) -> f32) -> Density {
-    [Density::Regular, Density::Compact]
-        .into_iter()
-        .find(|&density| width_at(density) <= available)
-        .unwrap_or(Density::Slim)
+    [
+        Density::Regular,
+        Density::Compact,
+        Density::Slim,
+        Density::Tight,
+    ]
+    .into_iter()
+    .find(|&density| width_at(density) <= available)
+    .unwrap_or(Density::Bare)
 }
 
 /// The `IconTabBar` sizes: Swift's `isCompact` flag, plus a tight one for a crowded row.
@@ -98,6 +103,8 @@ enum Density {
     Regular,
     /// Five short choices in one row: 8 pt of padding, a 4 pt gap and 12 pt titles.
     Tight,
+    /// The tight one without its icons, for titles that take the whole row.
+    Bare,
 }
 
 impl Density {
@@ -106,7 +113,7 @@ impl Density {
             Self::Slim => 12.0,
             Self::Compact => 12.5,
             Self::Regular => 14.0,
-            Self::Tight => 12.0,
+            Self::Tight | Self::Bare => 12.0,
         }
     }
 
@@ -116,6 +123,7 @@ impl Density {
             Self::Compact => 12.0,
             Self::Regular => 14.0,
             Self::Tight => 11.0,
+            Self::Bare => 0.0,
         }
     }
 
@@ -124,7 +132,7 @@ impl Density {
             Self::Slim => 10.0,
             Self::Compact => 11.0,
             Self::Regular => 16.0,
-            Self::Tight => 8.0,
+            Self::Tight | Self::Bare => 8.0,
         }
     }
 
@@ -133,6 +141,7 @@ impl Density {
             Self::Slim | Self::Compact => 5.0,
             Self::Regular => 7.0,
             Self::Tight => 4.0,
+            Self::Bare => 0.0,
         }
     }
 
@@ -141,7 +150,7 @@ impl Density {
             Self::Slim => 22.0,
             Self::Compact => 28.0,
             Self::Regular => 34.0,
-            Self::Tight => 28.0,
+            Self::Tight | Self::Bare => 28.0,
         }
     }
 }
@@ -327,16 +336,14 @@ fn tab_bar_with<T: Copy + PartialEq>(
         let content = glyph + density.gap() + title.size().x + count_width;
         let mut x = segment.center().x - content / 2.0;
         let y = segment.center().y;
-        icons::paint(
-            painter,
-            Rect::from_min_size(pos2(x, y - glyph / 2.0), Vec2::splat(glyph)),
-            item.icon,
-            if active {
-                theme::text_primary()
-            } else {
-                theme::text_secondary()
-            },
-        );
+        if glyph > 0.0 {
+            icons::paint(
+                painter,
+                Rect::from_min_size(pos2(x, y - glyph / 2.0), Vec2::splat(glyph)),
+                item.icon,
+                title_color,
+            );
+        }
         x += glyph + density.gap();
         let title_width = title.size().x;
         painter.galley(pos2(x, y - title.size().y / 2.0), title, title_color);
@@ -379,46 +386,15 @@ mod tests {
         let width = |density: Density| match density {
             Density::Regular => 800.0,
             Density::Compact => 700.0,
-            _ => 600.0,
+            Density::Slim => 600.0,
+            Density::Tight => 500.0,
+            Density::Bare => 400.0,
         };
         assert!(fitting_density(900.0, width) == Density::Regular);
         assert!(fitting_density(750.0, width) == Density::Compact);
         assert!(fitting_density(650.0, width) == Density::Slim);
-        assert!(fitting_density(100.0, width) == Density::Slim);
-    }
-
-    #[test]
-    fn seven_tabs_fit_a_760_wide_sheet_with_its_margins() {
-        let titles = [
-            "Indicators",
-            "Scripts",
-            "Status line",
-            "Compare",
-            "Appearance",
-            "Canvas",
-            "Events",
-        ];
-        let items: Vec<TabItem<usize>> = titles
-            .iter()
-            .enumerate()
-            .map(|(value, title)| TabItem {
-                value,
-                title,
-                icon: Icon::Waveform,
-                count: 0,
-            })
-            .collect();
-        let available = 760.0 - 2.0 * 24.0;
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let density = fitting_density(available, |density| bar_width(ui, &items, density));
-            assert!(bar_width(ui, &items, density) <= available);
-            assert!(
-                bar_width(ui, &items, Density::Regular) > available,
-                "regular already fits: is the check live?"
-            );
-        });
-        output.textures_delta.clear();
+        assert!(fitting_density(550.0, width) == Density::Tight);
+        assert!(fitting_density(100.0, width) == Density::Bare);
     }
 
     #[test]

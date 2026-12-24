@@ -29800,3 +29800,180 @@ msgid ""
 "Tints a stock's bars outside the regular session while its chart shows the "
 "extended hours."
 msgstr "Zabarwia słupki akcji poza regularną sesją, gdy wykres pokazuje handel poza sesją."
+
+#: src/ui/chart/settings/walls.rs
+msgid "A line starts where its order was first seen. The thicker it is, the stronger the order."
+msgstr "Linia zaczyna się tam, gdzie zlecenie zauważono po raz pierwszy. Im grubsza linia, tym silniejsze zlecenie."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Asks"
+msgstr "Sprzedaż"
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Bids"
+msgstr "Kupno"
+
+#: src/ui/walls/mod.rs
+msgid "Close order book walls"
+msgstr "Zamknij ściany zleceń"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Order Book Walls"
+msgstr "Ukryj ściany zleceń"
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders further than this from the price, 5% at most."
+msgstr "Ukrywa zlecenia położone dalej od ceny niż ta wartość, najwyżej 5%."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders less than this many times the usual large order of their side of the book."
+msgstr "Ukrywa zlecenia mniejsze niż zwykłe duże zlecenie po ich stronie arkusza pomnożone przez tę liczbę."
+
+#: src/ui/walls/mod.rs
+msgid "Hides orders placed less than this many minutes ago: most of those are quotes that follow the price. Write 0 to see every order at once."
+msgstr "Ukrywa zlecenia złożone mniej niż tyle minut temu: to głównie kwotowania podążające za ceną. Wpisz 0, aby od razu widzieć każde zlecenie."
+
+#: src/ui/walls/mod.rs
+msgid "Hides smaller orders, in dollars. Write 100K, 1.5M, or 0 for all."
+msgstr "Ukrywa mniejsze zlecenia, w dolarach. Wpisz 100K, 1.5M lub 0, aby pokazać wszystkie."
+
+#: src/ui/walls/mod.rs
+msgid "How far the order is from the price: below it for a bid, above it for an ask."
+msgstr "Jak daleko od ceny jest zlecenie: poniżej przy kupnie, powyżej przy sprzedaży."
+
+#: src/ui/walls/mod.rs
+msgid "How long the market takes to trade as much, at its average pace of the last 24 hours."
+msgstr "Ile czasu rynek potrzebuje, by obrócić tyle samo, w średnim tempie z ostatnich 24 godzin."
+
+#: src/ui/walls/mod.rs
+msgid "How long the order has stood. With a plus it already stood when its book was first read, so it is older."
+msgstr "Jak długo stoi zlecenie. Z plusem stało już przy pierwszym odczycie arkusza, więc jest starsze."
+
+#: src/ui/walls/mod.rs
+msgid "How many times the usual large order of its side of the book."
+msgstr "Ile razy większe od zwykłego dużego zlecenia po swojej stronie arkusza."
+
+#: src/ui/walls/mod.rs
+msgid "Lower the size or the strength, or look further from the price."
+msgstr "Zmniejsz rozmiar lub siłę albo szukaj dalej od ceny."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "No walls right now"
+msgstr "Teraz brak ścian"
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+msgid "Order Book Walls"
+msgstr "Ściany zleceń"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Orders far larger than the others near the price, as lines at their prices. The price scale does not change."
+msgstr "Zlecenia blisko ceny, znacznie większe od pozostałych, jako linie na ich cenach. Skala cen się nie zmienia."
+
+#: src/ui/chart/card/walls.rs
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "Reading order books…"
+msgstr "Czytanie arkuszy zleceń…"
+
+#: src/ui/walls/mod.rs
+msgid "Reads the books of markets that traded at least this much over 24 hours, in dollars, up to 200 of them. A lower volume takes longer to read."
+msgstr "Czyta arkusze rynków, które w ciągu 24 godzin obróciły co najmniej tyle, w dolarach, do 200 z nich. Przy niższym wolumenie odczyt trwa dłużej."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show Order Book Walls"
+msgstr "Pokaż ściany zleceń"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Show walls"
+msgstr "Pokaż ściany"
+
+#: src/ui/chart/settings/walls.rs
+msgid "Sizes"
+msgstr "Rozmiary"
+
+#: src/ui/chart/settings/walls.rs
+msgid "What each order is worth, at the end of its line."
+msgstr "Ile warte jest każde zlecenie, na końcu jego linii."
+
+#: src/ui/walls/mod.rs
+msgid "What the order is worth, in dollars."
+msgstr "Ile warte jest zlecenie, w dolarach."
+
+#: src/ui/chart/settings/walls.rs
+#: src/ui/walls/mod.rs
+#: src/ui/walls/tests.rs
+msgid "{count} wall"
+msgid_plural "{count} walls"
+msgstr[0] "{count} ściana"
+msgstr[1] "{count} ściany"
+msgstr[2] "{count} ścian"
+
+#: src/ui/walls/mod.rs
+msgid "{read} of {all} order books read"
+msgstr "Odczytano {read} z {all} arkuszy zleceń"
+
+#: src/ui/walls/mod.rs
+msgid "{seconds}s"
+msgstr "{seconds}s"
+
+#: src/ui/chart/settings/mod.rs
+msgctxt "chart settings page, order book walls"
+msgid "Walls"
+msgstr "Ściany"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, distance from the price"
+msgid "Dist."
+msgstr "Odl."
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, how long it has stood"
+msgid "Age"
+msgstr "Wiek"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, time to trade through it"
+msgid "Eaten in"
+msgstr "Zjedzone w"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, times the usual order"
+msgid "Strength"
+msgstr "Siła"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls column, worth in dollars"
+msgid "Size"
+msgstr "Rozmiar"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, distance from the price"
+msgid "Within"
+msgstr "W zasięgu"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, minutes an order has stood"
+msgid "Min. age, min"
+msgstr "Min. wiek, min"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, smallest order"
+msgid "Min. size"
+msgstr "Min. rozmiar"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls filter, times the usual order"
+msgid "Min. strength"
+msgstr "Min. siła"
+
+#: src/ui/walls/mod.rs
+msgctxt "walls, both sides of the book"
+msgid "All"
+msgstr "Wszystkie"

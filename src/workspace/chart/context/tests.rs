@@ -436,6 +436,20 @@ fn the_countdown_toggles_on_the_clicked_chart_only() {
 }
 
 #[test]
+fn walls_toggle_on_the_clicked_chart_only() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 50.0);
+    let on = |rig: &mut Rig, id| rig.chart_mut(id).chart.appearance().canvas.walls.visible;
+    let context = rig.open(first, 100.0);
+    rig.run(context.clone(), Command::ToggleWalls);
+    assert!(on(&mut rig, first));
+    assert!(!on(&mut rig, second));
+    rig.run(context, Command::ToggleWalls);
+    assert!(!on(&mut rig, first));
+}
+
+#[test]
 fn scale_price_chart_only_toggles_on_the_clicked_chart_only() {
     let mut rig = Rig::new();
     let first = rig.chart("BTCUSDT", 100.0);
